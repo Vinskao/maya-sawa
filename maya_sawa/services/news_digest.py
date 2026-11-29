@@ -89,7 +89,7 @@ def tpex_announcements(rows: list[dict], codes: set[str], since: datetime) -> li
     return _announcements(rows, codes, since, ("SecuritiesCompanyCode", "公司代號"), ("CompanyName", "公司名稱"))
 
 
-def cnyes_news(payload: dict, codes: set[str], since: datetime) -> list[dict]:
+def cnyes_news(payload: dict, codes: set[str] | None, since: datetime) -> list[dict]:
     items = []
     for row in ((payload or {}).get("items") or {}).get("data", []):
         try:
@@ -98,7 +98,8 @@ def cnyes_news(payload: dict, codes: set[str], since: datetime) -> list[dict]:
             continue
         if published < since:
             continue
-        for code in [str(c) for c in row.get("stock") or [] if str(c) in codes]:
+        matches = ["MARKET"] if codes is None else [str(c) for c in row.get("stock") or [] if str(c) in codes]
+        for code in matches:
             items.append({"code": code, "name": "", "kind": "新聞", "title": _clean(row.get("title")),
                           "detail": _clean(row.get("summary"))[:300], "published": published,
                           "link": f"https://news.cnyes.com/news/id/{row.get('newsId')}"})
@@ -271,24 +272,28 @@ MARKET_SYMBOLS = {
 }
 MARKET_NEWS_QUERY = {"us": ("stock market today Dow S&P Nasdaq", "en-US", "US", "US:en"),
                      "tw": ("台股 加權指數 收盤 外資", "zh-TW", "TW", "TW:zh-Hant")}
-US_MARKET_FEEDS = {
-    "WSJ": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
-    "Google News": "https://news.google.com/rss/search?q=stock+market+today+Dow+S%26P+Nasdaq+when:3d&hl=en-US&gl=US&ceid=US:en",
-}
 
 
-async def us_market_news(client, now: datetime) -> str:
+async def linked_market_news(client, session: str, now: datetime) -> str:
     """Linked market coverage that can be delivered without a model or holdings data."""
+    since = now - timedelta(days=3)
+    q, hl, gl, ceid = MARKET_NEWS_QUERY[session]
+    google_url = f"https://news.google.com/rss/search?q={quote(q)}+when:3d&hl={hl}&gl={gl}&ceid={ceid}"
+    publisher, publisher_url = ("WSJ", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain") if session == "us" else (
+        "cnyes", CNYES_URL)
+
     async def fetch(source: str, url: str) -> list[dict]:
         try:
             response = await client.get(url)
             response.raise_for_status()
-            return google_news(response.text, "MARKET", now - timedelta(days=3))
+            if source == "cnyes":
+                return cnyes_news(response.json(), None, since)
+            return google_news(response.text, "MARKET", since)
         except Exception as exc:
-            logger.warning("US market news %s unavailable: %s", source, type(exc).__name__)
+            logger.warning("Market news %s/%s unavailable: %s", session, source, type(exc).__name__)
             return []
 
-    feeds = await asyncio.gather(*(fetch(source, url) for source, url in US_MARKET_FEEDS.items()))
+    feeds = await asyncio.gather(fetch(publisher, publisher_url), fetch("Google News", google_url))
     articles = sorted((item for feed in feeds for item in feed), key=lambda item: item["published"], reverse=True)
     lines, links, titles = [], set(), set()
     for item in articles:
@@ -306,7 +311,7 @@ async def us_market_news(client, now: datetime) -> str:
         titles.add(identity)
         if len(lines) == 3:
             break
-    logger.info("US market news selected %s linked stories", len(lines))
+    logger.info("Market news %s selected %s linked stories", session, len(lines))
     return "\n".join(lines) or "（目前未取得近三日可附來源的市場新聞。）"
 
 
@@ -503,7 +508,7 @@ async def _then(coro, fn):
 
 async def run_session(store, session: str, day: date, now: datetime, client) -> bool:
     key = os.getenv("GEMINI_API_KEY", "").strip()
-    news = await us_market_news(client, now) if session == "us" else None
+    news = await linked_market_news(client, session, now)
     try:
         brief = await market_brief(client, session, now, key)
     except Exception:
@@ -531,8 +536,8 @@ async def run_session(store, session: str, day: date, now: datetime, client) -> 
         logger.exception("Economic calendar preview unavailable")
         calendar = "📅 經濟數據行事曆暫時讀不到。"
     body = f"{calendar}\n\n{body}"
-    if news:
-        body = f"📰 美股市場重點（台北日期）\n{news}\n\n{body}"
+    market = "台股" if session == "tw" else "美股"
+    body = f"📰 {market}市場重點（台北日期）\n{news}\n\n{body}"
     title = "美股週末新聞摘要" if session == "us" and day.weekday() >= 5 else SESSION_LABEL[session]
     if session == "tw" and items:
         title = digest_title(session, len(items))

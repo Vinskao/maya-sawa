@@ -196,9 +196,9 @@ def test_a_quiet_watch_list_still_gets_the_market_brief(monkeypatch):
     async def no_items(client, session, now):
         return [], {}
     monkeypatch.setattr(news_digest, "collect", no_items)
-    async def market_news(client, now):
+    async def market_news(client, session, now):
         return "Markets rally"
-    monkeypatch.setattr(news_digest, "us_market_news", market_news)
+    monkeypatch.setattr(news_digest, "linked_market_news", market_news)
     monkeypatch.setattr(news_digest, "load_events", lambda now: [])
     monkeypatch.setattr(news_digest, "gemini_summary", lambda prompt, key, client=None, search=False: "🇺🇸 三大指數齊漲" if search else None)
     sent = {}
@@ -314,3 +314,41 @@ def test_us_news_keeps_linked_market_stories_when_holdings_and_ai_fail(monkeypat
     assert "11/27" in sent["body"]
     assert "Old market recap" not in sent["body"]
     assert "持股與觀察清單資料暫時讀不到" in sent["body"]
+
+def test_weekday_morning_sends_market_news_with_an_empty_watchlist(monkeypatch):
+    import asyncio
+    import httpx
+
+    now = datetime(2026, 11, 30, 0, tzinfo=UTC)
+    assert nd.due_session(now) == ("tw", now.date())
+    assert nd.due_session(now + timedelta(hours=13)) == ("us", now.date())
+
+    async def no_items(*args):
+        return [], {}
+
+    async def no_brief(*args):
+        return None
+
+    def respond(request):
+        if request.url.host == "api.cnyes.com":
+            return httpx.Response(200, json={"items": {"data": [{
+                "newsId": 1, "title": "台股大盤總結", "stock": [],
+                "publishAt": int((now - timedelta(hours=2)).timestamp()),
+            }]}})
+        return httpx.Response(503)
+
+    sent = {}
+    monkeypatch.setattr(nd, "collect", no_items)
+    monkeypatch.setattr(nd, "market_brief", no_brief)
+    monkeypatch.setattr(nd, "load_events", lambda now: [])
+    monkeypatch.setattr(nd, "deliver", lambda store, s, d, title, body: sent.update(title=title, body=body) or True)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            return await nd.run_session(None, "tw", now.date(), now, client)
+
+    assert asyncio.run(run())
+    assert sent["title"] == "台股盤前摘要"
+    assert sent["body"].startswith("📰 台股市場重點")
+    assert "台股大盤總結" in sent["body"]
+    assert "https://news.cnyes.com/news/id/1" in sent["body"]

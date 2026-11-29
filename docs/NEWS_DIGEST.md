@@ -5,10 +5,10 @@
 
 | 場次 | 時間 | 範圍 | 來源 |
 |---|---|---|---|
-| 台股盤前 | 平日 08:00 台北 | 4 碼台股 | 證交所／櫃買中心「每日重大訊息」OpenAPI、鉅亨網個股新聞 |
+| 台股盤前 | 平日 08:00 台北 | 台股市場與 4 碼持股 | 鉅亨網台股新聞、Google News RSS、證交所／櫃買中心「每日重大訊息」OpenAPI |
 | 美股新聞 | 每天 08:00 紐約（台北冬令 21:00／夏令 20:00）| 美股大盤與海外持股（例如 6857-JP，用公司名稱搜新聞）| WSJ Markets RSS、Google News RSS、SEC EDGAR 8-K |
 
-持股消息看過去 24 小時。美股大盤新聞優先採用當日窗口，安靜時附上近三日最新一則及日期。
+每個平日都有早晚兩場。持股消息看過去 24 小時。兩場的大盤新聞優先採用當日窗口，安靜時附上近三日最新一則及日期。
 
 ```mermaid
 flowchart LR
@@ -16,7 +16,8 @@ flowchart LR
   C --> TW[TWSE/TPEx 重大訊息<br/>鉅亨網 stock 標記]
   C --> US[SEC 8-K 附 item 意義<br/>Google News 去除持股異動垃圾]
   T -->|美股每天含週末| N[WSJ Markets 與 Google News]
-  N --> L[篩選日期和連結，去重後放在摘要最上方]
+  T -->|台北平日早上 08:00| M[鉅亨網台股新聞與 Google News]
+  N & M --> L[篩選日期和連結，去重後放在摘要最上方]
   TW & US --> P[每檔最多 8 則，公告優先、標題去重]
   P --> G{Gemini Flash<br/>GEMINI_API_KEY}
   G -->|成功| S[每檔一行：利多／利空／中性＋重點]
@@ -30,6 +31,7 @@ flowchart LR
 - SEC 拒絕瀏覽器樣式的 User-Agent，用 `SEC_USER_AGENT`（預設 `maya-sawa research bot`，不帶個人 email）。每次請求間隔 0.2 秒。
 - 美股每日推送，週末使用「美股週末新聞摘要」。市場新聞用公開 RSS，無需額外憑證，並與持股查詢及 Gemini 分開收集。所有新聞來源都缺資料時在摘要標明，逐來源錯誤與選入數量可在日誌查核。
 - 先用週末排程及持股、AI、單一 RSS 同時失敗的測試重現，再驗證剩餘 RSS 的新聞和連結仍會送入 Telegram 摘要。執行 `poetry run python -m pytest tests/market/test_news_digest.py -q`。推送後核對 OKE 部署版本，從 pod 試讀兩個 RSS，再查產出的訊息。
+- 早場也沿用附連結新聞流程。鉅亨網大盤消息可無個股代號，早場在持股清單空白且 Google News 不可用時仍可採用這些消息。回歸測試同時核對平日的早晚兩個觸發時間。
 - 同一個 pod 每場只收集一次（不會在 15 分鐘時段內重複叫 Gemini）；多 pod 由 `news-digest:{tw|us}` + 當地日期去重。
 - 解析器都是純函式並有測試：`tests/market/test_news_digest.py`（真實欄位名，例如證交所的「主旨 」有尾端空白、民國日期）。
 - AI 排程的深度解讀不變；之後可以改讓排程讀這份摘要，而不是自己搜尋。
