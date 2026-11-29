@@ -1,7 +1,7 @@
 """Twice-daily company announcement + news digest for holdings and watch lists, summarized by Gemini (docs/NEWS_DIGEST.md).
 
-Taiwan pre-open (08:00 Taipei) covers Taiwan stocks; US pre-open (08:00 New York) covers overseas stocks. Each digest
-looks back 24 hours, so the two never repeat each other. Sources:
+Taiwan pre-open (08:00 Taipei on weekdays) covers Taiwan stocks; the daily US digest (08:00 New York) covers overseas
+stocks. Holdings news looks back 24 hours. Sources:
   Taiwan: TWSE / TPEx daily material announcements (OpenAPI), cnyes stock-tagged news.
   Overseas: SEC EDGAR 8-K filings (data.sec.gov), Google News RSS per ticker.
 Gemini only summarizes the items given to it; without a key or on failure the digest lists the headlines instead.
@@ -144,11 +144,11 @@ def sec_8k(submissions: dict, code: str, since: datetime) -> list[dict]:
 # ---------- schedule ----------
 
 def due_session(now: datetime) -> tuple[str, date] | None:
-    """('tw'|'us', local date) during the first 15 minutes after that market's 08:00 pre-open, weekdays only."""
+    """First 15 minutes after 08:00 local time, daily for US and weekdays for TW."""
     for session, (tz, start) in SESSIONS.items():
         local = now.astimezone(tz)
         begin = datetime.combine(local.date(), start, tz)
-        if local.weekday() < 5 and begin <= local < begin + timedelta(minutes=15):
+        if (session == "us" or local.weekday() < 5) and begin <= local < begin + timedelta(minutes=15):
             return session, local.date()
     return None
 
@@ -271,6 +271,43 @@ MARKET_SYMBOLS = {
 }
 MARKET_NEWS_QUERY = {"us": ("stock market today Dow S&P Nasdaq", "en-US", "US", "US:en"),
                      "tw": ("台股 加權指數 收盤 外資", "zh-TW", "TW", "TW:zh-Hant")}
+US_MARKET_FEEDS = {
+    "WSJ": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+    "Google News": "https://news.google.com/rss/search?q=stock+market+today+Dow+S%26P+Nasdaq+when:3d&hl=en-US&gl=US&ceid=US:en",
+}
+
+
+async def us_market_news(client, now: datetime) -> str:
+    """Linked market coverage that can be delivered without a model or holdings data."""
+    async def fetch(source: str, url: str) -> list[dict]:
+        try:
+            response = await client.get(url)
+            response.raise_for_status()
+            return google_news(response.text, "MARKET", now - timedelta(days=3))
+        except Exception as exc:
+            logger.warning("US market news %s unavailable: %s", source, type(exc).__name__)
+            return []
+
+    feeds = await asyncio.gather(*(fetch(source, url) for source, url in US_MARKET_FEEDS.items()))
+    articles = sorted((item for feed in feeds for item in feed), key=lambda item: item["published"], reverse=True)
+    lines, links, titles = [], set(), set()
+    for item in articles:
+        title = item["title"].strip()
+        link = item["link"]
+        identity = re.sub(r"\s+-\s+[^-]+$", "", title).casefold()
+        if (not title or not link.startswith("https://") or len(link) > 450
+                or item["published"] > now or link in links or identity in titles):
+            continue
+        if lines and item["published"] < now - LOOKBACK:
+            break
+        published = item["published"].astimezone(TPE).strftime("%m/%d")
+        lines.append(f"・{published} {title[:200]}\n{link}")
+        links.add(link)
+        titles.add(identity)
+        if len(lines) == 3:
+            break
+    logger.info("US market news selected %s linked stories", len(lines))
+    return "\n".join(lines) or "（目前未取得近三日可附來源的市場新聞。）"
 
 
 def index_move(chart: dict, tz: str) -> dict | None:
@@ -465,18 +502,28 @@ async def _then(coro, fn):
 
 
 async def run_session(store, session: str, day: date, now: datetime, client) -> bool:
-    items, names = await collect(client, session, now)
     key = os.getenv("GEMINI_API_KEY", "").strip()
+    news = await us_market_news(client, now) if session == "us" else None
     try:
         brief = await market_brief(client, session, now, key)
     except Exception:
         logger.exception("Market brief failed")
         brief = None
-    if not items:
-        holdings = "過去 24 小時持股與觀察清單沒有新公告或新聞。"
+    items = []
+    try:
+        items, names = await collect(client, session, now)
+    except Exception:
+        logger.exception("Holdings news collection failed")
+        holdings = "持股與觀察清單資料暫時讀不到。"
     else:
-        summary = await asyncio.to_thread(gemini_summary, build_prompt(items, names), key) if key else None
-        holdings = summary or ("（AI 摘要暫時無法使用，以下為標題）\n" + fallback_summary(items, names))
+        holdings = "過去 24 小時未收錄持股與觀察清單的新公告或新聞。"
+        if items:
+            try:
+                summary = await asyncio.to_thread(gemini_summary, build_prompt(items, names), key) if key else None
+            except Exception:
+                logger.exception("Holdings news summary failed")
+                summary = None
+            holdings = summary or ("（AI 摘要暫時無法使用，以下為標題）\n" + fallback_summary(items, names))
     body = f"📈 大盤回顧\n{brief or '（大盤回顧暫時無法產生）'}\n\n💼 持股與觀察清單\n{holdings}"
     try:
         calendar = calendar_section(upcoming_events(await asyncio.to_thread(load_events, now), now))
@@ -484,7 +531,11 @@ async def run_session(store, session: str, day: date, now: datetime, client) -> 
         logger.exception("Economic calendar preview unavailable")
         calendar = "📅 經濟數據行事曆暫時讀不到。"
     body = f"{calendar}\n\n{body}"
-    title = digest_title(session, len(items)) if items else SESSION_LABEL[session]
+    if news:
+        body = f"📰 美股市場重點（台北日期）\n{news}\n\n{body}"
+    title = "美股週末新聞摘要" if session == "us" and day.weekday() >= 5 else SESSION_LABEL[session]
+    if session == "tw" and items:
+        title = digest_title(session, len(items))
     return await asyncio.to_thread(deliver, store, session, day, title, body)
 
 

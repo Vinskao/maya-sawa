@@ -196,11 +196,14 @@ def test_a_quiet_watch_list_still_gets_the_market_brief(monkeypatch):
     async def no_items(client, session, now):
         return [], {}
     monkeypatch.setattr(news_digest, "collect", no_items)
+    async def market_news(client, now):
+        return "Markets rally"
+    monkeypatch.setattr(news_digest, "us_market_news", market_news)
     monkeypatch.setattr(news_digest, "load_events", lambda now: [])
     monkeypatch.setattr(news_digest, "gemini_summary", lambda prompt, key, client=None, search=False: "🇺🇸 三大指數齊漲" if search else None)
     sent = {}
     monkeypatch.setattr(news_digest, "deliver", lambda store, s, d, title, body: sent.update(title=title, body=body) or True)
-    asyncio.run(news_digest.run_session(None, "us", date(2026, 11, 28), datetime(2026, 11, 28, 13, tzinfo=timezone.utc), None))
+    asyncio.run(news_digest.run_session(None, "us", date(2026, 11, 27), datetime(2026, 11, 27, 13, tzinfo=timezone.utc), None))
     assert "🇺🇸 三大指數齊漲" in sent["body"]
     assert sent["body"].index("三大指數") < sent["body"].index("持股與觀察清單")
     assert sent["title"] == "美股盤前摘要"
@@ -267,3 +270,47 @@ def test_an_overloaded_model_falls_through_to_the_next_but_quota_stops():
     urls.clear()
     assert news_digest.gemini_summary("p", "k", client=client_with(429, 200), search=True) is None
     assert len(urls) == 1
+
+def test_us_news_runs_on_saturday_and_sunday():
+    for day in (28, 29):
+        now = datetime(2026, 11, day, 13, tzinfo=UTC)
+        assert nd.due_session(now) == ("us", now.date())
+
+
+def test_us_news_keeps_linked_market_stories_when_holdings_and_ai_fail(monkeypatch):
+    import asyncio
+    import httpx
+
+    now = datetime(2026, 11, 28, 13, tzinfo=UTC)
+    feed = """<rss><channel>
+<item><title>Stocks rally after Thanksgiving</title><link>https://www.wsj.com/markets/stocks/holiday</link>
+<pubDate>Fri, 27 Nov 2026 12:00:00 GMT</pubDate></item>
+<item><title>Old market recap</title><link>https://www.wsj.com/markets/stocks/old</link>
+<pubDate>Mon, 23 Nov 2026 22:00:00 GMT</pubDate></item>
+</channel></rss>"""
+
+    async def unavailable(*args):
+        raise RuntimeError("unavailable")
+
+    def respond(request):
+        if request.url.host == "feeds.content.dowjones.io":
+            return httpx.Response(200, text=feed)
+        return httpx.Response(429)
+
+    sent = {}
+    monkeypatch.setattr(nd, "collect", unavailable)
+    monkeypatch.setattr(nd, "market_brief", unavailable)
+    monkeypatch.setattr(nd, "load_events", lambda now: [])
+    monkeypatch.setattr(nd, "deliver", lambda store, s, d, title, body: sent.update(title=title, body=body) or True)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            return await nd.run_session(None, "us", now.date(), now, client)
+
+    assert asyncio.run(run())
+    assert sent["title"] == "美股週末新聞摘要"
+    assert "Stocks rally after Thanksgiving" in sent["body"]
+    assert "https://www.wsj.com/markets/stocks/holiday" in sent["body"]
+    assert "11/27" in sent["body"]
+    assert "Old market recap" not in sent["body"]
+    assert "持股與觀察清單資料暫時讀不到" in sent["body"]
