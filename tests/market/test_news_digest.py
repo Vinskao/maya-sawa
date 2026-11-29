@@ -245,6 +245,36 @@ def test_market_brief_falls_back_to_quotes_and_headlines_when_search_is_unavaila
     assert "道瓊 11/27 收 50,774.94" in text and "Stocks rally" in text  # no AI at all: still the numbers and headlines
 
 
+def test_plain_text_drops_markdown_that_telegram_would_show_literally():
+    text = news_digest.plain_text("- **重點：**\n* 道瓊 +1%\n  - 子項\n**粗體** 文字")
+    assert "*" not in text and "・道瓊 +1%" in text and "・重點：" in text and "粗體 文字" in text
+
+
+def test_without_search_the_prompt_forbids_own_knowledge_and_lists_scheduled_events(monkeypatch):
+    import asyncio
+    prompts = []
+    def fake(prompt, key, client=None, search=False):
+        if not search:
+            prompts.append(prompt)
+        return None if search else "**摘要**"
+    monkeypatch.setattr(news_digest, "gemini_summary", fake)
+    async def facts(client, session):
+        return ["道瓊 11/27 收 50,774.94，+591.99（+1.18%）"], ["Stocks rally"]
+    monkeypatch.setattr(news_digest, "market_facts", facts)
+    now = datetime(2026, 11, 29, 0, tzinfo=timezone.utc)
+    event = {"groupId": "employment", "title": "Employment Situation", "scheduledDate": now.date() + timedelta(days=5),
+             "scheduledAt": None, "consensusValue": None}
+    monkeypatch.setattr(news_digest, "load_events", lambda at, days=2: [event])
+    text = asyncio.run(news_digest.market_brief(None, "us", now, "k"))
+    assert text == "摘要"  # markdown stripped
+    prompt = prompts[0]
+    assert "已排定事件" in prompt and "美國非農就業" in prompt
+    assert "不要用自己的知識補" in prompt and "沒有原因" in prompt
+    monkeypatch.setattr(news_digest, "load_events", lambda at, days=2: [])
+    asyncio.run(news_digest.market_brief(None, "us", now, "k"))
+    assert "沒有排定事件" in prompts[1]
+
+
 def test_default_model_is_an_alias_that_survives_retirements():
     assert news_digest.GEMINI_MODEL == "gemini-flash-latest"
 

@@ -194,14 +194,14 @@ def calendar_section(events: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def load_events(now: datetime) -> list[dict]:
+def load_events(now: datetime, days: int = 2) -> list[dict]:
     from ..databases.market_macro_db import MacroEvent, market_macro_db
     if not market_macro_db.sessions:
         return []
     today = now.astimezone(NY).date()
     with market_macro_db.sessions() as session:
         rows = session.query(MacroEvent).filter(MacroEvent.scheduled_date >= today - timedelta(days=1),
-                                                MacroEvent.scheduled_date <= today + timedelta(days=2)).all()
+                                                MacroEvent.scheduled_date <= today + timedelta(days=days)).all()
         return [{"groupId": r.group_id, "title": r.title, "scheduledDate": r.scheduled_date,
                  "scheduledAt": r.scheduled_at, "consensusValue": r.consensus_value} for r in rows]
 
@@ -361,22 +361,47 @@ async def market_facts(client, session: str) -> tuple[list[str], list[str]]:
     return lines, headlines
 
 
+def plain_text(text: str) -> str:
+    """Telegram shows markdown literally: drop bold markers and turn list dashes/stars into the digest's own bullet."""
+    text = text.replace("**", "")
+    return re.sub(r"(?m)^\s*[-*]\s+", "・", text)
+
+
+def scheduled_events_block(events: list[dict]) -> str:
+    if not events:
+        return "已排定事件（一週內）：沒有排定事件。"
+    lines = []
+    for event in events:
+        at = event.get("scheduledAt")
+        when = at.astimezone(TPE).strftime("%m/%d %H:%M") if at else event["scheduledDate"].strftime("%m/%d")
+        lines.append(f"- {when} {EVENT_LABEL.get(event['groupId']) or event['title']}")
+    return "已排定事件（一週內，台北日期）：\n" + "\n".join(lines)
+
+
 async def market_brief(client, session: str, now: datetime, key: str) -> str | None:
     """Grounded recap first; without search, a recap of our own quotes and headlines; without Gemini, those listed."""
     if key:
         grounded = await asyncio.to_thread(gemini_summary, market_brief_prompt(session, now), key, None, True)
         if grounded:
-            return grounded
+            return plain_text(grounded)
     lines, headlines = await market_facts(client, session)
     if not lines and not headlines:
         return None
     facts = "收盤報價：\n" + "\n".join(lines) + "\n\n過去 24 小時市場新聞標題：\n" + "\n".join(f"- {h}" for h in headlines)
     if key:
-        prompt = (market_brief_prompt(session, now).replace("用 Google 搜尋整理", "只根據下面的報價與新聞標題整理")
-                  + "\n資料沒有的項目直接略過，不要用自己的知識補。\n\n" + facts)
+        try:
+            events = upcoming_events(await asyncio.to_thread(load_events, now, 8), now, 24 * 7)
+        except Exception:
+            logger.exception("Weekly calendar unavailable for the market brief")
+            events = []
+        prompt = (market_brief_prompt(session, now).replace("用 Google 搜尋整理", "只根據下面的報價、新聞標題與已排定事件整理")
+                  + "\n資料沒有的項目直接略過，不要用自己的知識補。"
+                  "「接下來的觀察重點」只能列下方已排定事件，或標題裡明確提到的日期事件；兩者都沒有就整項省略。"
+                  "重點個股只列標題寫明原因的；沒有原因就不列，不要只因為代號出現就寫「受關注」。"
+                  "標題的說法只轉述，不要加上標題沒有的細節。\n\n" + facts + "\n\n" + scheduled_events_block(events))
         written = await asyncio.to_thread(gemini_summary, prompt, key, None, False)
         if written:
-            return written
+            return plain_text(written)
     return "\n".join(lines) + ("\n\n" + "\n".join(f"・{h}" for h in headlines[:8]) if headlines else "")
 
 
