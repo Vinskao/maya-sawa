@@ -45,3 +45,5 @@ flowchart LR
 每則摘要最上面先列「📅 未來 24 小時經濟數據（台北時間）」，來源是 `maya_sawa_macro_events`（FRED 公布日期＋Finance Calendar 預期值，`market_macro.py` 寫入）。
 台北 08:00 那則就會預告當晚 20:30／21:30 的美國數據；同一筆數據兩個來源都有時只列一次，優先用有預期值的那筆（`upcoming_events`）。
 限制：行事曆只涵蓋 `FRED_RELEASES` 與 Finance Calendar 篩出的項目；Finance Calendar 失效（401）或 FRED 額度用完時可能漏列，例如 GDP、PCE。
+
+2026-11-29 測試摘要的備用路線出現憑空內容（「8 月就業數據」「Fed 升息」「關稅方案」都不在資料裡）。現在備用提示只准用報價、標題與 `scheduled_events_block`（行事曆一週內已排定事件，`load_events(now, 8)`）；「接下來的觀察重點」沒有已排定事件或標題明列的事件就整項省略，個股沒有原因不列。輸出一律經 `plain_text` 去掉 `**` 並把項目符號換成「・」（Telegram 不渲染 markdown）。
