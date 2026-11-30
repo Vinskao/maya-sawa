@@ -131,3 +131,25 @@ def test_a_subgraph_stays_on_one_page_when_it_fits():
     pages = split_graph(parse_flowchart(source))
     assert len(pages) == 2
     assert [sorted(k for k in g['nodes'] if k not in gh) for g, gh in pages] == [['A', 'B', 'C'], ['D', 'E', 'F']]
+
+
+def test_diagram_card_keeps_footer_at_the_bottom_and_centres_the_drawing(monkeypatch):
+    """2026-11-30: a local variable named `size` (the scaled drawing) shadowed the card size, so the footer landed
+    in the middle of square blog cards and the drawing was pushed off-centre."""
+    import io
+    from PIL import Image
+    from maya_sawa.services.social import diagram
+    monkeypatch.setattr(diagram, '_draw', lambda source, direction=None, page=0: Image.new('RGB', (200, 400), (255, 0, 0)))
+    pasted, texts = [], []
+    original_paste = Image.Image.paste
+    monkeypatch.setattr(Image.Image, 'paste', lambda self, im, box=None, mask=None: (pasted.append((im.size, box)), original_paste(self, im, box, mask))[1])
+    from PIL import ImageDraw
+    original_text = ImageDraw.ImageDraw.text
+    monkeypatch.setattr(ImageDraw.ImageDraw, 'text', lambda self, xy, text, *a, **k: (texts.append((xy, text)), original_text(self, xy, text, *a, **k))[1])
+    png = diagram.render_diagram_card('t', 'flowchart TD\n  A --> B', size=(1080, 1080), brand='X')
+    assert Image.open(io.BytesIO(png)).size == (1080, 1080)
+    footer = [xy for xy, text in texts if 'tymultiverse' in text][0]
+    assert footer[1] == 980
+    (width, height), (x, y) = pasted[0]
+    assert abs((x + width / 2) - 540) <= 1  # centred horizontally
+    assert 220 <= y and y + height <= 930  # inside the box between heading and footer

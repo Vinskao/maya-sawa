@@ -223,9 +223,9 @@ def render_diagram_card(title, source, page=0, size=CARD_SIZE, brand='BIRCH INVE
     title_size = fit_size(title, 52, 28, size[0] - 2 * margin, lambda text, size: draw.textlength(text, font=_font('Bold', size)))
     draw.text((margin, 118), title, font=_font('Bold', title_size), fill=WHITE)
     scale = fit_scale(diagram.width, diagram.height, box)
-    size = (max(1, int(diagram.width * scale)), max(1, int(diagram.height * scale)))
-    diagram = diagram.resize(size, Image.LANCZOS)
-    image.paste(diagram, (margin + (box[0] - size[0]) // 2, top + (box[1] - size[1]) // 2))
+    fitted = (max(1, int(diagram.width * scale)), max(1, int(diagram.height * scale)))  # not `size`: that is the card
+    diagram = diagram.resize(fitted, Image.LANCZOS)
+    image.paste(diagram, (margin + (box[0] - fitted[0]) // 2, top + (box[1] - fitted[1]) // 2))
     draw.text((margin, size[1] - 100), FOOTER_URL, font=_font('Regular', 34), fill=DIM)
     buffer = io.BytesIO()
     image.save(buffer, format='PNG', optimize=True)
