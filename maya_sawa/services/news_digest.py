@@ -274,6 +274,9 @@ MARKET_NEWS_QUERY = {"us": ("stock market today Dow S&P Nasdaq", "en-US", "US", 
                      "tw": ("台股 加權指數 收盤 外資", "zh-TW", "TW", "TW:zh-Hant")}
 
 
+MAX_LINKED_STORIES = 2  # links are a pointer, the market summary is the content
+
+
 async def linked_market_news(client, session: str, now: datetime) -> str:
     """Linked market coverage that can be delivered without a model or holdings data."""
     since = now - timedelta(days=3)
@@ -294,7 +297,9 @@ async def linked_market_news(client, session: str, now: datetime) -> str:
             return []
 
     feeds = await asyncio.gather(fetch(publisher, publisher_url), fetch("Google News", google_url))
-    articles = sorted((item for feed in feeds for item in feed), key=lambda item: item["published"], reverse=True)
+    # Google News links are long redirect URLs that dominate the message, so publisher links come first.
+    articles = sorted((item for feed in feeds for item in feed),
+                      key=lambda item: (item["link"].startswith("https://news.google.com/"), -item["published"].timestamp()))
     lines, links, titles = [], set(), set()
     for item in articles:
         title = item["title"].strip()
@@ -309,7 +314,7 @@ async def linked_market_news(client, session: str, now: datetime) -> str:
         lines.append(f"・{published} {title[:200]}\n{link}")
         links.add(link)
         titles.add(identity)
-        if len(lines) == 3:
+        if len(lines) == MAX_LINKED_STORIES:
             break
     logger.info("Market news %s selected %s linked stories", session, len(lines))
     return "\n".join(lines) or "（目前未取得近三日可附來源的市場新聞。）"

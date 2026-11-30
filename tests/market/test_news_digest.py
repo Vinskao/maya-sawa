@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -382,3 +383,27 @@ def test_weekday_morning_sends_market_news_with_an_empty_watchlist(monkeypatch):
     assert sent["body"].startswith("📰 台股市場重點")
     assert "台股大盤總結" in sent["body"]
     assert "https://news.cnyes.com/news/id/1" in sent["body"]
+
+
+def test_linked_news_keeps_two_short_publisher_links_ahead_of_google_redirects(monkeypatch):
+    now = datetime(2026, 11, 30, 7, 0, tzinfo=news_digest.TPE)
+
+    def story(title, link, hours):
+        return {"title": title, "link": link, "published": now - timedelta(hours=hours)}
+
+    class Response:
+        text = ""
+        def raise_for_status(self): pass
+        def json(self): return {}
+
+    class Client:
+        async def get(self, url): return Response()
+
+    monkeypatch.setattr(news_digest, "cnyes_news", lambda *a: [
+        story("甲", "https://news.cnyes.com/news/id/1", 3), story("乙", "https://news.cnyes.com/news/id/2", 4),
+        story("丙", "https://news.cnyes.com/news/id/3", 5)])
+    monkeypatch.setattr(news_digest, "google_news", lambda *a: [story("丁", "https://news.google.com/rss/articles/long", 1)])
+
+    text = asyncio.run(news_digest.linked_market_news(Client(), "tw", now))
+
+    assert text.count("https://") == 2 and "news.google.com" not in text
