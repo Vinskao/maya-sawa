@@ -207,25 +207,26 @@ def _draw(source, direction=None, page=0):
     return Image.open(io.BytesIO(done.stdout)).convert('RGB')
 
 
-def render_diagram_card(title, source, page=0):
-    """One page of the diagram on a 1080x1350 card with a heading; raises RuntimeError if Graphviz fails."""
+def render_diagram_card(title, source, page=0, size=CARD_SIZE, brand='BIRCH INVESTMENTS'):
+    """One page of the diagram on a card (1080x1350 by default; blog posts use 1080x1080) with a heading;
+    raises RuntimeError if Graphviz fails."""
     total = len(split_graph(parse_flowchart(source)))
     if total > 1:
         title = f'{title} ({page + 1}/{total})'
     margin = 64
-    top, bottom = 220, CARD_SIZE[1] - 150
-    box = (CARD_SIZE[0] - 2 * margin, bottom - top)
+    top, bottom = 220, size[1] - 150
+    box = (size[0] - 2 * margin, bottom - top)
     diagram = pick_readable([_draw(source, None, page), _draw(source, 'TB', page), _draw(source, 'LR', page)], box)
-    image = Image.new('RGB', CARD_SIZE, BG)
+    image = Image.new('RGB', size, BG)
     draw = ImageDraw.Draw(image)
-    draw.text((margin, 64), 'BIRCH INVESTMENTS', font=_font('Bold', 34), fill=WHITE)
-    title_size = fit_size(title, 52, 28, CARD_SIZE[0] - 2 * margin, lambda text, size: draw.textlength(text, font=_font('Bold', size)))
+    draw.text((margin, 64), brand, font=_font('Bold', 34), fill=WHITE)
+    title_size = fit_size(title, 52, 28, size[0] - 2 * margin, lambda text, size: draw.textlength(text, font=_font('Bold', size)))
     draw.text((margin, 118), title, font=_font('Bold', title_size), fill=WHITE)
     scale = fit_scale(diagram.width, diagram.height, box)
     size = (max(1, int(diagram.width * scale)), max(1, int(diagram.height * scale)))
     diagram = diagram.resize(size, Image.LANCZOS)
     image.paste(diagram, (margin + (box[0] - size[0]) // 2, top + (box[1] - size[1]) // 2))
-    draw.text((margin, CARD_SIZE[1] - 100), FOOTER_URL, font=_font('Regular', 34), fill=DIM)
+    draw.text((margin, size[1] - 100), FOOTER_URL, font=_font('Regular', 34), fill=DIM)
     buffer = io.BytesIO()
     image.save(buffer, format='PNG', optimize=True)
     return buffer.getvalue()

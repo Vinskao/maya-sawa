@@ -143,8 +143,12 @@ def card_url(source):
     return f"{base}/{source['productType']}/{source['code']}/{source['revision']}.png"
 
 
-def image_urls(source, read_research=None):
-    """The card first, then every Mermaid diagram of the stock's current research record (macro has no research)."""
+def image_urls(source, read_research=None, read_article=None):
+    """The card first, then every Mermaid diagram of the stock's current research record (macro has no research).
+    A blog article gets square cards of its own flowcharts instead (see blog_social)."""
+    if source['productType'] == 'blog':
+        from . import blog_social
+        return blog_social.image_urls(source, read_article or _read_article)
     urls = [card_url(source)]
     if source['productType'] != 'stock':
         return urls[:10]  # Instagram carousels hold at most 10 images
@@ -161,6 +165,31 @@ def image_urls(source, read_research=None):
     except Exception:
         logger.warning('Research diagrams unavailable for %s; posting the card alone', source['code'])
     return urls[:10]  # Instagram carousels hold at most 10 images
+
+
+def _blog_service():
+    if os.getenv('BLOG_ENABLED', 'false').lower() != 'true':
+        return None
+    from ..blog import BlogService
+    from ..blog_postgres import get_postgres_store
+    return BlogService(get_postgres_store())
+
+
+def _read_article(slug):
+    return _blog_service().read(slug)
+
+
+def blog_sources():
+    """New published articles; an unavailable blog store never blocks the analyses."""
+    try:
+        service = _blog_service()
+        if service is None:
+            return []
+        from .blog_social import blog_sources as build
+        return build(service.list())
+    except Exception:
+        logger.warning('Blog articles unavailable for social publishing this run')
+        return []
 
 
 def threads_token(outbox, refresh=None, now=None):
@@ -319,9 +348,13 @@ def run_now():
     outbox = SocialOutbox(market_dashboard_db.engine)
 
     def current(kind, code):
+        if kind == 'blog':
+            found = [source for source in blog_sources() if source['code'] == code]
+            return found[0] if found else None  # unpublished or deleted: the queued post is superseded
         return market_ai_analysis_db.read(kind, code).get('analysis')
 
-    return run_once(outbox, sources=lambda since: public_sources(since, limit=None)['sources'], current=current,
+    return run_once(outbox, sources=lambda since: public_sources(since, limit=None)['sources'] + blog_sources(),
+                    current=current,
                     publishers=build_publishers(outbox, notify_owner), now=datetime.now(timezone.utc), notify=notify_owner,
                     pause=lambda seconds: __import__('time').sleep(seconds))
 

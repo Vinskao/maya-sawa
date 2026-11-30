@@ -32,4 +32,7 @@ def _fit(text, limit):
 
 def build_post(source, platform):
     """The text for one platform: identity prefix when missing, then the front of the analysis within the limit."""
+    if source['productType'] == 'blog':
+        from .blog_social import post_text
+        return _fit(post_text(source), LIMITS[platform])
     return _fit(_with_identity(source), LIMITS[platform])

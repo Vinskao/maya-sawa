@@ -11,6 +11,7 @@ Metricool connector could only schedule posts and never return a verified post U
   listeners after commit; `runner.on_analysis_saved` fires `RunTrigger`, which waits 30 s so a batch of saves goes out
   in one run, and never runs two passes at once. A catch-up sweep every 10 minutes retries `queued`/`failed` posts. Only the
   current revision of each analysis is posted; older revisions saved in between are `superseded`.
+- **Blog articles (2026-11-30):** new `/work` articles are a second source, posted once each with square flowchart cards; see [BLOG_SOCIAL_PUBLISHING.md](BLOG_SOCIAL_PUBLISHING.md).
 - **Sources:** the current `stock` analyses and `macro:US`, exactly what `/dashboard/analysis/{code}` serves
   publicly (`services/social/sources.py`). Never holdings, costs or private reports.
 - **Coverage (2026-11-02):** every run takes the **latest** revision of every stock analysis and `macro:US` and makes

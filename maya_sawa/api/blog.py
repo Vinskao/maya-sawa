@@ -118,6 +118,21 @@ def agent_weekly(payload: MarkdownImport, request: Request, service=Depends(get_
                            None, {'sub': 'agent:weekly-tech'}, service)
 
 
+@router.post('/agent/skill-article')
+def agent_skill_article(payload: MarkdownImport, request: Request, service=Depends(get_blog)):
+    """The skill-to-article agent's only write: create or update + publish one skill-<name> article with the market
+    agent key. Rejected when the content filter finds adult content, secrets or personal data."""
+    from .market import _verify_agent_key
+    from ..services.skill_article import Rejected, publish_skill_article
+    _verify_agent_key(request)
+    try:
+        return publish_skill_article(service, payload.markdown, payload.slug)
+    except Rejected as exc:
+        raise HTTPException(exc.status, exc.detail)
+    except Conflict:
+        raise HTTPException(409, 'Version conflict; retry')
+
+
 @router.post('/admin/upload')
 def upload_article(file: UploadFile = File(...), operation: Literal['create', 'update'] = Form('create'),
                    publish: bool = Form(False), if_match: str | None = Header(default=None),
@@ -134,6 +149,24 @@ def upload_article(file: UploadFile = File(...), operation: Literal['create', 'u
     fallback = file.filename.replace('\\', '/').rsplit('/', 1)[-1][:-3]
     return import_markdown(MarkdownImport(markdown=markdown, slug=fallback, operation=operation, publish=publish),
                            if_match, claims, service)
+
+
+@router.get('/social/cards/{slug}/{index}.png')
+def social_card(slug: Slug, index: Annotated[int, Path(ge=0, le=9)], service=Depends(get_blog)):
+    """The square image posted to social media for a published article: one per flowchart page, else a title card."""
+    from fastapi.responses import Response
+    from ..services.social import blog_social
+    try:
+        article = service.read(slug)
+    except Missing:
+        raise HTTPException(404, 'Not published')
+    try:
+        png = blog_social.render_card(article, index)
+    except IndexError:
+        raise HTTPException(404, 'No such card')
+    except RuntimeError:
+        raise HTTPException(503, 'Diagram renderer unavailable')
+    return Response(png, media_type='image/png', headers={'Cache-Control': 'public, max-age=3600'})
 
 
 @router.get('/articles')
