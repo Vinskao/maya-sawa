@@ -22,7 +22,7 @@ spec:
       - name: dockerhub-credentials
       containers:
       - name: ibkr-gw
-        image: papakao/ibkr-gateway:latest
+        image: papakao/ibkr-gateway@sha256:41b1b81984b1411762891e223457141b5fd63d3f6e9c694966ae33079d361293
         imagePullPolicy: Always
         ports:
         - containerPort: 5000
