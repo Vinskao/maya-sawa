@@ -105,15 +105,15 @@ def parse_yahoo_closes(payload: dict) -> list[dict]:
             for t, c in zip(stamps, closes) if isinstance(c, (int, float)) and c > 0]
 
 
-def parse_yahoo_bars(payload: dict) -> list[dict]:
-    """Yahoo daily chart -> [{date (New York), close, volume}]; volume 0 where Yahoo has none (the index itself)."""
+def parse_yahoo_bars(payload: dict, zone_name: str = "America/New_York") -> list[dict]:
+    """Yahoo daily chart -> [{date (exchange time zone), close, volume}]; volume 0 where Yahoo has none (the index itself)."""
     from zoneinfo import ZoneInfo
     try:
         result = payload["chart"]["result"][0]
         stamps, quote = result["timestamp"], result["indicators"]["quote"][0]
     except (KeyError, IndexError, TypeError):
         return []
-    zone = ZoneInfo("America/New_York")
+    zone = ZoneInfo(zone_name)
     volumes = (quote.get("volume") or []) + [None] * len(stamps)
     return [{"date": datetime.fromtimestamp(t, zone).date().isoformat(), "close": float(c), "volume": float(v or 0)}
             for t, c, v in zip(stamps, quote["close"], volumes) if isinstance(c, (int, float)) and c > 0]
@@ -294,7 +294,7 @@ def _tag(items: list[dict]) -> list[dict]:
     return [{**item, "group": GROUPS.get(item["id"], "tw")} for item in items]
 
 
-def build_status(days: list[dict], live: dict | None, pe: list[tuple[str, float]], today: date, night: dict | None = None, us: list[dict] | None = None, extra: list[dict] | None = None, sox_volume: dict | None = None) -> dict:
+def build_status(days: list[dict], live: dict | None, pe: list[tuple[str, float]], today: date, night: dict | None = None, us: list[dict] | None = None, extra: list[dict] | None = None, sox_volume: dict | None = None, strategy: dict | None = None) -> dict:
     """Items for the banner, most severe first; empty when there is no data for today (yesterday is never the headline)."""
     iso = today.isoformat()
     finished = [row for row in days if row["date"] < iso]
@@ -335,6 +335,7 @@ def build_status(days: list[dict], live: dict | None, pe: list[tuple[str, float]
                       "en": f"TAIEX turnover is heavy today: {_value_text_en(value)}, {ratio:.1f}x the {VOLUME_WINDOW}-day average ({change:+.2f}%)"})
     sync = resonance_item(change, ratio, sox_volume)
     if sync: items.append(sync)
+    if strategy and final: items.append(strategy)   # the user's momentum rules read the finished close only
     closes = [row["close"] for row in finished] + [close]
     streak = 0
     for i in range(len(closes) - 1, 0, -1):
@@ -411,6 +412,22 @@ class MarketStatusService:
         self._us_cache["sync"] = (time.monotonic(), signal)
         return signal
 
+    def _strategy(self, today: date) -> dict | None:
+        """The momentum rules on the TAIEX's two years of daily bars (Yahoo, Taipei dates); only when today's bar is in."""
+        from . import momentum_strategy
+        cached = self._us_cache.get("strategy-bars")
+        if cached and time.monotonic() - cached[0] < 1800: bars = cached[1]
+        else:
+            try:
+                with httpx.Client(timeout=15, headers=AGENT) as client:
+                    bars = parse_yahoo_bars(self._get_json(client, YAHOO_URL.format(symbol=TAIEX_YAHOO).replace("range=1mo", "range=2y")), "Asia/Taipei")
+            except Exception:
+                logger.warning("TAIEX daily bars unavailable", exc_info=True)
+                bars = cached[1] if cached else []
+            self._us_cache["strategy-bars"] = (time.monotonic(), bars)
+        if not bars or bars[-1]["date"] != today.isoformat(): return None
+        return momentum_strategy.evaluate(bars)
+
     def _all_time(self, symbol: str) -> list[dict]:
         cached = self._us_cache.get("ath:" + symbol)
         if cached and time.monotonic() - cached[0] < 6 * 3600: return cached[1]
@@ -454,7 +471,7 @@ class MarketStatusService:
         days, live = self._load(today)
         status = build_status(days, live, self._pe_history(), today, parse_txf_night(txf, now),
                               us_items(self._us_bars(US_SOX_YAHOO), self._us_bars(US_VIX_YAHOO), today), self._drawdowns() + self._tw_vix(today),
-                              sox_volume=self._sox_volume(today))
+                              sox_volume=self._sox_volume(today), strategy=self._strategy(today))
         status["checkedAt"] = now.isoformat()
         self._cache = (time.monotonic(), status)
         return status

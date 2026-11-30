@@ -8,6 +8,7 @@ direction (next-day reversal) says so. Pure rules in `evaluate`; `IntradayAlertM
 """
 import asyncio
 import logging
+import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -400,7 +401,7 @@ class IntradayAlertMonitor:
         self._last_japan: datetime | None = None
         self._last_index: datetime | None = None
         self._status = status
-        self._resonance_day: date | None = None
+        self._daily: dict = {}  # kind -> the day its message went out
 
     async def _run(self, quotes: list[dict], now: datetime) -> list[dict]:
         alerts = []
@@ -458,12 +459,12 @@ class IntradayAlertMonitor:
         quote = await asyncio.to_thread(self._fetch_index, now.astimezone(TAIPEI).date())
         return await self._run([quote], now) if quote else []
 
-    async def check_resonance(self, now: datetime | None = None) -> list[dict]:
-        """Taiwan index and SOX up (or down) together on volume: one Telegram message a day, after the close, when the
-        status banner (services/market_status.py) carries that item. Trading value is final only after 13:30."""
+    async def _after_close(self, now: datetime | None, item_id: str, kind: str, days: dict, always: bool = False) -> list[dict]:
+        """One Telegram message a day, after the close, when the status banner (services/market_status.py) carries `item_id`.
+        Trading value is final only after 13:30; a status that is not final yet is asked again on the next refresh."""
         now = now or datetime.now(TAIPEI)
         local = now.astimezone(TAIPEI)
-        if local.weekday() >= 5 or (local.hour, local.minute) < (13, 45) or self._resonance_day == local.date():
+        if local.weekday() >= 5 or (local.hour, local.minute) < (13, 45) or days.get(kind) == local.date():
             return []
         status_fn = self._status
         if status_fn is None:
@@ -472,13 +473,20 @@ class IntradayAlertMonitor:
         status = await asyncio.to_thread(status_fn, now)
         if status.get("asOf") != local.date().isoformat() or not status.get("final"):
             return []
-        self._resonance_day = local.date()
-        item = next((i for i in status.get("items") or [] if i.get("id") == "resonance"), None)
+        days[kind] = local.date()
+        item = next((i for i in status.get("items") or [] if i.get("id") == item_id), None)
         if not item:
             return []
-        alert = {"telegram": "attention", "kind": "resonance", "title": item["zh"].split("：")[0], "body": item["zh"]}
+        alert = {"telegram": "attention", "kind": kind, "title": re.split("[；：]", item["zh"])[0], "body": item["zh"].replace("；", "\n")}
         await asyncio.to_thread(notify, [alert])
         return [alert]
 
+    async def check_resonance(self, now: datetime | None = None) -> list[dict]:
+        """Taiwan index and SOX up (or down) together on volume."""
+        return await self._after_close(now, "resonance", "resonance", self._daily)
+
+    async def check_strategy(self, now: datetime | None = None) -> list[dict]:
+        """The user's momentum + leverage rules (docs/MOMENTUM_STRATEGY.md): today's reading, every trading day."""
+        return await self._after_close(now, "strategy", "strategy", self._daily)
 
 intraday_alert_monitor = IntradayAlertMonitor()

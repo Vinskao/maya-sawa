@@ -375,3 +375,19 @@ def test_no_item_when_directions_differ_a_move_is_small_or_volume_is_ordinary():
     assert "resonance" not in ids(1.5, 1.0, SOX_UP)                       # Taiwan volume ordinary
     assert "resonance" not in ids(1.5, 1.4, {**SOX_UP, "ratio": 1.0})     # SOX volume ordinary
     assert "resonance" not in ids(1.5, 1.4, None)                         # no SOX data
+
+
+def test_strategy_item_rides_in_the_taiwan_row_after_the_close_and_never_raises_a_banner_alone():
+    strategy = {"id": "strategy", "level": "info", "dir": "up", "zh": "動能策略｜x", "en": "x", "href": "/stocks/"}
+    quiet = ms.build_status(days_with(0.2, 1.0), None, [], TODAY, strategy=strategy)
+    assert quiet["items"] == []                                                       # calm day: info lines alone show nothing
+    busy = ms.build_status(days_with(2.5, 1.0), None, [], TODAY, strategy=strategy)
+    assert next(i for i in busy["items"] if i["id"] == "strategy")["group"] == "tw"
+    live = {"date": TODAY.isoformat(), "price": 41000.0, "prev": 40000.0, "time": "11:00:00"}
+    assert not any(i["id"] == "strategy" for i in ms.build_status([r for r in days_with(2.5, 1.0) if r["date"] < TODAY.isoformat()], live, [], TODAY, strategy=strategy)["items"])
+
+
+def test_yahoo_bars_use_the_requested_exchange_time_zone():
+    payload = {"chart": {"result": [{"timestamp": [1_790_000_000], "indicators": {"quote": [{"close": [100.0], "volume": [5]}]}}]}}
+    taipei = ms.parse_yahoo_bars(payload, "Asia/Taipei")[0]["date"]
+    assert taipei == ms.parse_yahoo_bars(payload, "Asia/Taipei")[0]["date"] and ms.parse_yahoo_bars(payload)[0]["volume"] == 5.0

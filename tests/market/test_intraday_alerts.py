@@ -332,3 +332,15 @@ def test_no_message_without_the_item_and_a_not_final_status_is_asked_again(monke
     assert asyncio.run(monitor.check_resonance(after_close)) == []
     assert asyncio.run(monitor.check_resonance(after_close)) == []
     assert asyncio.run(monitor.check_resonance(after_close)) == []   # third call: the day is settled, status is not asked again
+
+
+def test_strategy_reading_is_sent_every_trading_day_after_the_close_as_lines(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda kind, title, body="": sent.append((kind, title, body)) or {"sent": True})
+    item = {"id": "strategy", "level": "info", "zh": "動能策略｜續抱觀察；收 40,000；月線 39,000", "en": "x"}
+    monitor = ia.IntradayAlertMonitor(status=lambda now: {"asOf": now.date().isoformat(), "final": True, "items": [item]})
+    day1 = datetime(2026, 11, 30, 14, 0, tzinfo=ia.TAIPEI)
+    assert len(asyncio.run(monitor.check_strategy(day1))) == 1
+    assert asyncio.run(monitor.check_strategy(day1)) == []
+    assert len(asyncio.run(monitor.check_strategy(datetime(2026, 12, 1, 14, 0, tzinfo=ia.TAIPEI)))) == 1
+    assert sent[0][1] == "動能策略｜續抱觀察" and "\n月線 39,000" in sent[0][2]

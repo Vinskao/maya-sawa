@@ -331,6 +331,10 @@ class ShioajiMarketService:
                 await intraday_alert_monitor.check_resonance()
             except Exception:
                 logger.exception("Synchronised-move check failed (non-fatal)")
+            try:  # the momentum rules' daily reading
+                await intraday_alert_monitor.check_strategy()
+            except Exception:
+                logger.exception("Momentum strategy check failed (non-fatal)")
         except Exception:
             logger.exception("Failed to refresh dashboard quote snapshot (non-fatal)")
         portfolio_due = (
