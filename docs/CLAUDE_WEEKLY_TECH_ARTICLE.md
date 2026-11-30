@@ -25,8 +25,8 @@
 
 - 只能**建立並發布** slug 符合 `weekly-tech-YYYY-wNN` 的文章；其他 slug 回 422，已存在回 409（不覆蓋、不更新、不刪除）。
 - key 沿用既有 `MARKET_AGENT_KEY_SHA256`，不新增 secret、不新增管理者權限。
-- **待使用者做一次：** 在「TY Blog Weekly」環境的網路密鑰加入 header `X-Market-Agent-Key`（空前綴、路徑 `/maya-sawa/`、host `tymultiverse.cc`；值同 Default 環境那組）。沒加之前仍是 401，排程維持交草稿。
-- routine 提示第四節第 3 點改為呼叫此端點；POST 5xx 仍先 GET `/blog/articles/<slug>` 確認再決定是否重送。
+- **待使用者做一次：** 在「TY Blog Weekly」環境的網路密鑰加入 header `X-Market-Agent-Key`（空前綴、路徑 `/maya-sawa/`、host `peoplesystem.tatdvsonorth.com`（這個排程的 API 前綴用的就是這個網址，不是 tymultiverse.cc）；值同 Default 環境那組）。沒加之前仍是 401，排程維持交草稿。
+- 2026-11-30 已把 routine 提示第四節改為呼叫此端點（含 401 時交草稿的回報，第 1 節的 admin 檢查改為 401 屬正常）；POST 5xx 仍先 GET `/blog/articles/<slug>` 確認再決定是否重送。
 
 ## 文章框架（2026-10-27 起，routine 內為準）
 

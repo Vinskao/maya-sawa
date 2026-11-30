@@ -105,6 +105,54 @@ def parse_yahoo_closes(payload: dict) -> list[dict]:
             for t, c in zip(stamps, closes) if isinstance(c, (int, float)) and c > 0]
 
 
+def parse_yahoo_bars(payload: dict) -> list[dict]:
+    """Yahoo daily chart -> [{date (New York), close, volume}]; volume 0 where Yahoo has none (the index itself)."""
+    from zoneinfo import ZoneInfo
+    try:
+        result = payload["chart"]["result"][0]
+        stamps, quote = result["timestamp"], result["indicators"]["quote"][0]
+    except (KeyError, IndexError, TypeError):
+        return []
+    zone = ZoneInfo("America/New_York")
+    volumes = (quote.get("volume") or []) + [None] * len(stamps)
+    return [{"date": datetime.fromtimestamp(t, zone).date().isoformat(), "close": float(c), "volume": float(v or 0)}
+            for t, c, v in zip(stamps, quote["close"], volumes) if isinstance(c, (int, float)) and c > 0]
+
+
+SYNC_MOVE = 1.0          # percent: both indexes must move at least this much for "moving together" to mean anything
+SYNC_ALERT_MOVE = 2.0
+SOX_VOLUME_PROXY = "SOXX"   # ^SOX has no volume on Yahoo; the iShares semiconductor ETF's volume stands in for it
+MIN_VOLUME_BARS = 5
+
+
+def sox_volume_signal(sox: list[dict], etf: list[dict], today: date) -> dict | None:
+    """The U.S. session that closed before Taipei opens on `today`: its SOX change and its volume against the average of
+    the ETF's previous 20 sessions. None without that session or enough volume history."""
+    closes = [bar for bar in sox if bar["date"] < today.isoformat()]
+    if len(closes) < 2: return None
+    last, before = closes[-1], closes[-2]
+    volumes = [bar for bar in etf if bar["date"] <= last["date"] and bar.get("volume")]
+    if not volumes or volumes[-1]["date"] != last["date"]: return None
+    history = [bar["volume"] for bar in volumes[:-1][-VOLUME_WINDOW:]]
+    if len(history) < MIN_VOLUME_BARS: return None
+    return {"date": last["date"], "pct": (last["close"] / before["close"] - 1) * 100, "ratio": volumes[-1]["volume"] / (sum(history) / len(history))}
+
+
+def resonance_item(change: float, ratio: float | None, sox: dict | None) -> dict | None:
+    """Taiwan and the U.S. semiconductor index moved the same way, both on above-average volume."""
+    if not sox or ratio is None or not sox.get("ratio"): return None
+    if min(abs(change), abs(sox["pct"])) < SYNC_MOVE or (change > 0) != (sox["pct"] > 0): return None
+    if ratio < ELEVATED or sox["ratio"] < ELEVATED: return None
+    up = change > 0
+    strong = min(abs(change), abs(sox["pct"])) >= SYNC_ALERT_MOVE and min(ratio, sox["ratio"]) >= HEAVY
+    day = date.fromisoformat(sox["date"]).strftime("%m/%d")
+    zh = (f"台股與費半同步帶量{'上揚' if up else '下挫'}：加權指數 {change:+.2f}%（成交值為 20 日均量的 {ratio:.1f} 倍），"
+          f"費半 {sox['pct']:+.2f}%（美股 {day}，量為 20 日均量的 {sox['ratio']:.1f} 倍）")
+    en = (f"Taiwan and SOX moved {'up' if up else 'down'} together on volume: TAIEX {change:+.2f}% ({ratio:.1f}x the 20-day average turnover), "
+          f"SOX {sox['pct']:+.2f}% (U.S. {day}, volume {sox['ratio']:.1f}x the 20-day average)")
+    return {"id": "resonance", "href": STOCKS, "level": "alert" if strong else "warn", "dir": "up" if up else "down", "zh": zh, "en": en}
+
+
 def _streak(values: list[float], rising: bool) -> int:
     count = 0
     for i in range(len(values) - 1, 0, -1):
@@ -246,7 +294,7 @@ def _tag(items: list[dict]) -> list[dict]:
     return [{**item, "group": GROUPS.get(item["id"], "tw")} for item in items]
 
 
-def build_status(days: list[dict], live: dict | None, pe: list[tuple[str, float]], today: date, night: dict | None = None, us: list[dict] | None = None, extra: list[dict] | None = None) -> dict:
+def build_status(days: list[dict], live: dict | None, pe: list[tuple[str, float]], today: date, night: dict | None = None, us: list[dict] | None = None, extra: list[dict] | None = None, sox_volume: dict | None = None) -> dict:
     """Items for the banner, most severe first; empty when there is no data for today (yesterday is never the headline)."""
     iso = today.isoformat()
     finished = [row for row in days if row["date"] < iso]
@@ -285,6 +333,8 @@ def build_status(days: list[dict], live: dict | None, pe: list[tuple[str, float]
     elif heavy:
         items.append({"id": "volume", "href": STOCKS, "level": "warn", "dir": "down" if change < 0 else "up", "zh": f"加權指數今日成交爆量：{_value_text(value)}，為近 {VOLUME_WINDOW} 日均量的 {ratio:.1f} 倍（漲跌 {change:+.2f}%）",
                       "en": f"TAIEX turnover is heavy today: {_value_text_en(value)}, {ratio:.1f}x the {VOLUME_WINDOW}-day average ({change:+.2f}%)"})
+    sync = resonance_item(change, ratio, sox_volume)
+    if sync: items.append(sync)
     closes = [row["close"] for row in finished] + [close]
     streak = 0
     for i in range(len(closes) - 1, 0, -1):
@@ -348,6 +398,19 @@ class MarketStatusService:
         self._us_cache[symbol] = (time.monotonic(), bars)
         return bars
 
+    def _sox_volume(self, today: date) -> dict | None:
+        cached = self._us_cache.get("sync")
+        if cached and time.monotonic() - cached[0] < 600: return cached[1]
+        try:
+            with httpx.Client(timeout=10, headers=AGENT) as client:
+                etf = parse_yahoo_bars(self._get_json(client, YAHOO_URL.format(symbol=SOX_VOLUME_PROXY).replace("range=1mo", "range=3mo")))
+        except Exception:
+            logger.warning("SOX volume proxy unavailable", exc_info=True)
+            return cached[1] if cached else None
+        signal = sox_volume_signal(self._us_bars(US_SOX_YAHOO), etf, today)
+        self._us_cache["sync"] = (time.monotonic(), signal)
+        return signal
+
     def _all_time(self, symbol: str) -> list[dict]:
         cached = self._us_cache.get("ath:" + symbol)
         if cached and time.monotonic() - cached[0] < 6 * 3600: return cached[1]
@@ -390,7 +453,8 @@ class MarketStatusService:
         today = now.astimezone(TAIPEI).date()
         days, live = self._load(today)
         status = build_status(days, live, self._pe_history(), today, parse_txf_night(txf, now),
-                              us_items(self._us_bars(US_SOX_YAHOO), self._us_bars(US_VIX_YAHOO), today), self._drawdowns() + self._tw_vix(today))
+                              us_items(self._us_bars(US_SOX_YAHOO), self._us_bars(US_VIX_YAHOO), today), self._drawdowns() + self._tw_vix(today),
+                              sox_volume=self._sox_volume(today))
         status["checkedAt"] = now.isoformat()
         self._cache = (time.monotonic(), status)
         return status

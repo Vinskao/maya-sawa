@@ -309,3 +309,69 @@ def test_calm_taiwan_vix_is_info_only_and_stale_is_dropped():
     assert calm["level"] == "info" and "台灣 VIX 15.4" in calm["zh"]
     assert ms.tw_vix_item([("2026-10-01", 15.0), ("2026-10-02", 30.0)], date(2026, 11, 20)) is None
     assert ms.tw_vix_item([("2026-11-19", 30.0)], date(2026, 11, 20)) is None
+
+
+# 2026-11-30: Taiwan index and the U.S. semiconductor index moving the same way, both on heavy volume.
+def soxx_bars(volumes, closes=None, start=date(2026, 10, 1)):
+    from datetime import timedelta
+    rows, day = [], start
+    for i, volume in enumerate(volumes):
+        while day.weekday() > 4: day += timedelta(days=1)
+        rows.append({"date": day.isoformat(), "close": (closes or [100.0] * len(volumes))[i], "volume": volume})
+        day += timedelta(days=1)
+    return rows
+
+
+def test_sox_signal_is_the_last_us_session_before_taipei_opens_with_soxx_volume_against_its_own_average():
+    days = [f"2026-11-{d:02d}" for d in range(2, 28) if date(2026, 11, d).weekday() < 5]      # 20 sessions to 11/27
+    sox = [{"date": d, "close": 9000.0} for d in days] + [{"date": "2026-11-30", "close": 99999.0}]
+    sox[-2]["close"] = 9180.0                                                                 # 11/27: +2.0% on the day before
+    volumes = [{"date": d, "close": 100.0, "volume": 100} for d in days] + [{"date": "2026-11-30", "volume": 999}]
+    volumes[-2]["volume"] = 150
+    signal = ms.sox_volume_signal(sox, volumes, date(2026, 11, 30))   # Taipei trades 11/30: the 11/30 U.S. bar is still in the future
+    assert signal["date"] == "2026-11-27" and round(signal["pct"], 2) == 2.0 and round(signal["ratio"], 2) == 1.5
+
+
+def test_sox_signal_needs_enough_volume_history():
+    sox = [{"date": "2026-11-26", "close": 9000.0}, {"date": "2026-11-27", "close": 9180.0}]
+    assert ms.sox_volume_signal(sox, soxx_bars([100, 150]), date(2026, 11, 30)) is None
+
+
+def days_with(change, ratio, closes_before=40000.0):
+    rows = sessions([closes_before] * 20)
+    last = date.fromisoformat(rows[-1]["date"])
+    rows.append({"date": TODAY.isoformat(), "close": closes_before * (1 + change / 100), "value": 800.0 * ratio})
+    return rows
+
+
+SOX_UP = {"date": "2026-11-16", "pct": 2.0, "ratio": 1.6}
+
+
+def test_both_up_on_volume_is_a_synchronised_item_in_the_taiwan_row_and_alone_makes_a_banner():
+    status = ms.build_status(days_with(1.3, 1.3), None, [], TODAY, sox_volume=SOX_UP)
+    item = next(i for i in status["items"] if i["id"] == "resonance")
+    assert item["dir"] == "up" and item["level"] == "warn" and item["group"] == "tw"
+    assert "同步帶量上揚" in item["zh"] and "+1.30%" in item["zh"] and "+2.00%" in item["zh"] and "1.6" in item["zh"]
+    assert "up" in item["en"].lower()
+
+
+def test_both_down_on_volume_is_a_synchronised_drop():
+    status = ms.build_status(days_with(-1.5, 1.4), None, [], TODAY, sox_volume={**SOX_UP, "pct": -3.0})
+    item = next(i for i in status["items"] if i["id"] == "resonance")
+    assert item["dir"] == "down" and "同步帶量下挫" in item["zh"]
+
+
+def test_a_big_move_on_both_with_heavy_volume_is_an_alert():
+    status = ms.build_status(days_with(-2.5, 1.6), None, [], TODAY, sox_volume={**SOX_UP, "pct": -3.0, "ratio": 1.7})
+    assert next(i for i in status["items"] if i["id"] == "resonance")["level"] == "alert"
+
+
+def test_no_item_when_directions_differ_a_move_is_small_or_volume_is_ordinary():
+    def ids(change, ratio, sox):
+        return [i["id"] for i in ms.build_status(days_with(change, ratio), None, [], TODAY, sox_volume=sox)["items"]]
+    assert "resonance" not in ids(1.5, 1.4, {**SOX_UP, "pct": -2.0})      # opposite directions
+    assert "resonance" not in ids(0.4, 1.4, SOX_UP)                       # Taiwan barely moved
+    assert "resonance" not in ids(1.5, 1.4, {**SOX_UP, "pct": 0.5})       # SOX barely moved
+    assert "resonance" not in ids(1.5, 1.0, SOX_UP)                       # Taiwan volume ordinary
+    assert "resonance" not in ids(1.5, 1.4, {**SOX_UP, "ratio": 1.0})     # SOX volume ordinary
+    assert "resonance" not in ids(1.5, 1.4, None)                         # no SOX data

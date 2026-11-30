@@ -391,7 +391,7 @@ def notify(alerts: list[dict]) -> int:
 class IntradayAlertMonitor:
     """Called after each quote refresh. State lives in memory; a restart mid-session may repeat a level once."""
 
-    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for):
+    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None):
         self._state: dict = {}
         self._fetch_index = fetch_index
         self._fetch_japan, self._history_taiwan, self._volume_history_taiwan = fetch_japan, history_taiwan, volume_history_taiwan
@@ -399,6 +399,8 @@ class IntradayAlertMonitor:
         self._volumes: dict = {}  # (code, day) -> [[date, shares], ...] for the trailing year, read once a day
         self._last_japan: datetime | None = None
         self._last_index: datetime | None = None
+        self._status = status
+        self._resonance_day: date | None = None
 
     async def _run(self, quotes: list[dict], now: datetime) -> list[dict]:
         alerts = []
@@ -455,6 +457,28 @@ class IntradayAlertMonitor:
         self._last_index = now
         quote = await asyncio.to_thread(self._fetch_index, now.astimezone(TAIPEI).date())
         return await self._run([quote], now) if quote else []
+
+    async def check_resonance(self, now: datetime | None = None) -> list[dict]:
+        """Taiwan index and SOX up (or down) together on volume: one Telegram message a day, after the close, when the
+        status banner (services/market_status.py) carries that item. Trading value is final only after 13:30."""
+        now = now or datetime.now(TAIPEI)
+        local = now.astimezone(TAIPEI)
+        if local.weekday() >= 5 or (local.hour, local.minute) < (13, 45) or self._resonance_day == local.date():
+            return []
+        status_fn = self._status
+        if status_fn is None:
+            from .market_status import market_status_service
+            status_fn = market_status_service.get
+        status = await asyncio.to_thread(status_fn, now)
+        if status.get("asOf") != local.date().isoformat() or not status.get("final"):
+            return []
+        self._resonance_day = local.date()
+        item = next((i for i in status.get("items") or [] if i.get("id") == "resonance"), None)
+        if not item:
+            return []
+        alert = {"telegram": "attention", "kind": "resonance", "title": item["zh"].split("：")[0], "body": item["zh"]}
+        await asyncio.to_thread(notify, [alert])
+        return [alert]
 
 
 intraday_alert_monitor = IntradayAlertMonitor()

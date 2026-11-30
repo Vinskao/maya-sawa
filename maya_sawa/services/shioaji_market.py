@@ -327,6 +327,10 @@ class ShioajiMarketService:
                 await intraday_alert_monitor.check_index()
             except Exception:
                 logger.exception("Index intraday alert check failed (non-fatal)")
+            try:  # Taiwan and SOX moving together on volume, once after the close
+                await intraday_alert_monitor.check_resonance()
+            except Exception:
+                logger.exception("Synchronised-move check failed (non-fatal)")
         except Exception:
             logger.exception("Failed to refresh dashboard quote snapshot (non-fatal)")
         portfolio_due = (

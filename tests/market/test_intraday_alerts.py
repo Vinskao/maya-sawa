@@ -306,3 +306,29 @@ def test_monitor_gives_taiwan_quotes_their_daily_history(monkeypatch):
     monitor = ia.IntradayAlertMonitor(history_taiwan=lambda code, today: [6.0])
     alerts = asyncio.run(monitor.check([q(5.5)], MON_10AM))
     assert alerts and alerts[0]["streak"] == 2
+
+
+# 2026-11-30: Taiwan and SOX moving together on volume is sent to Telegram once, after the close.
+def test_synchronised_move_is_sent_once_after_the_taiwan_close(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda kind, title, body="": sent.append((kind, title, body)) or {"sent": True})
+    item = {"id": "resonance", "level": "warn", "dir": "up", "zh": "台股與費半同步帶量上揚：加權指數 +1.30%", "en": "up together"}
+    calls = []
+    monitor = ia.IntradayAlertMonitor(status=lambda now: calls.append(now) or {"asOf": "2026-11-30", "final": True, "items": [item]})
+    before_close = datetime(2026, 11, 30, 13, 0, tzinfo=ia.TAIPEI)
+    after_close = datetime(2026, 11, 30, 14, 0, tzinfo=ia.TAIPEI)
+    assert asyncio.run(monitor.check_resonance(before_close)) == [] and not calls
+    assert len(asyncio.run(monitor.check_resonance(after_close))) == 1
+    assert sent[0][0] == "attention" and "同步帶量上揚" in sent[0][1]
+    assert asyncio.run(monitor.check_resonance(after_close)) == [] and len(sent) == 1       # once a day
+    assert asyncio.run(monitor.check_resonance(datetime(2026, 11, 28, 14, 0, tzinfo=ia.TAIPEI))) == []   # Saturday
+
+
+def test_no_message_without_the_item_and_a_not_final_status_is_asked_again(monkeypatch):
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sent")))
+    answers = iter([{"asOf": "2026-11-30", "final": False, "items": []}, {"asOf": "2026-11-30", "final": True, "items": []}])
+    monitor = ia.IntradayAlertMonitor(status=lambda now: next(answers))
+    after_close = datetime(2026, 11, 30, 14, 0, tzinfo=ia.TAIPEI)
+    assert asyncio.run(monitor.check_resonance(after_close)) == []
+    assert asyncio.run(monitor.check_resonance(after_close)) == []
+    assert asyncio.run(monitor.check_resonance(after_close)) == []   # third call: the day is settled, status is not asked again
