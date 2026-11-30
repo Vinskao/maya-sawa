@@ -87,6 +87,16 @@ def test_wide_top_to_bottom_diagrams_are_flipped_so_they_fill_a_portrait_card():
     assert choose_direction('TB', width=1000, height=1000) == 'TB'
 
 
+def test_the_layout_with_the_biggest_text_on_the_card_wins():
+    """2026-11-30 Instagram: a wide LR chart (1800x300) became a thin strip with unreadable text on the portrait card."""
+    from PIL import Image
+    from maya_sawa.services.social.diagram import pick_readable
+    box = (952, 980)
+    wide, tall = Image.new('RGB', (1800, 300)), Image.new('RGB', (700, 900))
+    assert pick_readable([wide, tall], box) is tall
+    assert pick_readable([tall, wide], box) is tall
+
+
 def test_to_dot_can_override_the_direction():
     assert 'rankdir=LR' in to_dot('flowchart TB\n  A --> B', direction='LR')
     assert 'rankdir=TB' in to_dot('flowchart TB\n  A --> B')

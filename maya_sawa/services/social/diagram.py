@@ -132,6 +132,19 @@ def to_dot(source, direction=None):
     return '\n'.join(out)
 
 
+MAX_SCALE = 2.5  # small diagrams may be enlarged; text must stay readable on a phone
+
+
+def fit_scale(width, height, box):
+    return min(box[0] / width, box[1] / height, MAX_SCALE)
+
+
+def pick_readable(drawings, box):
+    """The drawing that can be enlarged the most inside the card box: the layout whose text ends up biggest on a phone.
+    A wide left-to-right chart shrinks to a thin strip on a portrait card; its top-to-bottom layout fills the card."""
+    return max(drawings, key=lambda image: fit_scale(image.width, image.height, box))
+
+
 def _draw(source, direction=None):
     try:
         done = subprocess.run(['dot', '-Tpng', '-Gdpi=130'], input=to_dot(source, direction).encode(),
@@ -145,19 +158,16 @@ def _draw(source, direction=None):
 
 def render_diagram_card(title, source):
     """The diagram on a 1080x1350 card with a heading; raises RuntimeError if Graphviz fails."""
-    diagram = _draw(source)
-    wanted = choose_direction(parse_flowchart(source)['direction'], diagram.width, diagram.height)
-    if wanted != parse_flowchart(source)['direction']:
-        diagram = _draw(source, wanted)
+    margin = 64
+    top, bottom = 220, CARD_SIZE[1] - 150
+    box = (CARD_SIZE[0] - 2 * margin, bottom - top)
+    diagram = pick_readable([_draw(source), _draw(source, 'TB'), _draw(source, 'LR')], box)
     image = Image.new('RGB', CARD_SIZE, BG)
     draw = ImageDraw.Draw(image)
-    margin = 64
     draw.text((margin, 64), 'BIRCH INVESTMENTS', font=_font('Bold', 34), fill=WHITE)
     title_size = fit_size(title, 52, 28, CARD_SIZE[0] - 2 * margin, lambda text, size: draw.textlength(text, font=_font('Bold', size)))
     draw.text((margin, 118), title, font=_font('Bold', title_size), fill=WHITE)
-    top, bottom = 220, CARD_SIZE[1] - 150
-    box = (CARD_SIZE[0] - 2 * margin, bottom - top)
-    scale = min(box[0] / diagram.width, box[1] / diagram.height, 1.6)
+    scale = fit_scale(diagram.width, diagram.height, box)
     size = (max(1, int(diagram.width * scale)), max(1, int(diagram.height * scale)))
     diagram = diagram.resize(size, Image.LANCZOS)
     image.paste(diagram, (margin + (box[0] - size[0]) // 2, top + (box[1] - size[1]) // 2))
