@@ -16,6 +16,8 @@ BRAND = 'TY MULTIVERSE · 技術筆記'
 DEFAULT_SINCE = '2026-11-30T00:00:00+08:00'
 MAX_IMAGES = 10
 EXCLUDED_TAGS = {'Daily Reading'}  # the automatic daily market reading is not a technical article
+NODE_FONT, EDGE_FONT = 22, 18  # points in Graphviz; analysis cards use 14 / 11 and are too small on a phone
+MAX_BOXES = 4  # boxes per card: fewer boxes per card means larger text once the card is shrunk to a phone screen
 MAX_LABEL = 16  # characters per box; longer text wraps into tiny type once the chart is scaled onto a phone card
 FENCE = re.compile(r'^```mermaid[ \t]*\n(.*?)^```', re.M | re.S)
 
@@ -59,7 +61,7 @@ def pages(markdown):
     out = []
     for chart in markdown_flowcharts(markdown):
         try:
-            total = len(split_graph(parse_flowchart(chart)))
+            total = len(split_graph(parse_flowchart(chart), MAX_BOXES))
         except ValueError:
             continue  # a construct the renderer does not support: skip that chart, never fail the post
         out += [(chart, page) for page in range(total)]
@@ -97,7 +99,8 @@ def render_card(article, index):
         raise IndexError(index)
     if found:
         chart, page = found[index]
-        return render_diagram_card(article['title'], chart, page, size=SQUARE, brand=BRAND)
+        return render_diagram_card(article['title'], chart, page, size=SQUARE, brand=BRAND, max_nodes=MAX_BOXES,
+                                   node_font=NODE_FONT, edge_font=EDGE_FONT)
     return render_title_card(article['title'], article.get('description', ''))
 
 

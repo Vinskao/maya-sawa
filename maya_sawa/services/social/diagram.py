@@ -111,12 +111,12 @@ def to_dot(source, direction=None):
     return graph_to_dot(parse_flowchart(source), direction)
 
 
-def graph_to_dot(graph, direction=None, ghosts=()):
+def graph_to_dot(graph, direction=None, ghosts=(), node_font=14, edge_font=11):
     """`ghosts` are neighbours that belong to another page: drawn dashed and dim so an edge never dangles."""
     font = 'Noto Sans TC'
     out = ['digraph G {', f'  rankdir={direction or graph["direction"]}; bgcolor="#0a0a0b"; pad=0.2; nodesep=0.35; ranksep=0.45;',
-           f'  node [shape=box style="rounded,filled" fillcolor="#1c1c20" color="#46464c" fontcolor="#f4f4f4" fontname={_q(font)} fontsize=14 margin="0.18,0.1"];',
-           f'  edge [color="#8a8a90" fontcolor="#b4b4b9" fontname={_q(font)} fontsize=11 arrowsize=0.7];']
+           f'  node [shape=box style="rounded,filled" fillcolor="#1c1c20" color="#46464c" fontcolor="#f4f4f4" fontname={_q(font)} fontsize={node_font} margin="0.18,0.1"];',
+           f'  edge [color="#8a8a90" fontcolor="#b4b4b9" fontname={_q(font)} fontsize={edge_font} arrowsize=0.7];']
     clustered = {key for cluster in graph['clusters'] for key in cluster['nodes']}
     for key, label in graph['nodes'].items():
         if key not in clustered:
@@ -195,10 +195,10 @@ def diagram_pages(record):
     return cards
 
 
-def _draw(source, direction=None, page=0):
-    graph, ghosts = split_graph(parse_flowchart(source))[page]
+def _draw(source, direction=None, page=0, max_nodes=MAX_NODES, node_font=14, edge_font=11):
+    graph, ghosts = split_graph(parse_flowchart(source), max_nodes)[page]
     try:
-        done = subprocess.run(['dot', '-Tpng', '-Gdpi=130'], input=graph_to_dot(graph, direction, ghosts).encode(),
+        done = subprocess.run(['dot', '-Tpng', '-Gdpi=130'], input=graph_to_dot(graph, direction, ghosts, node_font, edge_font).encode(),
                               capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f'Graphviz unavailable: {type(exc).__name__}') from exc
@@ -207,16 +207,19 @@ def _draw(source, direction=None, page=0):
     return Image.open(io.BytesIO(done.stdout)).convert('RGB')
 
 
-def render_diagram_card(title, source, page=0, size=CARD_SIZE, brand='BIRCH INVESTMENTS'):
+def render_diagram_card(title, source, page=0, size=CARD_SIZE, brand='BIRCH INVESTMENTS', max_nodes=MAX_NODES,
+                        node_font=14, edge_font=11):
     """One page of the diagram on a card (1080x1350 by default; blog posts use 1080x1080) with a heading;
     raises RuntimeError if Graphviz fails."""
-    total = len(split_graph(parse_flowchart(source)))
+    total = len(split_graph(parse_flowchart(source), max_nodes))
     if total > 1:
         title = f'{title} ({page + 1}/{total})'
     margin = 64
     top, bottom = 220, size[1] - 150
     box = (size[0] - 2 * margin, bottom - top)
-    diagram = pick_readable([_draw(source, None, page), _draw(source, 'TB', page), _draw(source, 'LR', page)], box)
+    draw_args = (max_nodes, node_font, edge_font)
+    diagram = pick_readable([_draw(source, None, page, *draw_args), _draw(source, 'TB', page, *draw_args),
+                             _draw(source, 'LR', page, *draw_args)], box)
     image = Image.new('RGB', size, BG)
     draw = ImageDraw.Draw(image)
     draw.text((margin, 64), brand, font=_font('Bold', 34), fill=WHITE)

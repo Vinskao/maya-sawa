@@ -139,7 +139,7 @@ def test_diagram_card_keeps_footer_at_the_bottom_and_centres_the_drawing(monkeyp
     import io
     from PIL import Image
     from maya_sawa.services.social import diagram
-    monkeypatch.setattr(diagram, '_draw', lambda source, direction=None, page=0: Image.new('RGB', (200, 400), (255, 0, 0)))
+    monkeypatch.setattr(diagram, '_draw', lambda source, direction=None, page=0, *args: Image.new('RGB', (200, 400), (255, 0, 0)))
     pasted, texts = [], []
     original_paste = Image.Image.paste
     monkeypatch.setattr(Image.Image, 'paste', lambda self, im, box=None, mask=None: (pasted.append((im.size, box)), original_paste(self, im, box, mask))[1])

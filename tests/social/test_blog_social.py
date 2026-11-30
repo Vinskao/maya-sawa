@@ -68,3 +68,16 @@ def test_daily_readings_are_not_blog_posts_for_social():
     """The daily market reading is published to the blog every morning; it is not a technical article."""
     daily = {**row('daily-reading-2026-12-01', '2026-12-01T01:00:00+00:00'), 'tags': ['Quant Finance', 'Daily Reading']}
     assert blog_social.blog_sources([daily], SINCE) == []
+
+
+def test_square_cards_are_paged_at_four_boxes_and_use_large_type():
+    """2026-12-01: the first published card (5-6 boxes, 14 pt) showed about 8 pt text on a 390 pt phone and 5 pt
+    arrow labels. Fewer boxes per card plus larger type keeps the text readable once the card is shrunk to a phone."""
+    five = '```mermaid\nflowchart TD\n  A["一"] --> B["二"]\n  B --> C["三"]\n  C --> D["四"]\n  D --> E["五"]\n```'
+    assert len(blog_social.pages(five)) == 2  # five boxes -> two cards of at most four
+    from maya_sawa.services.social.diagram import graph_to_dot, parse_flowchart
+    dot = graph_to_dot(parse_flowchart('flowchart TD\n  A["一"] -->|標籤| B["二"]'), node_font=blog_social.NODE_FONT,
+                       edge_font=blog_social.EDGE_FONT)
+    assert f'fontsize={blog_social.NODE_FONT}' in dot and f'fontsize={blog_social.EDGE_FONT}' in dot
+    assert blog_social.NODE_FONT >= 20 and blog_social.EDGE_FONT >= 16
+    assert 'fontsize=14' in graph_to_dot(parse_flowchart('flowchart TD\n  A --> B'))  # analysis cards keep their look
