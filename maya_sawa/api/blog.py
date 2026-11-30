@@ -1,8 +1,9 @@
 """Public published snapshots and role-protected editorial CRUD."""
 import os
+import re
 from functools import lru_cache
 from typing import Annotated, Literal
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, UploadFile, File, Form
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, UploadFile, File, Form
 from pydantic import BaseModel, Field, field_validator
 from datetime import datetime, timezone
 from ..core.auth.keycloak import require_manage_users
@@ -96,6 +97,25 @@ def import_markdown(payload, expected, claims, service):
 def import_article(payload: MarkdownImport, if_match: str | None = Header(default=None),
                    claims=Depends(require_manage_users), service=Depends(get_blog)):
     return import_markdown(payload, if_match, claims, service)
+
+
+WEEKLY_SLUG = re.compile(r'^weekly-tech-\d{4}-w\d{2}$')
+
+
+@router.post('/agent/weekly')
+def agent_weekly(payload: MarkdownImport, request: Request, service=Depends(get_blog)):
+    """The weekly-tech routine's only write: create + publish one weekly-tech-YYYY-wNN article with the market agent key.
+    No update, no other slug, so the key cannot overwrite or delete anything (an existing slug is 409)."""
+    from .market import _verify_agent_key
+    _verify_agent_key(request)
+    try:
+        slug, _ = parse_markdown(payload.markdown, payload.slug)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    if not WEEKLY_SLUG.match(slug):
+        raise HTTPException(422, 'Only weekly-tech-YYYY-wNN slugs are accepted')
+    return import_markdown(MarkdownImport(markdown=payload.markdown, slug=slug, operation='create', publish=True),
+                           None, {'sub': 'agent:weekly-tech'}, service)
 
 
 @router.post('/admin/upload')

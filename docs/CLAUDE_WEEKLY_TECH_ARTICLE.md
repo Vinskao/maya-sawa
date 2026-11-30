@@ -19,6 +19,15 @@
 - 後端重啟時的處理（2026-10-27 加入）：部署期間整個 maya-sawa 會短暫回 nginx 503。2026-10-27 第一次手動執行就因此在服務檢查停下，當時後端約 3 分鐘後恢復。現在遇到 502／503／504、連線失敗或逾時，會等 10 分鐘再試，整輪最多重試 6 次（約 1 小時），並回報每次的時間與狀態碼；404／410 等 4xx 不重試。POST 遇到 5xx 一律先 GET 確認是否已建立，再決定是否重送。
 - 2026-10-27 已依使用者指示啟用。啟用條件原為：文章 CRUD 正式驗收完成後，由使用者在 routine 頁面啟用。實際使用的提示以 routine 內的版本為準。它依下方提示改寫，並加上：文章 API 未上線就停止、草稿已存在就停止、不自行加 Authorization 標頭。
 
+## 發文認證（2026-11-30 起）
+
+排程每次都因 admin API 回 401 只交草稿（沒有管理者 Bearer）。改走限縮端點 `POST /maya-sawa/blog/agent/weekly`，body `{"markdown":"完整內容"}`，header `X-Market-Agent-Key`：
+
+- 只能**建立並發布** slug 符合 `weekly-tech-YYYY-wNN` 的文章；其他 slug 回 422，已存在回 409（不覆蓋、不更新、不刪除）。
+- key 沿用既有 `MARKET_AGENT_KEY_SHA256`，不新增 secret、不新增管理者權限。
+- **待使用者做一次：** 在「TY Blog Weekly」環境的網路密鑰加入 header `X-Market-Agent-Key`（空前綴、路徑 `/maya-sawa/`、host `tymultiverse.cc`；值同 Default 環境那組）。沒加之前仍是 401，排程維持交草稿。
+- routine 提示第四節第 3 點改為呼叫此端點；POST 5xx 仍先 GET `/blog/articles/<slug>` 確認再決定是否重送。
+
 ## 文章框架（2026-10-27 起，routine 內為準）
 
 使用者看了〈從技術筆記到可追溯的研究平台：TY 市場研究室開發紀錄〉之後，指出內容太不技術。那篇是 `docs/blog-import/engineering-market-lab-2026-10.md` 的一次性匯入稿，以「決策一、決策二…」的形式整理多個主題，不是週文排程產出的。從此每篇週文只能是下列兩類之一，且一篇只講一個技術問題，題目要能寫成一句具體的問題：

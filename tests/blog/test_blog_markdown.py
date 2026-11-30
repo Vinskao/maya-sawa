@@ -71,3 +71,24 @@ def test_multipart_upload_and_selected_slug_guard():
     assert wrong.status_code == 422
     assert client.post('/blog/admin/upload', files={'file': ('x.md', b'\xff\xfe')}).status_code == 422
     assert client.post('/blog/admin/upload', files={'file': ('x.md', b'x' * 550001)}).status_code == 413
+
+
+WEEKLY = MD.replace('slug: engineering-log', 'slug: weekly-tech-2026-w49')
+
+
+def test_weekly_agent_endpoint_only_creates_and_publishes_weekly_slugs(monkeypatch):
+    import hashlib
+    monkeypatch.setenv('MARKET_AGENT_KEY_SHA256', hashlib.sha256(b'k').hexdigest())
+    service = BlogService(Store())
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_blog] = lambda: service
+    client = TestClient(app)
+    send = lambda md, key='k': client.post('/blog/agent/weekly', json={'markdown': md}, headers={'X-Market-Agent-Key': key})
+    assert send(WEEKLY, 'wrong').status_code == 401
+    assert client.post('/blog/agent/weekly', json={'markdown': WEEKLY}).status_code == 401
+    assert send(MD).status_code == 422  # not a weekly slug: the key cannot write other articles
+    assert send(WEEKLY).status_code == 200
+    assert service.read('weekly-tech-2026-w49')['title'] == '工程紀錄'
+    assert send(WEEKLY.replace('測試先行', '覆蓋')).status_code == 409  # never overwrites
+    assert '測試先行' in service.read('weekly-tech-2026-w49')['content']
