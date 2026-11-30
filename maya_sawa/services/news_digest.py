@@ -274,7 +274,7 @@ MARKET_NEWS_QUERY = {"us": ("stock market today Dow S&P Nasdaq", "en-US", "US", 
                      "tw": ("台股 加權指數 收盤 外資", "zh-TW", "TW", "TW:zh-Hant")}
 
 
-MAX_LINKED_STORIES = 2  # links are a pointer, the market summary is the content
+MAX_LINKED_STORIES = 3  # headlines only, no links
 
 
 async def linked_market_news(client, session: str, now: datetime) -> str:
@@ -311,7 +311,7 @@ async def linked_market_news(client, session: str, now: datetime) -> str:
         if lines and item["published"] < now - LOOKBACK:
             break
         published = item["published"].astimezone(TPE).strftime("%m/%d")
-        lines.append(f"・{published} {title[:200]}\n{link}")
+        lines.append(f"・{published} {re.sub(r'\s+-\s+[^-]+$', '', title)[:120]}")
         links.add(link)
         titles.add(identity)
         if len(lines) == MAX_LINKED_STORIES:

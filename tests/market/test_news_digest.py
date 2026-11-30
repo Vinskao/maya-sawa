@@ -341,7 +341,7 @@ def test_us_news_keeps_linked_market_stories_when_holdings_and_ai_fail(monkeypat
     assert asyncio.run(run())
     assert sent["title"] == "美股週末新聞摘要"
     assert "Stocks rally after Thanksgiving" in sent["body"]
-    assert "https://www.wsj.com/markets/stocks/holiday" in sent["body"]
+    assert "Stocks rally after Thanksgiving" in sent["body"] and "https://www.wsj.com" not in sent["body"]
     assert "11/27" in sent["body"]
     assert "Old market recap" not in sent["body"]
     assert "持股與觀察清單資料暫時讀不到" in sent["body"]
@@ -382,10 +382,10 @@ def test_weekday_morning_sends_market_news_with_an_empty_watchlist(monkeypatch):
     assert sent["title"] == "台股盤前摘要"
     assert sent["body"].startswith("📰 台股市場重點")
     assert "台股大盤總結" in sent["body"]
-    assert "https://news.cnyes.com/news/id/1" in sent["body"]
+    assert "台股大盤總結" in sent["body"] and "https://news.cnyes.com" not in sent["body"]
 
 
-def test_linked_news_keeps_two_short_publisher_links_ahead_of_google_redirects(monkeypatch):
+def test_linked_news_shows_headlines_only_without_links(monkeypatch):
     now = datetime(2026, 11, 30, 7, 0, tzinfo=news_digest.TPE)
 
     def story(title, link, hours):
@@ -406,4 +406,4 @@ def test_linked_news_keeps_two_short_publisher_links_ahead_of_google_redirects(m
 
     text = asyncio.run(news_digest.linked_market_news(Client(), "tw", now))
 
-    assert text.count("https://") == 2 and "news.google.com" not in text
+    assert "https://" not in text and text.count("・") == 3 and "丁" not in text
