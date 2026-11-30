@@ -31,14 +31,24 @@ def publishable_issues(markdown):
     return issues
 
 
-def publish_skill_article(service, markdown, slug=None):
-    """Create or update, then publish, the skill-<name> article. Returns the stored state."""
+def publish_skill_article(service, markdown, slug=None, *, finalizations, source_commit):
+    """Create or update, then publish, the skill-<name> article. Returns the stored state.
+
+    Gate (2026-12-01): the skill must have been finalized by an admin, and `source_commit` must be the finalized
+    commit. The first call creates the article; later versions update the same article. Each publication records its
+    source commit and the article revision on the finalization record."""
     try:
         slug, draft = parse_markdown(markdown, slug)
     except ValueError as exc:
         raise Rejected(422, str(exc))
     if not SKILL_SLUG.match(slug):
         raise Rejected(422, 'Only skill-<name> slugs are accepted')
+    skill = slug[len('skill-'):]
+    record = finalizations.get(skill)
+    if record is None:
+        raise Rejected(409, {'blocked': ['not-finalized']})
+    if source_commit != record['commit']:
+        raise Rejected(409, {'blocked': ['commit-mismatch']})
     issues = publishable_issues(markdown)
     if issues:
         raise Rejected(422, {'blocked': issues})
@@ -49,4 +59,6 @@ def publish_skill_article(service, markdown, slug=None):
     if existing and existing.get('deleted'):
         raise Rejected(409, 'The article was deleted by an editor; restore it before the agent may update it')
     state = service.save(slug, draft, existing['etag'] if existing else None, EDITOR)
-    return service.action(slug, 'publish', state['etag'], EDITOR)
+    state = service.action(slug, 'publish', state['etag'], EDITOR)
+    finalizations.record_publication(skill, record['commit'], slug, state.get('published'))
+    return state

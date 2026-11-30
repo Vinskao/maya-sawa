@@ -118,15 +118,39 @@ def agent_weekly(payload: MarkdownImport, request: Request, service=Depends(get_
                            None, {'sub': 'agent:weekly-tech'}, service)
 
 
+class SkillArticleImport(MarkdownImport):
+    sourceCommit: str | None = Field(default=None, max_length=64)
+
+
+class SkillFinalize(BaseModel):
+    commit: str = Field(max_length=64)
+
+
+@router.post('/admin/skills/{skill}/finalize')
+def finalize_skill(skill: Annotated[str, Path(pattern=r'^[a-z0-9]+(?:-[a-z0-9]+)*$', max_length=100)],
+                   payload: SkillFinalize, claims=Depends(require_manage_users), service=Depends(get_blog)):
+    """Admin only: mark a skill finished at a Git commit. Its article may only be published from that commit."""
+    from ..services.skill_finalization import SkillFinalizations
+    try:
+        return SkillFinalizations(service.store).finalize(skill, payload.commit, claims['sub'])
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except Conflict:
+        raise HTTPException(409, 'Version conflict; retry')
+
+
 @router.post('/agent/skill-article')
-def agent_skill_article(payload: MarkdownImport, request: Request, service=Depends(get_blog)):
+def agent_skill_article(payload: SkillArticleImport, request: Request, service=Depends(get_blog)):
     """The skill-to-article agent's only write: create or update + publish one skill-<name> article with the market
-    agent key. Rejected when the content filter finds adult content, secrets or personal data."""
+    agent key, from the commit an admin finalized (409 otherwise). Rejected when the content filter finds adult
+    content, secrets or personal data."""
     from .market import _verify_agent_key
     from ..services.skill_article import Rejected, publish_skill_article
+    from ..services.skill_finalization import SkillFinalizations
     _verify_agent_key(request)
     try:
-        return publish_skill_article(service, payload.markdown, payload.slug)
+        return publish_skill_article(service, payload.markdown, payload.slug,
+                                     finalizations=SkillFinalizations(service.store), source_commit=payload.sourceCommit)
     except Rejected as exc:
         raise HTTPException(exc.status, exc.detail)
     except Conflict:
