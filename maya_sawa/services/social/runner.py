@@ -147,20 +147,20 @@ def image_urls(source, read_research=None):
     """The card first, then every Mermaid diagram of the stock's current research record (macro has no research)."""
     urls = [card_url(source)]
     if source['productType'] != 'stock':
-        return urls
+        return urls[:10]  # Instagram carousels hold at most 10 images
     try:
         if read_research is None:
             from ...databases.market_ai_analysis_db import market_ai_analysis_db
             read_research = lambda code: market_ai_analysis_db.read('research', code).get('analysis')
         record = read_research(source['code'])
         if record:
-            from .diagram import mermaid_sources
+            from .diagram import diagram_pages
             base = card_url(source).rsplit('/cards/', 1)[0]
-            count = len(mermaid_sources(json.loads(record['content'])))
+            count = len(diagram_pages(json.loads(record['content'])))
             urls += [f"{base}/diagrams/{source['code']}/{record['revision']}/{index}.png" for index in range(count)]
     except Exception:
         logger.warning('Research diagrams unavailable for %s; posting the card alone', source['code'])
-    return urls
+    return urls[:10]  # Instagram carousels hold at most 10 images
 
 
 def threads_token(outbox, refresh=None, now=None):

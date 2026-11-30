@@ -108,3 +108,26 @@ def test_wrapping_never_splits_a_latin_word_or_number():
     lines = _wrap('萬潤自動化設備｜整合定位／點膠 S1', 16)
     assert not any(line.endswith('S') for line in lines) and any('S1' in line for line in lines)
     assert ''.join(lines) == '萬潤自動化設備｜整合定位／點膠 S1'
+
+
+def test_a_big_flowchart_is_split_into_small_pages_with_ghost_neighbours():
+    """2026-11-30: too many boxes on one card made the text unreadable on a phone; split instead of shrinking."""
+    from maya_sawa.services.social.diagram import MAX_NODES, diagram_pages, split_graph
+    source = 'flowchart LR\n' + '\n'.join(f'  N{i}["節點{i}"] --> N{i + 1}["節點{i + 1}"]' for i in range(11))
+    pages = split_graph(parse_flowchart(source))
+    assert len(pages) == 3
+    for graph, ghosts in pages:
+        assert len(graph['nodes']) - len(ghosts) <= MAX_NODES
+        assert all(a in graph['nodes'] and b in graph['nodes'] for a, b, _, _ in graph['edges'])
+    assert {k for g, gh in pages for k in g['nodes'] if k not in gh} == {f'N{i}' for i in range(12)}
+    assert [c[2:] for c in diagram_pages({'supplyChain': source})] == [(0, 3), (1, 3), (2, 3)]
+    small = split_graph(parse_flowchart('flowchart TB\n  A --> B'))
+    assert len(small) == 1 and small[0][1] == set()
+
+
+def test_a_subgraph_stays_on_one_page_when_it_fits():
+    from maya_sawa.services.social.diagram import split_graph
+    source = 'flowchart TB\n  subgraph G1["甲"]\n    A\n    B\n    C\n  end\n  subgraph G2["乙"]\n    D\n    E\n    F\n  end\n  A --> D'
+    pages = split_graph(parse_flowchart(source))
+    assert len(pages) == 2
+    assert [sorted(k for k in g['nodes'] if k not in gh) for g, gh in pages] == [['A', 'B', 'C'], ['D', 'E', 'F']]

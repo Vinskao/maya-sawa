@@ -108,7 +108,11 @@ def choose_direction(direction, width, height):
 
 
 def to_dot(source, direction=None):
-    graph = parse_flowchart(source)
+    return graph_to_dot(parse_flowchart(source), direction)
+
+
+def graph_to_dot(graph, direction=None, ghosts=()):
+    """`ghosts` are neighbours that belong to another page: drawn dashed and dim so an edge never dangles."""
     font = 'Noto Sans TC'
     out = ['digraph G {', f'  rankdir={direction or graph["direction"]}; bgcolor="#0a0a0b"; pad=0.2; nodesep=0.35; ranksep=0.45;',
            f'  node [shape=box style="rounded,filled" fillcolor="#1c1c20" color="#46464c" fontcolor="#f4f4f4" fontname={_q(font)} fontsize=14 margin="0.18,0.1"];',
@@ -116,7 +120,8 @@ def to_dot(source, direction=None):
     clustered = {key for cluster in graph['clusters'] for key in cluster['nodes']}
     for key, label in graph['nodes'].items():
         if key not in clustered:
-            out.append(f'  {_q(key)} [label={_label(label)}];')
+            dim = ' style="rounded,dashed" fontcolor="#8a8a90" color="#5a5a60"' if key in ghosts else ''
+            out.append(f'  {_q(key)} [label={_label(label)}{dim}];')
     for cluster in graph['clusters']:
         out.append(f'  subgraph cluster_{cluster["id"]} {{ label={_label(cluster["title"], 22)}; style="rounded,dashed"; '
                    f'color="#5a5a60"; fontcolor="#d0d0d4"; fontname={_q(font)}; fontsize=13;')
@@ -145,9 +150,55 @@ def pick_readable(drawings, box):
     return max(drawings, key=lambda image: fit_scale(image.width, image.height, box))
 
 
-def _draw(source, direction=None):
+MAX_NODES = 5  # more boxes than this on one phone-sized card and the text is too small to read
+
+
+def split_graph(graph, limit=MAX_NODES):
+    """A big flowchart as several small ones. Nodes are grouped by subgraph (kept together when they fit), packed in
+    reading order into pages of at most `limit` real nodes. Each page keeps the edges touching its own nodes, and a
+    neighbour on another page is added as a dim ghost node so the connection is still visible.
+    Returns [(page graph, ghost keys)]; a graph that already fits is one page, unchanged."""
+    if len(graph['nodes']) <= limit:
+        return [(graph, set())]
+    owner = {key: cluster['id'] for cluster in graph['clusters'] for key in cluster['nodes']}
+    units = {}
+    for key in graph['nodes']:
+        units.setdefault(owner.get(key), []).append(key)
+    pages, current = [], []
+    for unit in units.values():
+        for start in range(0, len(unit), limit):  # a subgraph bigger than a page is cut in reading order
+            part = unit[start:start + limit]
+            if current and len(current) + len(part) > limit:
+                pages.append(current)
+                current = []
+            current = current + part
+    if current:
+        pages.append(current)
+    result = []
+    for keys in pages:
+        inside = set(keys)
+        edges = [e for e in graph['edges'] if e[0] in inside or e[1] in inside]
+        ghosts = {k for e in edges for k in e[:2]} - inside
+        shown = inside | ghosts
+        clusters = [{**c, 'nodes': [k for k in c['nodes'] if k in inside]} for c in graph['clusters']]
+        result.append(({'direction': graph['direction'], 'nodes': {k: v for k, v in graph['nodes'].items() if k in shown},
+                        'clusters': [c for c in clusters if c['nodes']], 'edges': edges}, ghosts))
+    return result
+
+
+def diagram_pages(record):
+    """Every card a research record needs, flattened: (dotted path, source, page index, page count)."""
+    cards = []
+    for path, source in mermaid_sources(record):
+        total = len(split_graph(parse_flowchart(source)))
+        cards += [(path, source, part, total) for part in range(total)]
+    return cards
+
+
+def _draw(source, direction=None, page=0):
+    graph, ghosts = split_graph(parse_flowchart(source))[page]
     try:
-        done = subprocess.run(['dot', '-Tpng', '-Gdpi=130'], input=to_dot(source, direction).encode(),
+        done = subprocess.run(['dot', '-Tpng', '-Gdpi=130'], input=graph_to_dot(graph, direction, ghosts).encode(),
                               capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f'Graphviz unavailable: {type(exc).__name__}') from exc
@@ -156,12 +207,15 @@ def _draw(source, direction=None):
     return Image.open(io.BytesIO(done.stdout)).convert('RGB')
 
 
-def render_diagram_card(title, source):
-    """The diagram on a 1080x1350 card with a heading; raises RuntimeError if Graphviz fails."""
+def render_diagram_card(title, source, page=0):
+    """One page of the diagram on a 1080x1350 card with a heading; raises RuntimeError if Graphviz fails."""
+    total = len(split_graph(parse_flowchart(source)))
+    if total > 1:
+        title = f'{title} ({page + 1}/{total})'
     margin = 64
     top, bottom = 220, CARD_SIZE[1] - 150
     box = (CARD_SIZE[0] - 2 * margin, bottom - top)
-    diagram = pick_readable([_draw(source), _draw(source, 'TB'), _draw(source, 'LR')], box)
+    diagram = pick_readable([_draw(source, None, page), _draw(source, 'TB', page), _draw(source, 'LR', page)], box)
     image = Image.new('RGB', CARD_SIZE, BG)
     draw = ImageDraw.Draw(image)
     draw.text((margin, 64), 'BIRCH INVESTMENTS', font=_font('Bold', 34), fill=WHITE)

@@ -10,7 +10,7 @@ from ..databases.market_ai_analysis_db import market_ai_analysis_db
 import json
 
 from ..services.social.card import render_card
-from ..services.social.diagram import diagram_title, mermaid_sources, render_diagram_card
+from ..services.social.diagram import diagram_pages, diagram_title, render_diagram_card
 
 router = APIRouter(prefix='/market/publishing', tags=['publishing'])
 
@@ -38,12 +38,12 @@ async def diagram(code: str, revision: int, index: int):
         content = json.loads(record['content'])
     except ValueError:
         raise HTTPException(404, 'No such diagram') from None
-    sources = mermaid_sources(content)
-    if not 0 <= index < len(sources):
+    cards = diagram_pages(content)
+    if not 0 <= index < len(cards):
         raise HTTPException(404, 'No such diagram')
-    path, source = sources[index]
+    path, source, page, _ = cards[index]
     try:
-        image = await asyncio.to_thread(render_diagram_card, f"{code} {diagram_title(content, path)}", source)
+        image = await asyncio.to_thread(render_diagram_card, f"{code} {diagram_title(content, path)}", source, page)
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(503, 'Diagram could not be drawn') from exc
     return Response(image, media_type='image/png', headers={'Cache-Control': 'public, max-age=86400'})

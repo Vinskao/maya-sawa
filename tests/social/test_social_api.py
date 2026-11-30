@@ -31,7 +31,7 @@ def client(monkeypatch):
     records = {('stock', '2330'): CURRENT, ('research', '2330'): RESEARCH}
     monkeypatch.setattr(api.market_ai_analysis_db, 'read', lambda kind, code: {'analysis': records.get((kind, code))})
     rendered = []
-    monkeypatch.setattr(api, 'render_diagram_card', lambda title, source: rendered.append((title, source)) or CARD_PNG)
+    monkeypatch.setattr(api, 'render_diagram_card', lambda title, source, page=0: rendered.append((title, source)) or CARD_PNG)
     app = FastAPI()
     register_exception_handlers(app)
     app.include_router(api.router)
