@@ -13,6 +13,7 @@ EXPECTED = {
     "market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md",
     "weekly-maintenance-frontend.md", "weekly-maintenance-maya-sawa.md", "weekly-maintenance-backend.md",
     "report-claim-extraction.md", "maya-daily-fallback.md", "maya-daily-review.md",
+    "ai-visibility-fix.md", "ai-visibility-codex.md", "benchmark-claim-extraction.md",
 }
 
 
@@ -163,3 +164,14 @@ def test_taiwan_streaks_name_reachable_benchmark_data_and_roll_breaks():
                 assert item in before_save, (path.name, item)
     skill = (ROOT / "skills" / "stock-signal-analysis" / "SKILL.md").read_text(encoding="utf-8")
     assert "近月接續" in skill and "relative_strength" in skill
+
+
+def test_daily_reading_prompts_want_cause_and_effect_not_not_yet_obtained():
+    """2026-12-01: every reading said 'the conference is today, content not yet obtained'. Past events get cause and
+    effect; future ones one line; the 'not yet obtained' phrasing is banned and the reviewer rejects it."""
+    for name in ("maya-daily-review.md", "maya-daily-fallback.md"):
+        text = (ROOT / "routines" / name).read_text(encoding="utf-8")
+        assert "要講因果" in text and "一句話提醒" in text
+        assert "內容尚未取得」，並說明" not in text  # the old instruction to write it
+        assert "禁止**在稿中寫「內容尚未取得」" in text
+    assert "也 rejected" in (ROOT / "routines" / "maya-daily-review.md").read_text(encoding="utf-8")
