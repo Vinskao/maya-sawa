@@ -175,3 +175,13 @@ def test_daily_reading_prompts_want_cause_and_effect_not_not_yet_obtained():
         assert "內容尚未取得」，並說明" not in text  # the old instruction to write it
         assert "禁止**在稿中寫「內容尚未取得」" in text
     assert "也 rejected" in (ROOT / "routines" / "maya-daily-review.md").read_text(encoding="utf-8")
+
+
+def test_the_rewrite_reuses_the_rejected_gpt_draft_and_the_reviewer_says_which_parts_to_keep():
+    """2026-12-01: a rejection must not throw the whole GPT draft away. The fallback reads the rejected draft through the
+    API and keeps what was fine; the reviewer's note says, paragraph by paragraph, what to keep and what to change."""
+    fallback = (ROOT / "routines" / "maya-daily-fallback.md").read_text(encoding="utf-8")
+    assert "proposals?status=rejected&day=D" in fallback and "底稿" in fallback and "不要從零重寫" in fallback
+    assert "免檢" in fallback  # reused sentences are still fully re-checked
+    review = (ROOT / "routines" / "maya-daily-review.md").read_text(encoding="utf-8")
+    assert "可保留：第幾段" in review and "需修改：第幾段" in review

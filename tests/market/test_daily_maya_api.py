@@ -81,3 +81,23 @@ def test_draft_without_the_closing_farewell_is_refused_at_submission():
     response = client.post('/market/daily-maya/proposals', json={
         'day': '2026-11-03', 'content': '大立光的下一個驗證點是十一月營收。', 'sources': ['stock:2330:2']})
     assert response.status_code == 422 and '結語' in response.json()['detail']
+
+
+def test_the_agent_can_list_todays_rejected_drafts_but_nobody_else_can():
+    engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+    db = DailyMayaDatabase(engine)
+    app = FastAPI()
+    app.include_router(make_router(db, Analysis(), lambda request: request.headers.get('x-market-agent-key') == 'test',
+                                   lambda: datetime(2026, 11, 3, 2, tzinfo=timezone.utc)))
+    client = TestClient(app)
+    headers = {'x-market-agent-key': 'test'}
+    body = {'day': '2026-11-03', 'content': '財報支持這個看法。今天的市場精讀到這裡，我們下次見。', 'sources': ['stock:2330:2']}
+    row = client.post('/market/daily-maya/proposals', json=body).json()
+    assert client.post('/market/daily-maya/proposals/' + row['id'] + '/review', headers=headers,
+                       json={'decision': 'rejected', 'note': '第二段數字過期'}).status_code == 200
+    assert client.get('/market/daily-maya/proposals?status=rejected&day=2026-11-03').status_code == 401
+    listed = client.get('/market/daily-maya/proposals?status=rejected&day=2026-11-03', headers=headers).json()['proposals']
+    assert [p['reviewNote'] for p in listed] == ['第二段數字過期'] and listed[0]['content'].startswith('財報支持')
+    assert client.get('/market/daily-maya/proposals', headers=headers).json()['proposals'] == []   # default is still pending only
+    assert client.get('/market/daily-maya/proposals?status=approved', headers=headers).status_code == 422
+    assert client.get('/market/daily-maya/proposals?status=rejected&day=nope', headers=headers).status_code == 422

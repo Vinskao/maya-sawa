@@ -3,7 +3,7 @@
 ## 一、先判斷要不要做（避免重複）
 1. 取台北今天日期 D（`TZ=Asia/Taipei date +%F`）。GET /market/daily-maya，若已有 day == D 的已核准稿：不做任何事，PushNotification「今日精讀已有核准稿，備援略過」，結束。
 2. GET /market/daily-maya/proposals（待審）。若有 day == D 的 pending 稿且送出不到 20 分鐘，結束（讓正規審核先跑）。
-3. 讀今天已被退回稿的退回理由（GET 清單或 proposals 內的 review note）。理由逐項納入你的稿，不重蹈覆轍。
+3. 取得今天被退回的 GPT 草稿：GET /market/daily-maya/proposals?status=rejected&day=D，回傳每份稿的 title、content、reading、sources 與 reviewNote。取最新一份當**底稿**，不要從零重寫：逐段對照 reviewNote，沒被點名、而且你重新核對站內資料後數字與事實仍成立的段落，連同 title 與 reading 的結構原樣保留；只重寫被點名或你核對不過的部分，以及因此需要連動修改的前後文與結語。底稿的句子不會因為「原本就有」而免檢：第四節自審要對整篇逐項做，禁止清單裡的句子（例如「內容尚未取得」）一律刪掉。sources 以最終正文實際引用的為準，沒有被退回的稿或底稿整份不可用時，才完全自己寫。
 
 ## 二、蒐集材料（只用站內資料，GET 皆可讀）
 - /market/dashboard、/market/dashboard/brief：完整關注股票清單與最新月營收、季報數字（以這裡為最新一期，個股分析文字可能是舊一期，數字衝突時以 dashboard 為準並以當期為主）。

@@ -114,9 +114,19 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
         return {'id': row['id'], 'created': created, 'status': row['status']}
 
     @router.get('/proposals')
-    async def pending(request: Request):
+    async def pending(request: Request, status: str = 'pending', day: str | None = None):
+        """Pending drafts by default. `status=rejected&day=YYYY-MM-DD` lists that day's rejected drafts with their review
+        notes, so the fallback writer can keep the parts of the GPT draft that were fine instead of starting over."""
         require_agent(request)
-        return {'proposals': await asyncio.to_thread(db.pending)}
+        if status == 'pending':
+            return {'proposals': await asyncio.to_thread(db.pending)}
+        if status != 'rejected':
+            raise HTTPException(422, 'status must be pending or rejected')
+        try:
+            datetime.strptime(day or '', '%Y-%m-%d')
+        except ValueError as exc:
+            raise HTTPException(422, 'day (YYYY-MM-DD) is required for rejected drafts') from exc
+        return {'proposals': await asyncio.to_thread(db.by_status, 'rejected', day)}
 
     @router.post('/proposals/{proposal_id}/review')
     async def review(proposal_id: str, body: Review, request: Request):

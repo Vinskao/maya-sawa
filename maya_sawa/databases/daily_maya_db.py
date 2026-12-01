@@ -84,6 +84,13 @@ class DailyMayaDatabase:
                 DailyMayaProposal.submitted_at).limit(100).all()
             return [_row(row) for row in rows]
 
+    def by_status(self, status, day):
+        """One day's drafts in a status (the rewrite reads the rejected ones to keep what was good), oldest first."""
+        with self.sessions() as session:
+            rows = session.query(DailyMayaProposal).filter_by(status=status, day=day).order_by(
+                DailyMayaProposal.submitted_at).limit(20).all()
+            return [_row(row) for row in rows]
+
     def get(self, proposal_id):
         with self.sessions() as session:
             row = session.get(DailyMayaProposal, proposal_id)

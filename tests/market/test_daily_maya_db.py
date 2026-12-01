@@ -52,3 +52,17 @@ def test_pending_inbox_is_bounded_and_only_lists_pending(db):
     assert len(db.pending()) == 2
     assert db.review(first['id'], 'rejected', '來源不符', now)
     assert len(db.pending()) == 1
+
+
+def test_a_rejected_draft_can_be_read_back_for_its_day_so_the_rewrite_can_reuse_what_was_good(db):
+    now = datetime(2026, 11, 3, tzinfo=timezone.utc)
+    rejected, _ = db.submit('2026-11-03', '第一段可用。第二段有錯。', ['stock:2330:2'], now, title='標題', reading='閱讀版')
+    other_day, _ = db.submit('2026-11-02', '昨天的稿', ['stock:2330:2'], now)
+    pending, _ = db.submit('2026-11-03', '還在審的稿', ['stock:2330:2'], now)
+    db.review(rejected['id'], 'rejected', '第二段的營收數字用舊一期', now)
+    db.review(other_day['id'], 'rejected', '昨天退的', now)
+    rows = db.by_status('rejected', '2026-11-03')
+    assert [row['id'] for row in rows] == [rejected['id']]
+    assert rows[0]['content'] == '第一段可用。第二段有錯。' and rows[0]['reading'] == '閱讀版'
+    assert rows[0]['reviewNote'] == '第二段的營收數字用舊一期'
+    assert [row['id'] for row in db.by_status('pending', '2026-11-03')] == [pending['id']]
