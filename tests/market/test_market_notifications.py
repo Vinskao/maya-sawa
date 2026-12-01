@@ -164,3 +164,21 @@ def test_a_user_keeps_at_most_the_newest_receipts(db):
     assert db.read_ids('bob') == ['diary:only']                          # the cap is per user
     from maya_sawa.databases.market_notification_db import RECEIPTS_PER_USER
     assert RECEIPTS_PER_USER >= 500                                      # never smaller than the notifications a user can see
+
+
+def test_a_new_visitor_only_sees_messages_from_when_they_started_using_the_site(db, monkeypatch):
+    from datetime import datetime, timezone
+    old = db.add("update", "舊訊息", at=datetime(2026, 11, 1, tzinfo=timezone.utc))
+    new = db.add("update", "新訊息", at=datetime(2026, 12, 2, tzinfo=timezone.utc))
+    assert [row["id"] for row in db.recent(since=datetime(2026, 12, 1, tzinfo=timezone.utc))] == [new]
+    assert {row["id"] for row in db.recent()} == {old, new}
+    visitor = client_for(db, monkeypatch, owner=False)
+    assert [row["title"] for row in visitor.get("/market/notifications", params={"since": "2026-12-01T00:00:00Z"}).json()["notifications"]] == ["新訊息"]
+    assert visitor.get("/market/notifications", params={"since": "garbage"}).status_code == 422
+
+
+def test_the_owner_always_sees_the_whole_history_whatever_since_says(db, monkeypatch):
+    from datetime import datetime, timezone
+    db.add("update", "舊訊息", at=datetime(2026, 11, 1, tzinfo=timezone.utc))
+    owner = client_for(db, monkeypatch, owner=True)
+    assert len(owner.get("/market/notifications", params={"since": "2026-12-01T00:00:00Z"}).json()["notifications"]) == 1

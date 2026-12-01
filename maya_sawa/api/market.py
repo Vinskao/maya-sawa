@@ -6,7 +6,7 @@ import os
 import time
 import logging
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field, field_validator
 
@@ -278,12 +278,15 @@ async def optional_owner(request: Request) -> dict | None:
 
 
 @router.get("/notifications")
-async def list_notifications(limit: int = 100, owner: dict | None = Depends(optional_owner)):
+async def list_notifications(limit: int = 100, since: datetime | None = None, owner: dict | None = Depends(optional_owner)):
     """Routine notification history (newest first), shown in the site's bell. Anyone sees the 'update' rows; the
-    'attention' rows (an account needs a login, a run is stuck) are the owner's only."""
+    'attention' rows (an account needs a login, a run is stuck) are the owner's only. A new visitor passes `since` (when they
+    started using the site) so they are not shown messages from before; the owner always sees the whole history."""
     kinds = None if owner else ("update",)
+    if since is not None and since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
     try:
-        return {"notifications": await asyncio.to_thread(market_notification_db.recent, max(1, min(limit, 200)), kinds)}
+        return {"notifications": await asyncio.to_thread(market_notification_db.recent, max(1, min(limit, 200)), kinds, None if owner else since)}
     except Exception as exc:
         logger.exception("Notification history read failed")
         raise HTTPException(status_code=503, detail="Notification database unavailable") from exc
