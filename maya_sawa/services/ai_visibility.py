@@ -139,6 +139,25 @@ def summarize(runs: list[dict]) -> dict:
             "byPlatform": dict(by_platform), "cells": cells, "trend": [_head(w) for w in reversed(weeks[:12])]}
 
 
+def pending_by_platform(pending_runs: list[dict], week: str) -> dict:
+    """This week's results still waiting for review, per platform, so the owner sees them before they count. They never
+    enter the accepted numbers; once a run is reviewed it is no longer pending and drops out of here."""
+    out: dict[str, dict] = {}
+    for run in pending_runs:
+        if run["week"] != week:
+            continue
+        for r in run["results"]:
+            p = out.setdefault(r["platform"], {"checked": 0, "appeared": 0, "bestRank": None, "unavailable": 0, "week": week})
+            if r["status"] != "checked":
+                p["unavailable"] += 1
+                continue
+            p["checked"] += 1
+            p["appeared"] += 1 if r["appeared"] else 0
+            if r["rank"] and (p["bestRank"] is None or r["rank"] < p["bestRank"]):
+                p["bestRank"] = r["rank"]
+    return out
+
+
 # ---- Automatic checks (2026-11-15): Gemini via its API with Google Search grounding; Claude via the Monday routine ----
 AUTO_PLATFORMS = ("gemini", "claude")  # Platforms allowed to bypass inbox review.
 SITE = "tymultiverse.cc"

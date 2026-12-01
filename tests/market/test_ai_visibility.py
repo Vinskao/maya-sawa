@@ -169,3 +169,16 @@ def test_sunday_night_checks_after_midnight_still_count_as_that_week():
     # 週一 02:30 台北（週日深夜）仍算上一週；週一 06:00 起才是新的一週
     assert ai_visibility._week(datetime(2026, 11, 22, 18, 30, tzinfo=timezone.utc)) == "2026-W47"
     assert ai_visibility._week(datetime(2026, 11, 22, 22, 0, tzinfo=timezone.utc)) == "2026-W48"
+
+
+def test_owner_sees_the_pending_codex_numbers_before_review_but_they_do_not_count(client):
+    results = [row(platform="codex", appeared=True, rank=2, cited=True),
+               row(platform="codex", keyword=KEYWORDS[1], status="unavailable", snippet="search unavailable")]
+    sent = client.post("/market/ai-visibility/runs", json={"results": results})
+    assert sent.status_code == 200
+    summary = client.get("/market/admin/ai-visibility").json()
+    assert summary["latest"] is None and summary["byPlatform"] == {}          # still not counted
+    assert summary["pendingByPlatform"] == {"codex": {"checked": 1, "appeared": 1, "bestRank": 2, "unavailable": 1,
+                                                        "week": sent.json().get("week") or summary["week"]}}
+    client.post(f"/market/ai-visibility/runs/{sent.json()['id']}/review", headers={"X-Market-Agent-Key": KEY}, json={"action": "accept"})
+    assert client.get("/market/admin/ai-visibility").json()["pendingByPlatform"] == {}   # reviewed: no longer pending

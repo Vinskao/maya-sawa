@@ -13,7 +13,7 @@ import os
 
 import httpx
 
-from ..services.ai_visibility import AUTO_PLATFORMS, KEYWORDS, PLATFORMS, gemini_result, summarize, validate_results, weekly_keywords
+from ..services.ai_visibility import AUTO_PLATFORMS, pending_by_platform, KEYWORDS, PLATFORMS, gemini_result, summarize, validate_results, weekly_keywords
 from .market import _verify_agent_key
 
 logger = logging.getLogger(__name__)
@@ -117,11 +117,13 @@ async def owner_view(_claims: dict = Depends(require_palais_reader)):
     try:
         accepted = await asyncio.to_thread(ai_visibility_db.list, "accepted", 12)
         pending = await asyncio.to_thread(ai_visibility_db.count, "pending")
+        waiting = await asyncio.to_thread(ai_visibility_db.list, "pending", 12)
     except Exception as exc:
         raise _unavailable(exc) from exc
     week = _week(datetime.now(ZoneInfo("UTC")))
     fixes = [{"runId": r["id"], "at": r["reviewedAt"], "items": r["fixes"]} for r in accepted if r["fixes"]][:3]
-    return {**summarize(accepted), "pending": pending, "fixes": fixes, "week": week, "thisWeek": weekly_keywords(week),
+    return {**summarize(accepted), "pending": pending, "pendingByPlatform": pending_by_platform(waiting, week), "fixes": fixes,
+            "week": week, "thisWeek": weekly_keywords(week),
             "social": await asyncio.to_thread(_social_view)}
 
 
