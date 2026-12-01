@@ -5,7 +5,7 @@ sends goes through validate_results and waits for review before the dashboard co
 """
 from collections import defaultdict
 
-PLATFORMS = ("chatgpt", "grok", "gemini", "claude")
+PLATFORMS = ("chatgpt", "grok", "gemini", "claude", "codex")
 # Keywords people would plausibly type to find this site, taken from docs/HOME_SEARCH_POSITIONING.md. Changing the list
 # starts a new comparison baseline, so edit deliberately; the dashboard compares a cell only with the same keyword.
 SITE_KEYWORDS = (
@@ -140,7 +140,7 @@ def summarize(runs: list[dict]) -> dict:
 
 
 # ---- Automatic checks (2026-11-15): Gemini via its API with Google Search grounding; Claude via the Monday routine ----
-AUTO_PLATFORMS = ("gemini", "claude")  # ChatGPT / Grok need paid API credit; off until then
+AUTO_PLATFORMS = ("gemini", "claude")  # Platforms allowed to bypass inbox review.
 SITE = "tymultiverse.cc"
 SITE_NAMES = (SITE, "TY 市場研究室", "TY Multiverse")
 

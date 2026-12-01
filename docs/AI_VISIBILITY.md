@@ -25,7 +25,7 @@ flowchart TD
     C0 -->|自己網頁搜尋 → POST /auto| CL[Claude 3 格]
     GM --> M
     CL --> M
-    G[外部送入（目前停用）] -->|POST /ai-visibility/runs 無密鑰| I[(待審收件匣 pending)]
+    G[Codex 用訂閱執行即時網頁搜尋] -->|POST /ai-visibility/runs 無金鑰| I[(待審收件匣 pending)]
     M[(直接 accepted)]
     M --> D
     C[Claude 排程 週一 04:30（週日深夜後），agent key] -->|GET ?status=pending| I
@@ -61,6 +61,12 @@ Search Console 權限或資料不可用時，週報標記缺失原因並繼續�
 1. （2026-11-24）核對 Claude、ChatGPT 和本機 Codex 排程。沿用已啟用的 Claude 任務及原有 PR 入口，讓 AI 與 SEO 共用同一份修繕清單。
 2. 使用公開 HTML 建立第一週技術基準。Search Console 只用已授權的唯讀來源；目前雲端 routine 的存取尚未驗證。既有 Maya agent key 仍由環境代理注入。
 3. 更新 `routines/ai-visibility-fix.md` 並推 `main`。以 `git diff --check` 驗證文件變更。程式與 API 未改動。第一次執行後核對週報、已產生的 PR 及正式修繕紀錄。
+
+## 開發方法（Codex 搜尋試跑，2026-12-01）
+
+1. 新增 `codex` 平台，以保留 Codex 和 ChatGPT 聊天各自的查詢來源。沿用 `POST /ai-visibility/runs` 和 Claude 審核，Codex 使用 ChatGPT 登入，送件無需金鑰。Palais 在最新已審核資料含 Codex 時顯示該欄。
+2. 使用 `poetry run python -m pytest tests/market/test_ai_visibility.py tests/market/test_ai_visibility_auto.py -q` 驗證匿名批次、直接入庫拒絕、審核和摘要。前端用 `vitest run tests/palais/aiVisibility.test.ts` 驗證 Codex 顯示與統計。
+3. 正式端點公布 `codex` 後，用 [Codex 排程提示](../routines/ai-visibility-codex.md) 手動驗證一次，再用同一份提示在無人值守環境驗證搜尋、送件與審核。以真實來源、收件 ID 和 Palais 欄位驗收。
 
 ## 設計重點
 

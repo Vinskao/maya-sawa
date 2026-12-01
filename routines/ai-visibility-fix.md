@@ -16,6 +16,8 @@ AI 搜尋或 Maya API 失敗時，記錄失敗步驟與狀態，仍完成獨立�
 ## 1. 審核
 GET /ai-visibility/runs?status=pending。自動結果已直接 accepted，pending 通常是空的；有的話（舊的外部送件）逐筆檢查關鍵字×平台是否齊全、名次與 snippet 是否自洽，合理 accept、不合理 reject 並寫理由。沒有 pending 也繼續第 2 節。
 
+Codex 批次沿用這個收件匣。核對提交週的三個關鍵字、欄位一致性，以及出現時附的站方證據。搜尋失敗的格可保留為 unavailable。來源標示 Codex，週報沿用各平台獨立統計。
+
 ## 2. 分析落差
 GET /ai-visibility/runs?status=all，把同一週（week 欄位）的 accepted 合併後，與上一週比較。本週沒有任何 accepted 結果時，回報 AI 資料缺失，繼續 SEO 週檢。資料只有 3 個關鍵字，別過度解讀單週變化。列出：
 - 各平台都沒出現的關鍵字，與競爭者共通的特徵（標題寫法、內容類型、被引用的頁面型態）。

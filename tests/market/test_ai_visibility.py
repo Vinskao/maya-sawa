@@ -27,7 +27,7 @@ def row(keyword=KW, platform="chatgpt", **over):
 
 def test_the_keyword_list_is_fixed_and_unique():
     assert len(KEYWORDS) == len(set(KEYWORDS)) >= 10
-    assert PLATFORMS == ("chatgpt", "grok", "gemini", "claude")
+    assert PLATFORMS == ("chatgpt", "grok", "gemini", "claude", "codex")
 
 
 def test_a_rank_needs_an_appearance_and_unknown_keywords_are_refused():
@@ -128,6 +128,24 @@ def test_api_flow_from_gpt_submission_to_owner_dashboard(client):
 def test_bad_submissions_are_422(client):
     assert client.post("/market/ai-visibility/runs", json={"results": [row(keyword="x")]}).status_code == 422
     assert client.post("/market/ai-visibility/runs", json={"results": []}).status_code == 422
+
+
+def test_codex_uses_the_pending_inbox_and_keeps_its_own_platform(client):
+    results = [
+        row(platform="codex", appeared=True, rank=2, cited=True),
+        row(platform="codex", keyword=KEYWORDS[1], status="unavailable", snippet="search unavailable"),
+    ]
+    headers = {"X-Market-Agent-Key": KEY}
+    sent = client.post("/market/ai-visibility/runs", json={"results": results})
+    assert sent.status_code == 200 and sent.json()["status"] == "pending"
+    assert client.post("/market/ai-visibility/auto", headers=headers, json={"results": results}).status_code == 422
+    assert client.get("/market/admin/ai-visibility").json()["latest"] is None
+    run_id = sent.json()["id"]
+    reviewed = client.post(f"/market/ai-visibility/runs/{run_id}/review", headers=headers, json={"action": "accept"})
+    assert reviewed.status_code == 200
+    summary = client.get("/market/admin/ai-visibility").json()
+    assert summary["byPlatform"] == {"codex": {"checked": 1, "appeared": 1, "bestRank": 2}}
+    assert summary["latest"]["unavailable"] == 1
 
 
 def test_each_week_checks_the_main_keyword_one_site_keyword_and_one_article_keyword():
