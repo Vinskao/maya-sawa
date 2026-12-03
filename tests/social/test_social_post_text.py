@@ -68,3 +68,11 @@ def test_without_a_reader_section_only_conclusion_and_highlight_lines_are_posted
 def test_macro_uses_the_reader_section_too():
     post = build_post(source('【結論】中立\n重點：CPI 3.1%。\n\n【給讀者】利率政策還在觀望，先別追高。\n\n細節 99.9', 'macro', 'US'), 'threads')
     assert '利率政策還在觀望' in post and '細節' not in post
+
+
+def test_only_analyses_with_a_reader_section_are_postable():
+    from maya_sawa.services.social.post_text import postable
+    with_section = source(DUMP)
+    without = source('【結論】中立\n重點：月營收年增 168.82%、毛利率 68.59%。', code='7717')
+    blog = {'id': 'blog:x:1', 'productType': 'blog', 'code': 'x', 'revision': 1, 'content': ''}
+    assert postable([with_section, without, blog]) == [with_section, blog]

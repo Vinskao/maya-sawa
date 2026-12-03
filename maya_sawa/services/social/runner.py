@@ -344,6 +344,7 @@ def run_now():
     from ...databases.market_ai_analysis_db import market_ai_analysis_db
     from ...databases.market_dashboard_db import market_dashboard_db
     from .outbox import SocialOutbox
+    from .post_text import postable
     from .sources import public_sources
     outbox = SocialOutbox(market_dashboard_db.engine)
 
@@ -353,7 +354,7 @@ def run_now():
             return found[0] if found else None  # unpublished or deleted: the queued post is superseded
         return market_ai_analysis_db.read(kind, code).get('analysis')
 
-    return run_once(outbox, sources=lambda since: public_sources(since, limit=None)['sources'] + blog_sources(),
+    return run_once(outbox, sources=lambda since: postable(public_sources(since, limit=None)['sources']) + blog_sources(),
                     current=current,
                     publishers=build_publishers(outbox, notify_owner), now=datetime.now(timezone.utc), notify=notify_owner,
                     pause=lambda seconds: __import__('time').sleep(seconds))

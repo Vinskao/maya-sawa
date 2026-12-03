@@ -55,3 +55,10 @@ def build_post(source, platform):
     if reader_text(source['content']) != source['content'].strip() and SITE not in text:
         text = f'{text}\n\n{SITE_LINE}'
     return _fit(text, LIMITS[platform])
+
+
+def postable(sources):
+    """Analyses without a 【給讀者】 section wait for the next scheduled rewrite instead of going out as a data dump.
+    Blog articles are not analyses and always pass."""
+    return [source for source in sources
+            if source['productType'] == 'blog' or (READER.search(source['content']) and READER.search(source['content']).group(1).strip())]
