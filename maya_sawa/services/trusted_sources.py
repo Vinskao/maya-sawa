@@ -90,7 +90,6 @@ def record(db, source: dict, content, today: date) -> str:
     if review_report_pages(pages).flagged:
         return "quarantined"
     pages[0] = f"來源：{source['url']}\n擷取日：{today.isoformat()}\n\n{pages[0]}"
-    body = content if isinstance(content, bytes) else "\n".join(pages).encode()
     digest = hashlib.sha256(f"trusted:{source['key']}:{hashlib.sha256(_hash_input(source, content)).hexdigest()}".encode()).hexdigest()
     _, duplicate = db.save_extracted(
         title=source["title"], publisher=source["publisher"], published_at=today, visibility="public",

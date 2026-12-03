@@ -110,7 +110,11 @@ def test_the_telegram_collector_run_also_reads_macromicro(db, monkeypatch):
 
     monkeypatch.setattr(module, "market_reports_db", db)
     monkeypatch.setattr(tg, "collect", lambda *a, **k: {})
+    from maya_sawa.services import trusted_sources as ts
+
     monkeypatch.setattr(mm, "fetch_feed", lambda: FEED)
+    monkeypatch.setattr(ts, "collect", lambda database: {"new": 0, "known": 3, "failed": 0, "quarantined": 0})  # no live fetch
     counts = asyncio.run(tg.TelegramPostCollector().collect_now())
     assert counts["macromicro"] == {"new": 3, "known": 0, "skipped": 0}
+    assert counts["trusted_sources"]["known"] == 3          # the owner's official documents ride the same pass
     assert len(db.list_reports(None)) == 3
