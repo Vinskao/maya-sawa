@@ -167,3 +167,11 @@ flowchart TD
 
 測試：`poetry run python -m pytest tests/market/reports/test_macromicro_feed.py tests/market/reports/test_telegram_posts.py -q`（27 passed）。
 已知缺口：部署後的真實入庫與隔日萃取尚未驗證；前端報告清單是否正確顯示新出版者尚未檢查。
+
+## 擁有者指定的官方來源（2026-12-03）
+
+`services/trusted_sources.py` 的 `SOURCES` 登記了擁有者指定、每天自動抓取的官方文件（目前：OpenAI 後量子密碼聯合聲明、NIST IR 8547、NIST 後量子密碼專案頁）。
+- 每筆是固定的 https 網址加自己的允許網域；轉址只能落在允許網域，不接受請求或網頁內容裡的網址。新增來源 = 改程式加測試，清單本身就是信任決定。
+- 與 Telegram 收集同一個每日流程（`collect_now`）。文字先過 `report_security` 的指令注入篩檢（命中就隔離、不存），再以公開報告存入（`status=claims_pending`，上傳者 `trusted-sources`），之後走既有的主張萃取與審核。
+- 網頁以可讀文字的雜湊判斷有沒有變（選單與腳本不算）；內容變了就是新的一份報告，沒變就視為已存在。PDF 以檔案內容判斷。
+- 不抓 X／推特貼文（登入牆、無法驗證原文）與媒體轉述；那些只當線索。

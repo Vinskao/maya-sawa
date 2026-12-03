@@ -207,6 +207,9 @@ class TelegramPostCollector:
         # MacroMicro is not a Telegram channel but joins the same daily pass; its failure is reported, never fatal.
         from . import macromicro_feed
         counts["macromicro"] = await asyncio.to_thread(macromicro_feed.collect, market_reports_db, macromicro_feed.fetch_feed)
+        # The owner's trusted official documents (NIST, company statements) join the same daily pass.
+        from . import trusted_sources
+        counts["trusted_sources"] = await asyncio.to_thread(trusted_sources.collect, market_reports_db)
         # The report list shows each channel's latest posts, so those are extracted first; the rest drain daily.
         counts["released"] = (await asyncio.to_thread(market_reports_db.promote_latest_per_channel, COLLECTOR_LISTED_PER_CHANNEL)
                               + await asyncio.to_thread(market_reports_db.promote_backlog, BACKLOG_PER_DAY))
