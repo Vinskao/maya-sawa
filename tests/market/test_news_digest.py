@@ -495,23 +495,26 @@ def test_discovered_topics_are_parsed_cleaned_and_capped():
     assert nd.parse_discovered('[{"label":"' + "長" * 80 + '","query":"q"}]', known=set()) == []   # label too long
 
 
-def test_discovery_asks_gemini_with_search_and_needs_a_key(monkeypatch):
+def test_discovery_reads_todays_headlines_without_search_quota(monkeypatch):
     calls = []
 
     def fake(prompt, key, client=None, search=False):
         calls.append((prompt, search))
         return '[{"label":"Computex 發表","query":"Computex 2026 AI 伺服器"}]'
 
+    heads = ["Computex 開幕 輝達發表新機櫃", "某公司減資"]
     monkeypatch.setattr(nd, "gemini_summary", fake)
-    assert asyncio.run(nd.discover_topics("tw", NOW, "", {"AWS re:Invent"})) == []      # no key: Gemini is not called
+    assert asyncio.run(nd.discover_topics("tw", NOW, "", {"AWS re:Invent"}, heads)) == []   # no key: not called
+    assert asyncio.run(nd.discover_topics("tw", NOW, "k", {"AWS re:Invent"}, [])) == []     # no headlines: not called
     assert calls == []
-    got = asyncio.run(nd.discover_topics("tw", NOW, "k", {"AWS re:Invent"}))
+    got = asyncio.run(nd.discover_topics("tw", NOW, "k", {"AWS re:Invent"}, heads))
     assert got == [("Computex 發表", "Computex 2026 AI 伺服器")]
     prompt, search = calls[0]
-    assert search is True and "AWS re:Invent" in prompt and "JSON" in prompt
+    assert search is False                                   # Google Search quota is the one that runs out
+    assert "AWS re:Invent" in prompt and "JSON" in prompt and "Computex 開幕" in prompt
 
     monkeypatch.setattr(nd, "gemini_summary", lambda *a, **k: None)   # quota or outage: quietly nothing
-    assert asyncio.run(nd.discover_topics("tw", NOW, "k", set())) == []
+    assert asyncio.run(nd.discover_topics("tw", NOW, "k", set(), heads)) == []
 
 
 def test_collect_adds_group_and_discovered_themes(monkeypatch):
@@ -540,7 +543,10 @@ def test_collect_adds_group_and_discovered_themes(monkeypatch):
             asked.append(url)
             return Response(THEME_FEED) if "news.google.com" in url else Response()
 
-    async def fake_discover(session, now, key, known):
+    seen_headlines = []
+
+    async def fake_discover(session, now, key, known, headlines):
+        seen_headlines.extend(headlines)
         return [("Computex 發表", "Computex AI")]
 
     monkeypatch.setattr(module, "market_dashboard_db", Empty())
@@ -551,3 +557,4 @@ def test_collect_adds_group_and_discovered_themes(monkeypatch):
     codes = {i["code"] for i in items}
     assert {"題材·族群 AI 光通訊", "題材·族群 機房直流電源", "題材·新發現 Computex 發表"} <= codes
     assert sum("Computex" in url for url in asked) == 1
+    assert seen_headlines                                    # discovery reads what the fixed themes already brought in

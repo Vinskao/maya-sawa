@@ -545,23 +545,29 @@ def parse_discovered(text: str | None, known: set[str]) -> list[tuple[str, str]]
     return out[:MAX_DISCOVERED]
 
 
-def discovery_prompt(session: str, now: datetime, known: set[str]) -> str:
+MAX_HEADLINES = 60
+
+
+def discovery_prompt(session: str, now: datetime, known: set[str], headlines: list[str]) -> str:
     taipei = now.astimezone(TPE).strftime("%Y-%m-%d %H:%M")
     skip = "、".join(sorted(known)) or "（無）"
     language = "繁體中文" if session == "tw" else "英文"
-    return (f"現在是台北時間 {taipei}。用 Google 搜尋：過去 24 小時內，對台股 AI 伺服器、半導體、電源與散熱、光通訊、"
-            "太空與衛星供應鏈可能有影響的大型會議、產品或技術發表、政策與產業事件。\n"
+    listed = "\n".join(f"・{h}" for h in headlines[:MAX_HEADLINES])
+    return (f"現在是台北時間 {taipei}。下面是過去 24 小時收進來的新聞標題。從中找出對台股 AI 伺服器、半導體、電源與散熱、"
+            "光通訊、太空與衛星供應鏈可能有影響的大型會議、產品或技術發表、政策與產業事件。只能依這些標題判斷，不要編造。\n"
+            f"{listed}\n"
             f"已經在追蹤的題材，不要重複：{skip}。\n"
             f"只輸出 JSON 陣列，最多 {MAX_DISCOVERED} 筆，每筆格式 {{\"label\":\"簡短題材名\",\"query\":\"{language}的 Google News 搜尋關鍵字\"}}；"
             "沒有就輸出 []。不要任何其他文字，不要網址。")
 
 
-async def discover_topics(session: str, now: datetime, key: str, known: set[str]) -> list[tuple[str, str]]:
-    """Ask Gemini (with Google Search) for events nobody listed yet. Needs a key; a quota error or outage means nothing new."""
-    if not key:
+async def discover_topics(session: str, now: datetime, key: str, known: set[str], headlines: list[str]) -> list[tuple[str, str]]:
+    """Ask Gemini which events in today's headlines nobody follows yet. Plain generation, not Google Search grounding: the
+    search quota is the one that runs out. Needs a key and headlines; a quota error or outage means nothing new."""
+    if not key or not headlines:
         return []
     try:
-        text = await asyncio.to_thread(gemini_summary, discovery_prompt(session, now, known), key, None, True)
+        text = await asyncio.to_thread(gemini_summary, discovery_prompt(session, now, known, headlines), key, None, False)
     except Exception:
         logger.exception("Theme discovery failed")
         return []
@@ -632,11 +638,17 @@ async def collect(client, session: str, now: datetime) -> tuple[list[dict], dict
     groups = await asyncio.to_thread(industry_groups)
     themes = [*topic_urls(session), *derived_topics(session, groups)]
     known = {label for label, _ in themes} | {n for g in groups for n in (g.get("name") or {}).values()}
-    for label, query in await discover_topics(session, now, os.getenv("GEMINI_API_KEY", "").strip(), known):
-        themes.append((f"新發現 {label}", _topic_url(session, query)))
-    for label, url in themes:
-        items += await safe(f"topic:{label}", _then(client.get(url), lambda r, c=f"題材·{label}": google_news(r.text, c, since)))
-        await asyncio.sleep(0.2)
+    async def fetch_themes(batch):
+        found = []
+        for label, url in batch:
+            found += await safe(f"topic:{label}", _then(client.get(url), lambda r, c=f"題材·{label}": google_news(r.text, c, since)))
+            await asyncio.sleep(0.2)
+        return found
+
+    items += await fetch_themes(themes)
+    headlines = list(dict.fromkeys(item["title"] for item in items if item.get("title")))
+    discovered = await discover_topics(session, now, os.getenv("GEMINI_API_KEY", "").strip(), known, headlines)
+    items += await fetch_themes([(f"新發現 {label}", _topic_url(session, query)) for label, query in discovered])
     for item in items:
         if item.get("name"):
             names.setdefault(item["code"], item["name"])
