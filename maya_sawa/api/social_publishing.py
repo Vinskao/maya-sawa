@@ -2,10 +2,12 @@
 import asyncio
 import os
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel
 from fastapi.responses import Response
 
 from ..core.auth.keycloak import require_manage_users_request
+from .market_reports import _verify_agent
 from ..databases.market_ai_analysis_db import market_ai_analysis_db
 import json
 
@@ -77,3 +79,25 @@ async def run(user=Depends(require_manage_users_request)):
     if not runner.enabled():
         raise HTTPException(409, 'Social publishing is disabled (SOCIAL_PUBLISH_ENABLED=false)')
     return await asyncio.to_thread(runner.run_now)
+
+
+class Candidates(BaseModel):
+    candidates: list[dict]
+
+
+@router.get('/social/reports-wanted', include_in_schema=False)
+async def reports_wanted(x_market_agent_key: str | None = Header(None)):
+    """Stocks whose analysis is ready to post but that have no research report yet (the report finder's work list)."""
+    _verify_agent(x_market_agent_key)
+    outbox = await asyncio.to_thread(_outbox)
+    return {'wanted': await asyncio.to_thread(outbox.wait_open)}
+
+
+@router.put('/social/reports-wanted/{code}/candidates', include_in_schema=False)
+async def report_candidates(code: str, body: Candidates, x_market_agent_key: str | None = Header(None)):
+    """The report finder proposes links for a waiting stock; the owner adds the real report."""
+    _verify_agent(x_market_agent_key)
+    from datetime import datetime, timezone
+    outbox = await asyncio.to_thread(_outbox)
+    stored = await asyncio.to_thread(outbox.wait_candidates, code, body.candidates[:10], datetime.now(timezone.utc))
+    return {'stored': stored}

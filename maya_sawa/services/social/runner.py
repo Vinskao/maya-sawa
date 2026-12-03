@@ -354,7 +354,16 @@ def run_now():
             return found[0] if found else None  # unpublished or deleted: the queued post is superseded
         return market_ai_analysis_db.read(kind, code).get('analysis')
 
-    return run_once(outbox, sources=lambda since: postable(public_sources(since, limit=None)['sources']) + blog_sources(),
+    def sources(since):
+        from ...databases.market_reports_db import market_reports_db
+        found = public_sources(since, limit=None)['sources']
+        covered = market_reports_db.report_codes()
+        # a stock with no report is not posted; it waits in the report queue for the report finder
+        outbox.wait_sync([s['code'] for s in found if s['productType'] == 'stock' and s['code'] not in covered],
+                         covered, datetime.now(timezone.utc))
+        return postable(found, covered) + blog_sources()
+
+    return run_once(outbox, sources=sources,
                     current=current,
                     publishers=build_publishers(outbox, notify_owner), now=datetime.now(timezone.utc), notify=notify_owner,
                     pause=lambda seconds: __import__('time').sleep(seconds))

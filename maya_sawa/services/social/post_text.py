@@ -57,8 +57,15 @@ def build_post(source, platform):
     return _fit(text, LIMITS[platform])
 
 
-def postable(sources):
-    """Analyses without a 【給讀者】 section wait for the next scheduled rewrite instead of going out as a data dump.
-    Blog articles are not analyses and always pass."""
-    return [source for source in sources
-            if source['productType'] == 'blog' or (READER.search(source['content']) and READER.search(source['content']).group(1).strip())]
+def postable(sources, report_codes=None):
+    """What may go out. An analysis needs a 【給讀者】 section (else it waits for the next rewrite instead of going out as a
+    data dump) and, for a stock, at least one research report behind it (`report_codes` = codes with report claims; None
+    skips that check). Macro needs no per-stock report and blog articles are not analyses: both skip the report check."""
+    def ready(source):
+        if source['productType'] == 'blog':
+            return True
+        section = READER.search(source['content'])
+        if not (section and section.group(1).strip()):
+            return False
+        return source['productType'] != 'stock' or report_codes is None or source['code'] in report_codes
+    return [source for source in sources if ready(source)]

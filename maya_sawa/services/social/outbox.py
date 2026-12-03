@@ -3,6 +3,8 @@
 States: queued -> publishing -> published | failed (retryable, nothing posted) | pending_review (outcome unknown,
 never resent automatically) | superseded (a newer revision of the same analysis replaced it before it went out).
 """
+import json
+import re
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import Column, DateTime, Integer, Text, update
@@ -34,6 +36,19 @@ class SocialState(Base):
     key = Column(Text, primary_key=True)
     value = Column(Text, nullable=False)
     updated_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class SocialReportWait(Base):
+    """Stocks whose analysis is ready to post but that have no research report yet: they wait here for a report finder."""
+    __tablename__ = 'maya_sawa_social_report_wait'
+    code = Column(Text, primary_key=True)
+    state = Column(Text, nullable=False)  # open | done
+    first_seen_at = Column(DateTime(timezone=True), nullable=False)
+    last_seen_at = Column(DateTime(timezone=True), nullable=False)
+    candidates = Column(Text, nullable=False, default='[]')  # JSON: report links the finder proposes, for the owner to add
+
+
+MAX_CANDIDATES = 5
 
 
 def _aware(value):
@@ -137,3 +152,45 @@ class SocialOutbox:
                 SocialPost.started_at <= now - STALL).values(state='pending_review', error='publishing stalled',
                                                              updated_at=now))
             return result.rowcount
+
+    # ---- stocks waiting for a research report ----
+
+    def wait_sync(self, missing, covered, now):
+        """Record stocks that need a report (first/last seen) and close the ones a report now covers."""
+        with self.sessions() as session:
+            for code in dict.fromkeys(missing):
+                row = session.get(SocialReportWait, code)
+                if row is None:
+                    session.add(SocialReportWait(code=code, state='open', first_seen_at=now, last_seen_at=now, candidates='[]'))
+                else:
+                    row.state, row.last_seen_at = 'open', now
+            for row in session.query(SocialReportWait).filter(SocialReportWait.state == 'open').all():
+                if row.code in covered:
+                    row.state = 'done'
+            session.commit()
+
+    def wait_open(self):
+        with self.sessions() as session:
+            rows = session.query(SocialReportWait).filter(SocialReportWait.state == 'open').order_by(SocialReportWait.first_seen_at).all()
+            return [{'code': row.code, 'firstSeenAt': _aware(row.first_seen_at).isoformat(),
+                     'lastSeenAt': _aware(row.last_seen_at).isoformat(), 'candidates': json.loads(row.candidates or '[]')}
+                    for row in rows]
+
+    def wait_candidates(self, code, items, now):
+        """Store report links proposed for a waiting stock (https only, no duplicates, at most 5); returns how many are kept."""
+        with self.sessions() as session:
+            row = session.get(SocialReportWait, code)
+            if row is None or row.state != 'open':
+                return 0
+            kept = json.loads(row.candidates or '[]')
+            for item in items:
+                url = str(item.get('url') or '').strip()
+                title = str(item.get('title') or '').strip()
+                if not re.fullmatch(r'https://[^\s]{4,500}', url) or not title or any(k['url'] == url for k in kept):
+                    continue
+                kept.append({'url': url, 'title': title[:200], 'publisher': str(item.get('publisher') or '')[:100],
+                             'publishedAt': str(item.get('publishedAt') or '')[:10]})
+            row.candidates = json.dumps(kept[:MAX_CANDIDATES], ensure_ascii=False)
+            row.last_seen_at = now
+            session.commit()
+            return len(kept[:MAX_CANDIDATES])

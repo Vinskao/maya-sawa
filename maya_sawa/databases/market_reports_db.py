@@ -472,6 +472,19 @@ class MarketReportsDatabase:
             ).order_by(MarketReport.received_at).all()
             return [{"id": row.id} for row in rows]
 
+    def report_codes(self) -> set[str]:
+        """Stock codes that at least one public, ready report makes a claim about."""
+        if not self.sessions:
+            raise RuntimeError("Market reports database unavailable")
+        with self.sessions() as session:
+            rows = (
+                session.query(MarketReportClaim.codes)
+                .join(MarketReport)
+                .filter(MarketReport.visibility == "public", MarketReport.status == "ready")
+                .all()
+            )
+        return {str(code) for (codes,) in rows for code in (codes or [])}
+
     def pending_claims(self):
         if not self.sessions:
             raise RuntimeError("Market reports database unavailable")

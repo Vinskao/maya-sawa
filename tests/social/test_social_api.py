@@ -76,3 +76,25 @@ def test_diagram_titles_name_the_company_and_the_kind(client):
     record = json.loads(RESEARCH['content'])
     assert diagram_title(record, 'supplyChain') == '台積電 · 供應鏈'
     assert diagram_title(record, 'technology') == '台積電 · 技術路線'
+
+
+def test_reports_wanted_needs_the_agent_key_and_lists_open_codes(client, monkeypatch):
+    from datetime import datetime, timezone
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import StaticPool
+    from maya_sawa.services.social.outbox import SocialOutbox
+
+    outbox = SocialOutbox(create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool))
+    outbox.wait_sync(['7717'], set(), datetime(2026, 12, 3, tzinfo=timezone.utc))
+    monkeypatch.setattr(api, '_outbox', lambda: outbox)
+    monkeypatch.setattr(api, '_verify_agent', lambda key: (_ for _ in ()).throw(api.HTTPException(401)) if key != 'k' else None)
+
+    assert client.get('/market/publishing/social/reports-wanted').status_code == 401
+    got = client.get('/market/publishing/social/reports-wanted', headers={'X-Market-Agent-Key': 'k'}).json()
+    assert [row['code'] for row in got['wanted']] == ['7717']
+
+    item = {'url': 'https://mops.twse.com.tw/a.pdf', 'title': '法說會簡報', 'publisher': 'MOPS', 'publishedAt': '2026-11-20'}
+    put = client.put('/market/publishing/social/reports-wanted/7717/candidates', headers={'X-Market-Agent-Key': 'k'},
+                     json={'candidates': [item]})
+    assert put.json() == {'stored': 1}
+    assert client.put('/market/publishing/social/reports-wanted/7717/candidates', json={'candidates': [item]}).status_code == 401

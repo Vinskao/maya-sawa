@@ -204,3 +204,24 @@ IG 貼文被指品質太低：以前貼文是分析原文，原文後半是價�
 **補充（同日，以 7717 為例）：** 沒有 `【給讀者】` 段的分析，退回兩行也還是 `重點：` 的術語與數字（7717 首版就是這樣），所以改成「不發」：
 `post_text.postable` 在 `runner.run_now` 把這類分析濾掉，等排程下一次重寫出 `【給讀者】` 段才排入。
 代價：新規則上線到各檔下次被重寫之間，這些檔不會有新貼文，`/social/status` 的 coverage 也不列它們。
+
+## 2026-12-03：沒有研究報告的個股不發，排進「等報告」佇列
+
+個股分析要發文，除了要有 `【給讀者】` 段，**還要至少有一份公開、已就緒的研究報告有提到這個代碼**（`market_reports_db.report_codes()`）。總經與部落格文章不需要。
+
+```mermaid
+flowchart TD
+  Run[每輪發文 runner.sources] --> Check{個股有報告主張？}
+  Check -- 有且有給讀者段 --> Post[排入發文佇列]
+  Check -- 沒有報告 --> Wait[(maya_sawa_social_report_wait<br/>state=open)]
+  Finder[報告尋找 routine<br/>routines/report-finder.md] -->|GET social/reports-wanted| Wait
+  Finder -->|PUT .../candidates 官方文件連結| Wait
+  Wait --> Owner[擁有者上傳報告 → 主張萃取與審核]
+  Owner --> Covered[該代碼有報告主張]
+  Covered -->|下一輪 wait_sync 轉 done| Post
+```
+
+- 佇列是 `maya_sawa_social_report_wait`（代碼、首次與最近一次出現、候選文件 JSON）。每輪 `wait_sync` 寫入缺報告的個股，並把已有報告的轉成 `done`。
+- 兩個 agent key 端點：`GET /market/publishing/social/reports-wanted`（等待清單）與 `PUT .../reports-wanted/{code}/candidates`（寫入候選連結：只收 https、去重、每檔最多 5 筆）。
+- **限制：** 報告上傳只有擁有者能做（PDF 上傳流程），所以尋找員只能「提議連結」，不能自己上傳。要全自動，得另外做後端抓取官方 PDF 的功能（要防 SSRF 與檔案來源驗證）。
+- 排程（雲端 routine）還沒建立；提示在 `routines/report-finder.md`。
