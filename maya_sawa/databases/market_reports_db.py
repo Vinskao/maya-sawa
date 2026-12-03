@@ -101,6 +101,8 @@ class MarketReportClaim(Base):
     direction = Column(Text, nullable=False)
     claim = Column(Text, nullable=False)
     evidence = Column(Text, nullable=False)
+    narrative_type = Column(Text)
+    narrative_reference = Column(Text)
     as_of = Column(Date)
     extracted_by = Column(Text)
     extracted_at = Column(DateTime(timezone=True))
@@ -115,6 +117,11 @@ class MarketReportsDatabase:
             if engine.dialect.name == "postgresql":  # create_all does not add columns to an existing table
                 with engine.begin() as connection:
                     connection.execute(sql_text("ALTER TABLE maya_sawa_market_reports ADD COLUMN IF NOT EXISTS source_url text"))
+                    connection.execute(sql_text(
+                        "ALTER TABLE maya_sawa_market_report_claims "
+                        "ADD COLUMN IF NOT EXISTS narrative_type text, "
+                        "ADD COLUMN IF NOT EXISTS narrative_reference text"
+                    ))
 
     def ingest(
         self,
@@ -523,6 +530,8 @@ class MarketReportsDatabase:
                     "codes": claim.codes,
                     "dimension": claim.dimension,
                     "direction": claim.direction,
+                    "narrative_type": claim.narrative_type,
+                    "narrative_reference": claim.narrative_reference,
                     "claim": claim.claim,
                     "evidence": claim.evidence,
                     "as_of": claim.as_of.isoformat() if claim.as_of else None,
@@ -631,6 +640,8 @@ class MarketReportsDatabase:
                         direction=claim["direction"],
                         claim=claim["claim"],
                         evidence=claim["evidence"],
+                        narrative_type=claim.get("narrative_type"),
+                        narrative_reference=claim.get("narrative_reference"),
                         as_of=(
                             date.fromisoformat(claim["as_of"])
                             if claim.get("as_of")
@@ -676,6 +687,8 @@ class MarketReportsDatabase:
                     "codes": c.codes,
                     "dimension": c.dimension,
                     "direction": c.direction,
+                    "narrative_type": c.narrative_type,
+                    "narrative_reference": c.narrative_reference,
                     "claim": c.claim,
                     "evidence": c.evidence,
                 }

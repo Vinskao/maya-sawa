@@ -640,10 +640,14 @@ def test_database_deduplicates_and_cascades_chunks_and_claims(tmp_path):
         "direction": "tailwind",
         "claim": "Tight memory supply.",
         "evidence": "FY27 guidance",
+        "narrative_type": "existing_confirmation",
+        "narrative_reference": "Previous memory outlook, p. 4",
         "as_of": "2026-09-15",
     }
     assert db.replace_claims(report_id, validate_claims([claim], 2), "Claude routine")
     assert db.get_report(report_id)[0]["claims"][0]["page"] == 2
+    assert db.get_report(report_id)[0]["claims"][0]["narrative_type"] == "existing_confirmation"
+    assert db.list_claims(segment="memory")[0]["narrative_reference"] == "Previous memory outlook, p. 4"
     assert db.delete_owned(report_id, "other-owner") is False
     assert db.delete_owned(report_id, "owner") is True
     assert db.delete_owned(private["id"], "owner") is True

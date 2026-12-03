@@ -8,6 +8,7 @@ import logging
 import re
 
 from .blog import Missing
+from .blog_markdown import narrative_tags
 
 logger = logging.getLogger(__name__)
 EDITOR = 'daily-maya'
@@ -43,7 +44,7 @@ def to_draft(row: dict) -> dict:
     title = (row.get('title') or f'每日市場精讀｜{day.replace("-", "/")}').strip()
     body = _body(row)
     return {'title': title, 'description': _description(row.get('reading') or row.get('content') or ''), 'content': body,
-            'category': CATEGORY, 'tags': list(TAGS), 'publishDate': f'{day}T09:00:00+08:00'}
+            'category': CATEGORY, 'tags': [*TAGS, *narrative_tags(row.get('reading') or '')], 'publishDate': f'{day}T09:00:00+08:00'}
 
 
 def publish_to_blog(row: dict, service) -> str:

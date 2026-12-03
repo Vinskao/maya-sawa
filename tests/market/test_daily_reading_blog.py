@@ -40,6 +40,11 @@ def test_without_a_reading_layout_the_spoken_text_is_split_into_paragraphs():
     assert '今天先看總經。\n\n再看個股。' in d['content']
 
 
+def test_classified_reading_carries_both_topics_into_the_blog():
+    reading = "## 新敘事｜封裝需求\n\n新觀點。\n\n## 舊敘事認證｜算力需求\n\n新增證據。"
+    assert drb.to_draft({**ROW, 'reading': reading})['tags'][-2:] == ['新敘事', '舊敘事認證']
+
+
 def test_missing_title_falls_back_to_the_dated_default():
     assert drb.to_draft({**ROW, 'title': None})['title'] == '每日市場精讀｜2026/11/16'
 

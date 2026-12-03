@@ -4,6 +4,13 @@ from datetime import datetime, timezone, timedelta
 import yaml
 
 
+def narrative_tags(body):
+    return list(dict.fromkeys(re.findall(
+        r'^#{2,6}[ \t]+(新敘事|舊敘事認證)(?=[ \t]*[｜|：:]|[ \t]*$)',
+        body, re.MULTILINE,
+    )))
+
+
 def parse_markdown(markdown, fallback_slug=None):
     raw = markdown.lstrip('\ufeff')
     match = re.match(r'\A---\r?\n(.*?)\r?\n---(?:\r?\n|$)(.*)\Z', raw, re.S)
@@ -23,8 +30,12 @@ def parse_markdown(markdown, fallback_slug=None):
         if date.tzinfo is None:
             date = date.replace(tzinfo=timezone(timedelta(hours=8)))
         from ..api.blog import Draft
+        body = match[2].strip()
         data = Draft(title=meta['title'], description=meta['description'], category=meta.get('category', 'Engineering'),
-                     tags=meta.get('tags', []), content=match[2].strip(), publishDate=date)
-        return slug, {**data.model_dump(mode='json'), 'publishDate': data.publishDate.isoformat()}
+                     tags=meta.get('tags', []), content=body, publishDate=date)
+        tags = list(dict.fromkeys([*data.tags, *narrative_tags(body)]))
+        if len(tags) > 20:
+            raise ValueError('At most 20 article tags including narrative classification')
+        return slug, {**data.model_dump(mode='json'), 'tags': tags, 'publishDate': data.publishDate.isoformat()}
     except Exception as exc:
         raise ValueError('Check slug, title, description, publishDate, tags and Markdown content') from exc

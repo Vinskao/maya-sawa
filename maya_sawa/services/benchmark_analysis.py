@@ -35,7 +35,10 @@ claim 必須分清實績或公司計畫、適用年度與產品，並說明可�
 區分已完成、公司計畫和推論。不得把單一公司的說法擴大成產業共識。
 回傳 JSON 物件 {"claims": [...]}，最多 8 筆。每筆須有 page（原始 PDF 頁序）、
 segment、dimension（cycle/technology/delivery/timing）、direction（tailwind/neutral/headwind）、
-claim（繁體中文）、evidence（同頁摘錄中逐字可找到的連續引文，保留原文語言，不要翻譯）。不確定時回傳空陣列。
+claim（繁體中文）、evidence（同頁摘錄中逐字可找到的連續引文，保留原文語言，不要翻譯）。
+逐條直接判斷 narrative_type：新機制或足以改寫既有判斷的新證據用 new_narrative；
+報告明確描述既有展望且提供新增佐證時，用 existing_confirmation，
+並附 narrative_reference，包含可回查的既有展望與日期或頁碼。無可比基準就省略。沒有可靠主張時回傳空陣列。
 """
 
 

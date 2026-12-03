@@ -120,5 +120,15 @@ def validate_claims(claims: list[dict], page_count: int) -> list[dict]:
                 raise ValueError(
                     f"claim {key} is required and must be at most 2000 characters"
                 )
+        narrative_type = claim.get("narrative_type")
+        reference = claim.get("narrative_reference")
+        if narrative_type not in (None, "new_narrative", "existing_confirmation"):
+            raise ValueError("invalid narrative type")
+        if reference is not None and (
+            not isinstance(reference, str) or not reference.strip() or len(reference) > 600
+        ):
+            raise ValueError("invalid narrative reference")
+        if narrative_type == "existing_confirmation" and reference is None:
+            raise ValueError("existing confirmation requires a narrative reference")
         result.append({**claim, "codes": codes})
     return result

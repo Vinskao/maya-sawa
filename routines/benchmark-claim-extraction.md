@@ -21,6 +21,7 @@
 對每一份：
 1. `curl -sS https://tymultiverse.cc/maya-sawa/market/reports/claim-proposals/source/{id}` 取得 `report.text`（以 `=====PAGE n=====` 分頁）。
 2. 照 skill 的規則整理最多 8 項主張：`page`、`segment`、`codes`（只放該公司代碼）、`dimension`（cycle／technology／delivery／timing）、`direction`（tailwind／neutral／headwind）、`claim`（繁中一句）、`evidence`（**同一頁逐字連續原文**，保留原語言，不翻譯、不省略字中間）。
+   - AI 逐條直接判斷 `narrative_type`。提出新機制或新證據改變既有判斷，用 `new_narrative`。舊觀點得到新佐證，用 `existing_confirmation` 並填 `narrative_reference`，指向既有展望或主張的標題、日期及可用的頁碼或連結。新報告的日期本身不代表新敘事。無可核對的比較基準就留空，敘事分類無須另行審核。
 3. **正反面都要找**：出口限制、客戶庫存調整、訂單遞延、產能過剩、價格壓力、地緣風險等逆風不可略過；只收順風是偏誤。不收歷史財務數字與制式敘述。沒有合格主張就送空陣列。
 4. 用 python json.dump 產生 body.json（`{"claims":[...]}`），`curl -sS -X POST "https://tymultiverse.cc/maya-sawa/market/reports/claim-proposals/{id}" -H "Content-Type: application/json" --data-binary @body.json`。
 5. 422：照 detail 改一次重送；再失敗就跳過這份並在回報寫明原因。429：停止本輪。
