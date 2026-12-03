@@ -47,3 +47,8 @@ flowchart LR
 限制：行事曆只涵蓋 `FRED_RELEASES` 與 Finance Calendar 篩出的項目；Finance Calendar 失效（401）或 FRED 額度用完時可能漏列，例如 GDP、PCE。
 
 2026-11-29 測試摘要的備用路線出現憑空內容（「8 月就業數據」「Fed 升息」「關稅方案」都不在資料裡）。現在備用提示只准用報價、標題與 `scheduled_events_block`（行事曆一週內已排定事件，`load_events(now, 8)`）；「接下來的觀察重點」沒有已排定事件或標題明列的事件就整項省略，個股沒有原因不列。輸出一律經 `plain_text` 去掉 `**` 並把項目符號換成「・」（Telegram 不渲染 markdown）。
+
+## 題材搜尋與固定關注（2026-12-03）
+逐檔新聞只看持股、自訂與研究觀察清單，大會發表（例如 AWS re:Invent）這類一次影響多檔的消息，沒有任何一檔會點名它，只有 Gemini 的大盤回顧剛好提到才會出現。所以 `collect` 另外跑 `TOPICS` 的 Google News 搜尋（台股場：AWS re:Invent、太空資料中心、AI 機櫃電源，中文；美股場：AWS re:Invent、space data centers，英文，近一天），標題以「題材·名稱」進「持股與觀察清單」區塊，由同一個摘要提示整理。
+`ALWAYS_FOLLOWED_TW`（目前只有 2301 光寶科）不管清單怎麼變都會進台股場的公告與新聞比對：它是機房電源櫃與低軌衛星電源的代表股，但不在任何持股或觀察清單裡。
+限制：只有每天台北與紐約 08:00 兩場，盤中突發不會即時通知；要加題材或固定關注股，改 `TOPICS`／`ALWAYS_FOLLOWED_TW` 並補測試。

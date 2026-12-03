@@ -31,6 +31,18 @@ SESSION_LABEL = {"tw": "台股盤前摘要", "us": "美股盤前摘要"}
 GEMINI_MODEL = os.getenv("NEWS_DIGEST_GEMINI_MODEL", "gemini-flash-latest")
 GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash", "gemini-3.8-flash")
 MAX_ITEMS_PER_CODE = 8
+# Stocks the news digest follows whatever the watch list says: 光寶科 is the datacenter-power-rack name (and a low-orbit
+# satellite power supplier), but it sits in no holdings or research watch list, so per-stock news never covered it.
+ALWAYS_FOLLOWED_TW = {"2301": "光寶科"}
+# Theme searches (2026-12-03): events such as AWS re:Invent move several stocks at once, and nothing in a per-stock list
+# names them. Each is a Google News search for the last day; headlines join the digest as "題材·<label>".
+TOPICS = {
+    "tw": (("AWS re:Invent", "AWS re:Invent OR 亞馬遜雲端 年會 發表"),
+           ("太空資料中心", "太空資料中心 OR 軌道資料中心 OR 低軌衛星 電源"),
+           ("AI 機櫃電源", "AI 機櫃 800V 高壓直流 電源 OR 光寶科 電源")),
+    "us": (("AWS re:Invent", "AWS re:Invent announcements"),
+           ("Space data centers", "space data center orbital compute")),
+}
 SEC_ITEMS = {"1.01": "重大合約", "1.02": "合約終止", "2.01": "併購／處分資產", "2.02": "財報", "2.03": "新增負債",
              "2.05": "重組費用", "2.06": "資產減損", "3.01": "下市通知", "5.02": "高層異動", "7.01": "公開說明",
              "8.01": "其他重大事件"}
@@ -230,6 +242,7 @@ def build_prompt(items: list[dict], names: dict[str, str]) -> str:
     return (
         "你是投資組合助理。只根據下面列出的公告與新聞，替每一檔寫一行繁體中文摘要。\n"
         "格式：「代碼 名稱：［利多／利空／中性］一到兩句重點」，每檔一行，依重要性排序，最重要的放最前面。\n"
+        "代碼寫成「題材·…」的是關鍵字新聞（例如大會發表、產業題材），一樣寫一行，直接講發生了什麼；只有標題明確提到的公司才點名。"
         "只寫資料裡有的事實與數字，不要推測股價、不要給買賣建議、不要加入資料以外的知識。"
         "同一件事多則報導合併成一句。沒有實質內容的（例如股價漲跌評論、廣告）可以略過整檔。\n\n" + "\n".join(lines)
     )
@@ -468,6 +481,13 @@ def deliver(store, session: str, day: date, title: str, body: str, send: Callabl
 
 # ---------- collection + loop ----------
 
+def topic_urls(session: str) -> list[tuple[str, str]]:
+    """(label, Google News RSS url) for this session's theme searches, limited to the last day."""
+    zh = session == "tw"
+    locale = "hl=zh-TW&gl=TW&ceid=TW:zh-Hant" if zh else "hl=en-US&gl=US&ceid=US:en"
+    return [(label, f"https://news.google.com/rss/search?q={quote(query)}+when:1d&{locale}") for label, query in TOPICS.get(session, ())]
+
+
 def targets() -> tuple[set[str], set[str], dict[str, str]]:
     """(Taiwan codes, overseas US tickers, code -> name) from holdings, custom picks and the AI watch list."""
     from ..databases.market_dashboard_db import market_dashboard_db
@@ -487,6 +507,9 @@ def targets() -> tuple[set[str], set[str], dict[str, str]]:
             continue
         if row.get("name") and str(row["name"]).strip().upper() != code:
             names.setdefault(code, str(row["name"]).strip())
+    taiwan |= set(ALWAYS_FOLLOWED_TW)
+    for code, name in ALWAYS_FOLLOWED_TW.items():
+        names.setdefault(code, name)
     return taiwan, us, names
 
 
@@ -526,6 +549,9 @@ async def collect(client, session: str, now: datetime) -> tuple[list[dict], dict
             url = f"https://news.google.com/rss/search?q={query}+when:1d&hl=en-US&gl=US&ceid=US:en"
             items += await safe("google", _then(client.get(url), lambda r, t=ticker: google_news(r.text, t, since)))
             await asyncio.sleep(0.2)  # SEC asks for at most 10 requests a second
+    for label, url in topic_urls(session):
+        items += await safe(f"topic:{label}", _then(client.get(url), lambda r, c=f"題材·{label}": google_news(r.text, c, since)))
+        await asyncio.sleep(0.2)
     for item in items:
         if item.get("name"):
             names.setdefault(item["code"], item["name"])

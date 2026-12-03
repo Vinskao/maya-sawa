@@ -139,7 +139,7 @@ def test_targets_put_japanese_holdings_in_the_overseas_session(monkeypatch):
 
     monkeypatch.setattr(module, "market_dashboard_db", FakeDb())
     taiwan, overseas, names = nd.targets()
-    assert taiwan == {"2330"} and overseas == {"6857-JP", "NVDA"}
+    assert taiwan == {"2330", "2301"} and overseas == {"6857-JP", "NVDA"}   # 2301 is always followed (see ALWAYS_FOLLOWED_TW)
     assert names["6857-JP"] == "ADVANTEST CORP"
 
 
@@ -407,3 +407,65 @@ def test_linked_news_shows_headlines_only_without_links(monkeypatch):
     text = asyncio.run(news_digest.linked_market_news(Client(), "tw", now))
 
     assert "https://" not in text and text.count("・") == 3 and "丁" not in text
+
+
+def test_光寶科_is_followed_even_when_every_list_is_empty(monkeypatch):
+    from maya_sawa.databases import market_dashboard_db as module
+
+    class Empty:
+        def latest_auto(self):
+            return {"positions": []}
+        def custom_symbols(self):
+            return []
+        def watch_symbols(self):
+            return []
+
+    monkeypatch.setattr(module, "market_dashboard_db", Empty())
+    taiwan, _, names = nd.targets()
+    assert taiwan == {"2301"} and names["2301"] == "光寶科"
+
+
+def test_each_session_has_theme_searches_for_events_like_aws_reinvent_and_space_data_centers():
+    tw = nd.topic_urls("tw")
+    us = nd.topic_urls("us")
+    labels_tw = [label for label, _ in tw]
+    assert "AWS re:Invent" in labels_tw and "太空資料中心" in labels_tw and "AI 機櫃電源" in labels_tw
+    assert all("hl=zh-TW" in url and "when:1d" in url for _, url in tw)
+    assert all("hl=en-US" in url for _, url in us) and any("AWS" in url for _, url in us)
+
+
+THEME_FEED = """<?xml version="1.0"?><rss version="2.0"><channel>
+<item><title>AWS re:Invent 發表新一代 Trainium 與 800V 機櫃 - 經濟日報</title><link>https://news.google.com/x</link>
+<pubDate>Thu, 26 Nov 2026 22:00:00 GMT</pubDate></item></channel></rss>"""
+
+
+def test_theme_headlines_reach_the_digest_even_without_any_listed_stock(monkeypatch):
+    from maya_sawa.databases import market_dashboard_db as module
+
+    class Empty:
+        def latest_auto(self):
+            return {"positions": []}
+        def custom_symbols(self):
+            return []
+        def watch_symbols(self):
+            return []
+
+    class Response:
+        def __init__(self, text="", data=None):
+            self.text, self._data = text, data if data is not None else []
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return self._data
+
+    class Client:
+        async def get(self, url, **kw):
+            return Response(text=THEME_FEED) if "news.google.com" in url else Response()
+
+    monkeypatch.setattr(module, "market_dashboard_db", Empty())
+    items, _ = asyncio.run(nd.collect(Client(), "tw", NOW))
+    topics = [i for i in items if i["code"].startswith("題材·")]
+    assert {i["code"] for i in topics} >= {"題材·AWS re:Invent", "題材·太空資料中心"}
+    assert any("Trainium" in i["title"] for i in topics)
+    prompt = nd.build_prompt(items, {})
+    assert "## 題材·AWS re:Invent" in prompt and "題材" in prompt.split("格式")[0] + prompt  # themes are summarised like stocks
