@@ -44,3 +44,27 @@ def test_hard_cut_when_there_is_no_boundary_near_the_limit():
     assert len(post) == 500
     assert post.startswith('2330xxx')
     assert post.endswith(SITE_LINE)
+
+
+DUMP = ('【結論】買（維持）\n重點：TWSE 累計損益表前 9 個月營收 38,987 億元、毛利率 66.79%、EPS 78.75 元。\n\n'
+        '【給讀者】台積電這輪沒有新消息，先看下週的月營收。AI 需求還在，所以維持買進；股價回檔是時機問題，不是看法改變。\n\n'
+        '【2026-12-01 本輪更新】MA5／10／20／60＝2,207／2,157／2,210／2,368；外資 -1149 張（5 日 -51302）。\n' + '籌碼數字。' * 300)
+
+
+def test_post_is_the_reader_section_not_the_data_dump():
+    for platform in ('threads', 'instagram', 'facebook', 'linkedin'):
+        post = build_post(source(DUMP), platform)
+        assert post.startswith('2330\n\n【結論】買（維持）')
+        assert '先看下週的月營收' in post
+        assert 'MA5' not in post and '外資 -1149' not in post and '營收 38,987' not in post
+        assert post.endswith(SITE_LINE)
+
+
+def test_without_a_reader_section_only_conclusion_and_highlight_lines_are_posted():
+    post = build_post(source(DUMP.replace('【給讀者】', '【別的段落】')), 'facebook')
+    assert '重點：TWSE' in post and 'MA5' not in post and '別的段落' not in post
+
+
+def test_macro_uses_the_reader_section_too():
+    post = build_post(source('【結論】中立\n重點：CPI 3.1%。\n\n【給讀者】利率政策還在觀望，先別追高。\n\n細節 99.9', 'macro', 'US'), 'threads')
+    assert '利率政策還在觀望' in post and '細節' not in post

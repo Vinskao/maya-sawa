@@ -1,14 +1,30 @@
-"""Post text is the analysis verbatim: no summary, no rewrite. Only identification and a length cut are added."""
+"""Post text is written by the analysis itself, never by a model at publish time: the 【給讀者】 section (plain words for a
+reader: what happened, why it matters, what to watch) after the 【結論】 line. Analyses without that section post only the
+conclusion and highlight lines, never the price/chip data dump below them. Text without a 【結論】 line is posted verbatim."""
+import re
 
 SITE = 'tymultiverse.cc'
 SITE_LINE = '更多請至我的網站：https://tymultiverse.cc/'
 MACRO_TITLE = '總經評論｜所有個股分析共用'
 LIMITS = {'threads': 500, 'instagram': 2200, 'facebook': None, 'linkedin': 3000}
 BOUNDARIES = '\n。！？；'
+READER = re.compile(r'【給讀者】[ \t]*(.*?)(?=\n[ \t]*\n|\n【|\Z)', re.S)
+
+
+def reader_text(content):
+    """The part of an analysis meant for readers: the first (結論) line plus the 【給讀者】 section, else the first two lines
+    (結論 and 重點). Content with no 【結論】 first line is returned whole."""
+    lines = [line.strip() for line in content.strip().split('\n') if line.strip()]
+    if not lines or not lines[0].startswith('【結論】'):
+        return content.strip()
+    section = READER.search(content)
+    if section and section.group(1).strip():
+        return f'{lines[0]}\n\n{section.group(1).strip()}'
+    return '\n'.join(lines[:2])
 
 
 def _with_identity(source):
-    content = source['content'].strip()
+    content = reader_text(source['content'])
     if source['productType'] == 'macro':
         return content if content.startswith(MACRO_TITLE) else f'{MACRO_TITLE}\n\n{content}'
     code = source['code']
@@ -31,8 +47,11 @@ def _fit(text, limit):
 
 
 def build_post(source, platform):
-    """The text for one platform: identity prefix when missing, then the front of the analysis within the limit."""
+    """The text for one platform: identity prefix when missing, then the reader part of the analysis within the limit."""
     if source['productType'] == 'blog':
         from .blog_social import post_text
         return _fit(post_text(source), LIMITS[platform])
-    return _fit(_with_identity(source), LIMITS[platform])
+    text = _with_identity(source)
+    if reader_text(source['content']) != source['content'].strip() and SITE not in text:
+        text = f'{text}\n\n{SITE_LINE}'
+    return _fit(text, LIMITS[platform])
