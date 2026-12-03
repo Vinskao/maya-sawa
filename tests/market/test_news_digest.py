@@ -469,3 +469,85 @@ def test_theme_headlines_reach_the_digest_even_without_any_listed_stock(monkeypa
     assert any("Trainium" in i["title"] for i in topics)
     prompt = nd.build_prompt(items, {})
     assert "## 題材·AWS re:Invent" in prompt and "題材" in prompt.split("格式")[0] + prompt  # themes are summarised like stocks
+
+
+GROUPS = [{"id": "ai-optics", "name": {"zh": "AI 光通訊", "en": "AI optical interconnect"}, "members": []},
+          {"id": "dc-power-rack", "name": {"zh": "機房直流電源", "en": "Datacenter DC power"}, "members": []},
+          {"id": "dup", "name": {"zh": "太空資料中心", "en": "Space data centers"}, "members": []}]
+
+
+def test_industry_groups_become_theme_searches_without_repeating_the_fixed_ones():
+    tw = nd.derived_topics("tw", GROUPS)
+    assert [label for label, _ in tw] == ["族群 AI 光通訊", "族群 機房直流電源"]      # 太空資料中心 is already a fixed theme
+    assert all("hl=zh-TW" in url and "when:1d" in url for _, url in tw)
+    us = nd.derived_topics("us", GROUPS)
+    assert [label for label, _ in us] == ["族群 AI optical interconnect", "族群 Datacenter DC power"]
+    assert len(nd.derived_topics("tw", GROUPS * 20)) <= nd.MAX_DERIVED
+
+
+def test_discovered_topics_are_parsed_cleaned_and_capped():
+    text = '```json\n[{"label":"OCP 高壓直流","query":"OCP 800V HVDC"},{"label":"重複","query":"AWS re:Invent"},' \
+           '{"label":"含網址","query":"see http://evil.example"},{"label":"","query":"x"},' \
+           '{"label":"A","query":"qa"},{"label":"B","query":"qb"},{"label":"C","query":"qc"}]\n```'
+    got = nd.parse_discovered(text, known={"AWS re:Invent"})
+    assert got == [("OCP 高壓直流", "OCP 800V HVDC"), ("A", "qa"), ("B", "qb")]            # known, URL, empty dropped; max 3
+    assert nd.parse_discovered("not json", known=set()) == []
+    assert nd.parse_discovered('[{"label":"' + "長" * 80 + '","query":"q"}]', known=set()) == []   # label too long
+
+
+def test_discovery_asks_gemini_with_search_and_needs_a_key(monkeypatch):
+    calls = []
+
+    def fake(prompt, key, client=None, search=False):
+        calls.append((prompt, search))
+        return '[{"label":"Computex 發表","query":"Computex 2026 AI 伺服器"}]'
+
+    monkeypatch.setattr(nd, "gemini_summary", fake)
+    assert asyncio.run(nd.discover_topics("tw", NOW, "", {"AWS re:Invent"})) == []      # no key: Gemini is not called
+    assert calls == []
+    got = asyncio.run(nd.discover_topics("tw", NOW, "k", {"AWS re:Invent"}))
+    assert got == [("Computex 發表", "Computex 2026 AI 伺服器")]
+    prompt, search = calls[0]
+    assert search is True and "AWS re:Invent" in prompt and "JSON" in prompt
+
+    monkeypatch.setattr(nd, "gemini_summary", lambda *a, **k: None)   # quota or outage: quietly nothing
+    assert asyncio.run(nd.discover_topics("tw", NOW, "k", set())) == []
+
+
+def test_collect_adds_group_and_discovered_themes(monkeypatch):
+    from maya_sawa.databases import market_dashboard_db as module
+
+    class Empty:
+        def latest_auto(self):
+            return {"positions": []}
+        def custom_symbols(self):
+            return []
+        def watch_symbols(self):
+            return []
+
+    class Response:
+        def __init__(self, text=""):
+            self.text = text
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return []
+
+    asked = []
+
+    class Client:
+        async def get(self, url, **kw):
+            asked.append(url)
+            return Response(THEME_FEED) if "news.google.com" in url else Response()
+
+    async def fake_discover(session, now, key, known):
+        return [("Computex 發表", "Computex AI")]
+
+    monkeypatch.setattr(module, "market_dashboard_db", Empty())
+    monkeypatch.setattr(nd, "industry_groups", lambda: GROUPS)
+    monkeypatch.setattr(nd, "discover_topics", fake_discover)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    items, _ = asyncio.run(nd.collect(Client(), "tw", NOW))
+    codes = {i["code"] for i in items}
+    assert {"題材·族群 AI 光通訊", "題材·族群 機房直流電源", "題材·新發現 Computex 發表"} <= codes
+    assert sum("Computex" in url for url in asked) == 1
