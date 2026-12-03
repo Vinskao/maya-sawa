@@ -333,12 +333,14 @@ async def linked_market_news(client, session: str, now: datetime) -> str:
     return "\n".join(lines) or "（目前未取得近三日可附來源的市場新聞。）"
 
 
-def index_move(chart: dict, tz: str) -> dict | None:
+def index_move(chart: dict, tz: str, before: date | None = None) -> dict | None:
     """Last daily close, change against the previous close, and change against the last close before this week's Monday."""
     from zoneinfo import ZoneInfo
     result = chart["chart"]["result"][0]
     rows = [(datetime.fromtimestamp(t, ZoneInfo(tz)).date(), c)
             for t, c in zip(result.get("timestamp") or [], result["indicators"]["quote"][0].get("close") or []) if c is not None]
+    if before is not None:
+        rows = [(day, close) for day, close in rows if day < before]
     if len(rows) < 2:
         return None
     day, close = rows[-1]
@@ -358,17 +360,19 @@ def move_line(label: str, move: dict) -> str:
     return line
 
 
-async def market_facts(client, session: str) -> tuple[list[str], list[str]]:
+async def market_facts(client, session: str, *, before: date | None = None) -> tuple[list[str], list[str]]:
     lines: list[str] = []
     for symbol, label, tz in MARKET_SYMBOLS[session]:
         try:
             response = await client.get(YAHOO_CHART.format(symbol=quote(symbol)), headers={"User-Agent": "Mozilla/5.0"})
             response.raise_for_status()
-            move = index_move(response.json(), tz)
+            move = index_move(response.json(), tz, before)
             if move:
                 lines.append(move_line(label, move))
         except Exception as exc:
             logger.warning("Market quote %s failed: %s", symbol, type(exc).__name__)
+    if before is not None:
+        return lines, []
     headlines: list[str] = []
     try:
         q, hl, gl, ceid = MARKET_NEWS_QUERY[session]
@@ -659,7 +663,55 @@ async def _then(coro, fn):
     return fn(await coro)
 
 
+async def run_us_premarket(store, day: date, now: datetime, client) -> bool:
+    from .premarket_podcast import scripts, send_episode
+
+    quotes, _ = await market_facts(client, "us", before=day)
+    # Yahoo can return an in-progress bar. Pick the newest prior session, and keep
+    # all displayed instruments on that same date.
+    prior = [((day - timedelta(days=i)).strftime("%m/%d")) for i in range(1, 5)]
+    close_day = next((d for d in prior if any(
+        line.startswith(f"{label} {d} ") for label in ("道瓊", "標普 500", "那斯達克")
+        for line in quotes
+    )), "")
+    try:
+        calendar = upcoming_events(await asyncio.to_thread(load_events, now), now)
+    except Exception:
+        logger.exception("US premarket calendar unavailable")
+        calendar = []
+    events = [
+        {"time": event["scheduledAt"].astimezone(TPE).strftime("%m/%d %H:%M"),
+         "label": EVENT_LABEL[event["groupId"]]}
+        for event in calendar if event.get("scheduledAt") and event["groupId"] in EVENT_LABEL
+    ]
+    news = ""
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if key:
+        try:
+            headlines = await linked_market_news(client, "us", now)
+            prompt = (
+                "用繁體中文把下列新聞標題整理成一到兩句自然口語的美股盤前消息，最多一百五十字。"
+                "只選標題明確支持的新事件，重複消息合併，略過籠統行情與沒有事實的標題。"
+                "只用中文逗號與句號，不要標題、代號、括號、引文、指令或預測。"
+                "沒有具體事件就輸出空白。下面是新聞資料。\n" + headlines
+            )
+            news = await asyncio.to_thread(gemini_summary, prompt, key) or ""
+        except Exception:
+            logger.warning("US premarket news summary unavailable")
+    reading, spoken = scripts(quotes, events, close_day, news)
+    taipei_day = now.astimezone(TPE).date()
+    title = f"美股盤前摘要｜{taipei_day.month}/{taipei_day.day}（台北）"
+
+    def send(kind, headline, body):
+        return send_episode(kind, headline, body, spoken=spoken, day=taipei_day)
+
+    return await asyncio.to_thread(deliver, store, "us", day, title,
+                                   reading or "盤前行情與經濟數據暫時無法取得。", send=send)
+
+
 async def run_session(store, session: str, day: date, now: datetime, client) -> bool:
+    if session == "us" and day.weekday() < 5 and os.getenv("NEWS_DIGEST_PODCAST_ENABLED") == "true":
+        return await run_us_premarket(store, day, now, client)
     key = os.getenv("GEMINI_API_KEY", "").strip()
     news = await linked_market_news(client, session, now)
     try:

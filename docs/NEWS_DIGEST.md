@@ -64,3 +64,24 @@ flowchart LR
 2026-12-03 實測：Gemini 的 Google 搜尋（grounding）回 429 額度用完，但不帶搜尋的一般呼叫只是偶發 503。所以「每日探索」改成：
 先收固定題材與族群題材的標題，再把當天所有標題交給 Gemini（`search=False`）挑出還沒追蹤的事件，產生最多 3 個「新發現」題材，再抓一輪。
 只依標題判斷、不能編造；沒金鑰、沒標題、額度或服務故障就安靜回空，不影響摘要。OpenAI 金鑰目前沒有額度，不能當備援。
+
+## 美股盤前口播
+
+```mermaid
+flowchart TD
+    T["美東平日 08:00"] --> F["前一個美股交易日收盤、台北時間行事曆與選讀新聞"]
+    F --> R["精簡閱讀版"]
+    F --> S["口播稿及朗讀格式檢查"]
+    R --> D["既有 Telegram 去重"]
+    S --> D
+    D --> A["共用字元帳本和 Azure Speech 主播"]
+    A -->|成功| U["Telegram 播客音檔與閱讀版"]
+    A -->|語音不可用| X["Telegram 閱讀版"]
+```
+
+## 開發方法
+
+- 沿用美東 08:00 的美股盤前排程與通知去重，以台北日期標示當集。以同一批結構化收盤與行事曆產出閱讀和口播版本，排除當日即時日線和不同收盤日期的行情。選讀新聞摘要不可用時，照常提供行情和日程。
+- `NEWS_DIGEST_PODCAST_ENABLED=true` 開啟平日美股雙稿。沿用每日精讀 Azure 設定、主播和月字元帳本。只有在取得既有通知去重記錄後才合成。格式檢查、額度、合成或上傳失敗時以純文字送出。
+- 成品送到既有 Telegram 私人聊天。Spotify RSS 每日精讀另有審核與發佈流程。
+- 測試使用 `poetry run python -m pytest tests/market/test_premarket_podcast.py tests/market/test_news_digest.py tests/automation/test_telegram_notify.py -q`。部署後第一輪確認 Telegram 收到同一則附音檔的文字和當集日期。

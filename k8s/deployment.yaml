@@ -83,10 +83,12 @@ spec:
               optional: true
         - name: MARKET_AUDIO_SPEECH_REGION
           value: "eastus"
-        # Automatic synthesis is limited to approved daily briefs; monthly local ceiling is 50k chars.
+        # Approved daily briefs and Telegram premarket audio share the monthly character ceiling.
         - name: MARKET_AUDIO_AZURE_ENABLED
           value: "true"
         - name: MARKET_AUDIO_AUTOGEN_ENABLED
+          value: "true"
+        - name: NEWS_DIGEST_PODCAST_ENABLED
           value: "true"
         - name: MARKET_AUDIO_MONTHLY_CHARACTER_LIMIT
           value: "100000"

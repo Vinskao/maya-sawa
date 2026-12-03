@@ -4,6 +4,7 @@ The bot token and the owner's chat id live in the deployment environment (Jenkin
 Routines call POST /market/notify with the agent key; this module formats the text and sends it to that one chat.
 Sending is one-way (no webhook, no reading messages), and without both settings it does nothing.
 """
+from contextlib import nullcontext
 import logging
 import os
 import re
@@ -66,3 +67,23 @@ def send(kind: str, title: str, body: str = "", client: httpx.Client | None = No
     except Exception as exc:
         logger.warning("Telegram notification failed: %s", type(exc).__name__)
         return {"sent": False, "reason": type(exc).__name__}
+
+
+def send_audio(title: str, body: str, audio: bytes, client: httpx.Client | None = None) -> dict:
+    """Send the episode and its reading version together in the owner chat."""
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    caption = format_message("news", title, body)
+    if not token or not chat or len(caption) > 1024 or not audio:
+        return {"sent": False}
+    try:
+        with httpx.Client(timeout=25) if client is None else nullcontext(client) as transport:
+            response = transport.post(
+                f"https://api.telegram.org/bot{token}/sendAudio",
+                data={"chat_id": chat, "title": _mask(title), "caption": caption},
+                files={"audio": ("us-premarket.mp3", audio, "audio/mpeg")},
+            )
+            return {"sent": response.status_code == 200 and response.json().get("ok") is True}
+    except Exception as exc:
+        logger.warning("Telegram market audio failed: %s", type(exc).__name__)
+        return {"sent": False}
