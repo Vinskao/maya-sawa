@@ -261,6 +261,46 @@ def test_stock_portfolio_uses_only_successful_stock_apis():
     assert payload["positions"][0]["allocationValue"] == 101_000
 
 
+def test_portfolio_counts_unsettled_trades_in_cash():
+    balance = SimpleNamespace(acc_balance=100_000, date="2026-06-12")
+    api = SimpleNamespace(
+        stock_account=SimpleNamespace(),
+        account_balance=lambda account: balance,
+        list_stock_positions=lambda: [],
+        settlements=lambda account: [
+            SimpleNamespace(T=0, amount=-5_000),
+            SimpleNamespace(T=1, amount=-30_000),
+            SimpleNamespace(T=2, amount=10_000),
+        ],
+    )
+
+    payload = ShioajiMarketService._fetch_portfolio(api)
+
+    assert payload["stockCashBalance"] == 100_000
+    assert payload["pendingSettlement"] == -20_000
+    assert payload["cashBalance"] == 80_000
+    assert payload["totalAssetsEstimated"] == 80_000
+
+
+def test_portfolio_survives_settlements_failure():
+    balance = SimpleNamespace(acc_balance=100_000, date="2026-06-12")
+
+    def broken(account):
+        raise RuntimeError("down")
+
+    api = SimpleNamespace(
+        stock_account=SimpleNamespace(),
+        account_balance=lambda account: balance,
+        list_stock_positions=lambda: [],
+        settlements=broken,
+    )
+
+    payload = ShioajiMarketService._fetch_portfolio(api)
+
+    assert payload["pendingSettlement"] == 0
+    assert payload["totalAssetsEstimated"] == 100_000
+
+
 def test_portfolio_includes_futures_summary_and_positions():
     balance = SimpleNamespace(acc_balance=100_000, date="2026-06-12")
     stock_position = SimpleNamespace(

@@ -631,6 +631,18 @@ class ShioajiMarketService:
             if balance is not None
             else None
         )
+        pending_settlement = 0.0
+        if cash is not None:
+            # The bank balance lags trades by T+2; add the unsettled buy (-) / sell (+) amounts.
+            try:
+                pending_settlement = sum(
+                    float(getattr(item, "amount", 0) or 0)
+                    for item in api.settlements(api.stock_account)
+                    if int(getattr(item, "T", 0) or 0) > 0
+                )
+            except Exception:
+                pending_settlement = 0.0
+            cash += pending_settlement
         try:
             stock_positions = api.list_stock_positions()
         except Exception as exc:
@@ -739,7 +751,8 @@ class ShioajiMarketService:
 
         return {
             "cashBalance": round(display_cash, 2) if display_cash is not None else None,
-            "stockCashBalance": cash,
+            "stockCashBalance": (cash - pending_settlement) if cash is not None else None,
+            "pendingSettlement": round(pending_settlement, 2),
             "futuresAvailableCash": round(futures_available_cash, 2),
             "balanceAvailable": balance is not None,
             "balanceError": balance_error,
