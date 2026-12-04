@@ -828,6 +828,28 @@ async def get_market_status():
         raise HTTPException(status_code=502, detail="Market status is temporarily unavailable") from exc
 
 
+@router.get("/conferences/{code}", **public_data("個股歷次法說會與簡報重點", "行情與標的"))
+async def get_investor_conferences(code: str, limit: int = 6):
+    """Past and upcoming investor conferences (MOPS) of a followed Taiwan stock, newest first, with the deck's key points.
+    `reference` is the one an analysis should cite (newest with key points). docs/INVESTOR_CONFERENCES.md"""
+    if not re.fullmatch(r"\d{4,6}", code):
+        raise HTTPException(status_code=422, detail="Taiwan stock code expected")
+    from ..databases.investor_conference_db import investor_conference_db
+    from ..services.investor_conferences import deck_url, pick_reference, reference_line
+    try:
+        rows = await asyncio.to_thread(investor_conference_db.for_code, code, min(max(limit, 1), 20))
+    except Exception as exc:
+        logger.exception("Investor conferences unavailable")
+        raise HTTPException(status_code=503, detail="Investor conferences unavailable") from exc
+    today = datetime.now(ZoneInfo("Asia/Taipei")).date()
+    held = [r for r in rows if r["heldOn"] <= today]
+    reference = pick_reference(held)
+    shape = lambda r: {**{k: v for k, v in r.items() if k != "summarisedAt"}, "heldOn": r["heldOn"].isoformat(),
+                       "deckUrl": deck_url(r.get("deckZh")), "upcoming": r["heldOn"] > today}
+    return {"code": code, "conferences": [shape(r) for r in rows],
+            "reference": {**shape(reference), "line": reference_line(reference)} if reference else None}
+
+
 @router.get("/dashboard/events", **public_data("近期營收／財報發布與法說會", "行情與標的"))
 async def get_market_dashboard_events():
     """Recent revenue/report releases and upcoming investor conferences for selected stock targets."""

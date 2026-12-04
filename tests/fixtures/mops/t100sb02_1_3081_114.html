@@ -1,0 +1,350 @@
+
+
+
+<html>
+<head>
+	<title>公開資訊觀測站</title>
+	
+	
+	<link href="css/css2.css" rel="stylesheet" type="text/css" Media="Screen"/> 
+	
+	<script type="text/javascript" src="js/mops2.js"></script>
+	
+	<script src='js/outerScript/t100sb02_1_j.js'></script>
+	
+</head>
+
+<body>
+
+
+<div id="div01" >
+<form action='/mops/web/ajax_t100sb02_1' method='post' onsubmit='return false;' name='fm'>
+<input type='hidden' name='firstin' value='true'>
+<input type='hidden' name='step' value='10'>
+<input type='hidden' name='filename' value='t100sb02_1_20261204_220123737.csv'>
+<button style='background-color:transparent;border:0;cursor:pointer;text-decoration:underline;' onclick="action='/server-java/t105sb02';submit();"><img src='images/bu_03.gif' hspace='3' ></button>
+</form>
+<form action = '/server-java/FileDownLoad' method = 'post' id='fm_fileDownload' name='fm_fileDownload'>
+<input type = 'hidden' name = 'step' id = 'step' value = '9'/>
+<input type = 'hidden' name = 'filePath' id = 'filePath' value = '/home/html/nas/STR/'/>
+<input type = 'hidden' name = 'fileName' id = 'fileName' value = ''/>
+<input type = 'hidden' name = 'functionName' id = 'functionName' value = 't100sb02_1'/>
+</form>
+<form name='form_t100sb02_1' action='/mops/web/ajax_t100sb02_1' method='post' onsubmit='return false;'>
+<input type='hidden' name='step' value='0'>
+<input type='hidden' name='firstin' value='true'>
+<input type='hidden' name='TYPEK' value='otc'>
+<input type='hidden' name='colorchg' value=''>
+<input type='hidden' name='co_id'>
+<input type='hidden' id='URL' name='URL'>
+<input type='hidden' id='from' name='from'>
+<input type='hidden' id='COMPANY_ID' name='COMPANY_ID'>
+<input type='hidden' id='SEQ_NO' name='SEQ_NO'>
+<div class='sortBlock'>
+<span>請選擇排列方式：
+<input type='radio' id='sortMyTable1' name='sortMyTable' value='1' onclick='ChangeSortTable(0);' checked />證券代號
+<input type='radio' id='sortMyTable2' name='sortMyTable' value='2' onclick='ChangeSortTable(2);' />召開法人說明會日期
+</span>
+<br>
+<span>請選擇排列順序：
+<input type='hidden' id='changeAsc' value='1' />
+<input type='radio' id='seq1' name='seq' value='1' onclick='sortTable(0,"");' checked />資料由小到大/舊到新
+<input type='radio' id='seq2' name='seq' value='2' onclick='sortTable(0,1);' />資料由大到小/新到舊
+</span>
+</div>
+<table id='myTable' class='hasBorder'>
+<thead style='position:relative;top:0px;'><tr class='tblHead'><th class='tblHead' nowrap rowspan='2'><b>公司代號</b></th><th class='tblHead' nowrap rowspan='2'><b>公司名稱</b></th><th class='tblHead' nowrap rowspan='2' data-type='date'><b>召開法人說明會日期</b></th><th class='tblHead' nowrap rowspan='2'><b>召開法人說明會時間</b></th><th class='tblHead' nowrap rowspan='2'><b>召開法人說明會地點</b></th><th class='tblHead' nowrap rowspan='2'><b>法人說明會擇要訊息</b></th><th class='tblHead' nowrap colspan='2'><b>法人說明會簡報內容</b></th><th class='tblHead' nowrap rowspan='2'><b>公司網站是否提供法人說明會相關資訊</b></th><th class='tblHead' nowrap rowspan='2'><b>影音連結資訊</b></th><th class='tblHead' nowrap rowspan='2'><b>其他應敘明事項</b></th><th class='tblHead' nowrap rowspan='2'><b>歷年法人說明會</b></th></tr><tr><th class='tblHead' nowrap><b>中文檔案</b></th><th class='tblHead' nowrap><b>英文檔案</b></th></tr></thead>
+<tr class='even' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/01/07</td>
+<td align='center'>09:30</td>
+<td style='text-align:left !important;'>網路電話會議</td>
+<td style='text-align:left !important;'>本公司受邀參加高盛證券舉辦投資人會議，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250103M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250103M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250103E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250103E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='odd' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/01/22</td>
+<td align='center'>14:00</td>
+<td style='text-align:left !important;'>線上會議</td>
+<td style='text-align:left !important;'>本公司受邀參加凱基證券所舉辦之線上法人說明會，說明本公司2024年第4季營運概況。法說會網址:https://kgitw.webex.com/kgitw-tc/j.php?MTID=mdc2c28c1cc6729984b088df468653b98，活動碼: 2517 044 8008，活動密碼: 3081，本會議將以中文進行。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250122M002.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250122M002.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250122E002.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250122E002.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='even' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/02/25</td>
+<td align='center'>11:00</td>
+<td style='text-align:left !important;'>台北遠東香格里拉飯店(台北市大安區敦化南路二段201號)</td>
+<td style='text-align:left !important;'>本公司受邀參加Citi Taiwan Corporate Day，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250217M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250217M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250217E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250217E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='odd' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/03/18</td>
+<td align='center'>11:00</td>
+<td style='text-align:left !important;'>台北君悅酒店(台北市信義區松壽路2號)</td>
+<td style='text-align:left !important;'>本公司受邀參加BofA Securities所舉辦「2025 Asia Tech Conference」，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250311M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250311M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250311E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250311E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='even' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/03/19</td>
+<td align='center'>12:00</td>
+<td style='text-align:left !important;'>Morgan Stanley 台北辦公室</td>
+<td style='text-align:left !important;'>本公司受邀參加Morgan Stanley Titans of Taiwan Tech Trip，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250317M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250317M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250317E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250317E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='odd' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/03/20</td>
+<td align='center'>13:30</td>
+<td style='text-align:left !important;'>高盛台北辦公室</td>
+<td style='text-align:left !important;'>本公司受邀參加高盛所舉辦投資人會議，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250318M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250318M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250318E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250318E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='even' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/04/30</td>
+<td align='center'>14:00</td>
+<td style='text-align:left !important;'>線上會議</td>
+<td style='text-align:left !important;'>本公司受邀參加凱基證券所舉辦之線上法人說明會，說明本公司2025年第1季營運概況。法說會網址:https://kgitw.webex.com/kgitw-tc/j.php?MTID=m02945c9ffcc9b70296a688e55a27a8ed，
+活動碼: 2512 906 7430，活動密碼: 3081，本會議將以中文進行。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250430M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250430M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250430E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250430E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>
+影音資訊網址：
+<a target='_blank' href='https://www.lmoc.com.tw/index.php?option=module&amp;lang=cht&amp;task=showlist&amp;id=308&amp;index=5'><font color=blue><u>https://www.lmoc.com.tw/index.php?option=module&amp;lang=cht&amp;task=showlist&amp;id=308&amp;index=5</u></font></a>
+<br>
+</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='odd' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/05/20</td>
+<td align='center'>11:00</td>
+<td style='text-align:left !important;'>台北W Hotel (台北市信義區忠孝東路五段10號)</td>
+<td style='text-align:left !important;'>本公司受邀參加Goldman Sachs TechNet Taiwan，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250516M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250516M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250516E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250516E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='even' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/06/13</td>
+<td align='center'>09:00</td>
+<td style='text-align:left !important;'>香港JW萬豪酒店</td>
+<td style='text-align:left !important;'>本公司受邀參加櫃買中心與凱基證券舉辦2025 TPEx &amp; KGI Corporate Day，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250610M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250610M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250610E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250610E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='odd' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/07/30</td>
+<td align='center'>14:00</td>
+<td style='text-align:left !important;'>線上會議</td>
+<td style='text-align:left !important;'>本公司受邀參加凱基證券所舉辦之線上法人說明會，說明本公司2025年第2季營運概況。
+法說會網址: https://kgitw.webex.com/kgitw-tc/j.php?MTID=me211e0a933e3c49f2b50f2bfc81273eb，
+活動碼: 2516 612 4228，活動密碼: 3081，本會議將以中文進行。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250730M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250730M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250730E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250730E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>
+影音資訊網址：
+<a target='_blank' href='https://www.lmoc.com.tw/index.php?option=module&amp;lang=cht&amp;task=showlist&amp;id=308&amp;index=5'><font color=blue><u>https://www.lmoc.com.tw/index.php?option=module&amp;lang=cht&amp;task=showlist&amp;id=308&amp;index=5</u></font></a>
+<br>
+</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='even' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/08/21</td>
+<td align='center'>14:00</td>
+<td style='text-align:left !important;'>Taipei 101 (台北市信義區信義路五段7號)</td>
+<td style='text-align:left !important;'>本公司受邀參加「BofA 2025 Taiwan Tech Forum」，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250815M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250815M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120250815E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120250815E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='odd' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/10/29</td>
+<td align='center'>14:00</td>
+<td style='text-align:left !important;'>線上會議</td>
+<td style='text-align:left !important;'>本公司受邀參加凱基證券所舉辦之線上法人說明會，說明本公司2025年第3季營運概況。 法說會網址: https://kgitw.webex.com/kgitw-tc/j.php?MTID=mf97754ff92e711382ff0de19a25af2b9， 活動碼: 2518 406 4843，活動密碼: 3081，本會議將以中文進行。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120251029M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120251029M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120251029E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120251029E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='even' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/11/25</td>
+<td align='center'>11:00</td>
+<td style='text-align:left !important;'>台北文華東方酒店(台北市松山區敦化北路158號)</td>
+<td style='text-align:left !important;'>本公司受邀參加Citi Taiwan Corporate Day，說明本公司營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120251119M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120251119M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120251119E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120251119E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='odd' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/12/04</td>
+<td align='center'>09:00</td>
+<td style='text-align:left !important;'>The Fullerton Hotel Singapore</td>
+<td style='text-align:left !important;'>本公司受邀參加櫃買中心與富邦證券舉辦之「2025年台灣企業日」，說明本公司之營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120251127M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120251127M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120251127E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120251127E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+<tr class='even' data-type='body' >
+<td style='text-align:left !important;'>3081</td><td>聯亞</td>
+<td align='center'>114/12/08</td>
+<td align='center'>14:00</td>
+<td style='text-align:left !important;'>高盛證券台北辦公室</td>
+<td style='text-align:left !important;'>本公司受邀參加高盛證券投資人會議，說明本公司之營運概況。</td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120251201M001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120251201M001.pdf</u></font></a></td>
+<td style='text-align:left !important;'><a href='#' onclick='document.fm_fileDownload.fileName.value="308120251201E001.pdf";document.fm_fileDownload.submit();'><font color='blue'><u>308120251201E001.pdf</u></font></a></td>
+<td style='text-align:left !important;'>無</td><td style='text-align:left !important;'>&nbsp;</td>
+<td style='text-align:left !important;'>無。</td>
+<td align='center'><input type='button' value='查詢' onclick='document.form_t100sb02_1.co_id.value="3081";openWindow(this.form ,"");'>
+</td>
+</tr>
+</table>
+<br>
+<div class='pageBtn'>
+<input type='button' value='1' style='margin:15px 5px; cursor:pointer;background: #165c98;color: #fff;border: 1px solid #000000;border-radius: 2px;' onclick='page(0);' />
+</div>
+</form>
+<style>
+tr[data-page="none;"]{
+	display: none;
+}
+</style>
+<form action='/mops/web/ajax_t100sb02_1' method='post' onsubmit='return false;' name='fm1'>
+<input type='hidden' name='firstin' value='true'>
+<input type='hidden' name='step' value='10'>
+<input type='hidden' name='filename' value='t100sb02_1_20261204_220123737.csv'>
+<button style='background-color:transparent;border:0;cursor:pointer;text-decoration:underline;' onclick="action='/server-java/t105sb02';submit();"><img src='images/bu_03.gif' hspace='3' ></button>
+</form>
+
+</div>
+
+
+</body>
+
+
+
+<script>
+	try {
+		if(!document.querySelector('#table01')){
+			var table01 = document.createElement("div");
+			table01.id = "table01"; 
+			document.body.appendChild(table01);
+			if(document.querySelector("#div01")){
+				table01.appendChild(div01);
+			};
+		};
+
+		if (document.autoForm!=null && document.autoForm!=undefined && document.autoForm.run.value==''){
+			ajax1(document.autoForm,'div01');
+			document.querySelector('form[name=autoForm]').remove();
+		};
+
+		if (document.autoForm1!=null && document.autoForm1!=undefined && document.autoForm1.run.value==''){
+			ajax1(document.autoForm1,'div01');
+			document.querySelector('form[name=autoForm1]').remove();
+		};
+
+		if (document.autoRunScript!=null && document.autoRunScript!=undefined && document.autoRunScript.run!=null && document.autoRunScript.run.value!=''){
+			let s = document.autoRunScript.run.value;
+			let script = document.createElement("script");
+
+			script.innerText = s;
+			document.body.appendChild(script);
+			document.querySelector('form[name=autoRunScript] > input[name=run]').remove();
+		};
+
+		if (document.autoRunScript1!=null && document.autoRunScript1!=undefined){
+			if (document.autoRunScript1.count!=null && document.autoRunScript1.count!=undefined && document.autoRunScript1.count.value!=''){
+				var count = parseInt(document.autoRunScript1.count.value);
+				for (var i=0;i<count;i++){
+					var run = eval("document.autoRunScript1.run"+i);
+					if (run!=null && run!=undefined && run.value!=''){
+						var s = run.value;
+
+						var script = document.createElement("script");
+						script.textContent = s;
+						document.querySelector("body").appendChild(script);
+
+						run.remove();
+					};
+				};
+			}else if (document.autoRunScript1.run!=null && document.autoRunScript1.run!=undefined && document.autoRunScript1.run.value!=''){
+				var s = document.autoRunScript1.run.value;
+				s = htmlEncode(s);
+				var script = document.createElement("script");
+				script.textContent = s;
+				document.querySelector("body").appendChild(script);
+
+				document.querySelector('form[name=autoRunScript1] > input[name=run]').remove();
+			};
+		};
+	} catch (error) {
+		console.error("Script Error:", error);
+	};
+</script>
+
+
+
+</html>
