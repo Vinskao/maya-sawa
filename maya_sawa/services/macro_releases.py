@@ -89,6 +89,9 @@ SOURCES: dict[str, Source] = {s.key: s for s in (
 )}
 
 BLS_SERIES = ("CUUR0000SA0", "CUSR0000SA0", "CUUR0000SA0L1E", "CES0000000001", "LNS14000000")
+# Sector, wage, participation and CPI component series for the follow-up reading (macro_interpretation.py). They ride
+# the same request, so the 08:20 baseline also holds last month's levels and the release shows the revisions.
+# 27 series in all: needs BLS_API_KEY (50 per request; 25 without a key).
 BLS_URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
 
 
@@ -269,6 +272,8 @@ class MacroReleaseMonitor:
     first_pass: set[str] = field(default_factory=lambda: set(SOURCES))
     bls_baseline_day: date | None = None
     bls_next: datetime | None = None
+    bls_baseline_payload: dict | None = None
+    _background: set = field(default_factory=set)
     _task: asyncio.Task | None = None
 
     async def start(self) -> None:
@@ -328,7 +333,9 @@ class MacroReleaseMonitor:
         if not (baseline or window) or (window and self.bls_next and now < self.bls_next):
             return
         self.bls_next = now + timedelta(seconds=BLS_SECONDS)
-        body = {"seriesid": list(BLS_SERIES), "startyear": str(today.year - 2), "endyear": str(today.year)}
+        from .macro_interpretation import DETAIL_SERIES
+        series = list(BLS_SERIES) + (list(DETAIL_SERIES) if os.environ.get("BLS_API_KEY", "").strip() else [])
+        body = {"seriesid": series, "startyear": str(today.year - 2), "endyear": str(today.year)}
         if os.environ.get("BLS_API_KEY", "").strip():
             body["registrationkey"] = os.environ["BLS_API_KEY"].strip()
         response = await client.post(BLS_URL, json=body)
@@ -341,10 +348,14 @@ class MacroReleaseMonitor:
             key = release_key("bls", name, release["period"])
             if baseline:
                 await asyncio.to_thread(self.store.record, key, _DAY, "")  # what is already out is not news
-            else:
-                await asyncio.to_thread(announce, self.store, key, release["title"], release["body"])
+            elif await asyncio.to_thread(announce, self.store, key, release["title"], release["body"]):
+                from .macro_interpretation import interpret
+                task = asyncio.create_task(interpret(self.store, name, release["period"], payload, self.bls_baseline_payload, client))
+                self._background.add(task)  # keep a reference until the reading is sent
+                task.add_done_callback(self._background.discard)
         if baseline:
             self.bls_baseline_day = today
+            self.bls_baseline_payload = payload
 
 
 macro_release_monitor = MacroReleaseMonitor()
