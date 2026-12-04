@@ -635,9 +635,11 @@ class ShioajiMarketService:
         if cash is not None:
             # The bank balance lags trades by T+2; add the unsettled buy (-) / sell (+) amounts.
             try:
+                settlements = list(api.settlements(api.stock_account) or [])
+                logger.info("Shioaji settlements: %s", [(str(getattr(i, "date", "")), getattr(i, "amount", None), getattr(i, "T", None)) for i in settlements])
                 pending_settlement = sum(
                     float(getattr(item, "amount", 0) or 0)
-                    for item in api.settlements(api.stock_account)
+                    for item in settlements
                     if int(getattr(item, "T", 0) or 0) > 0
                 )
             except Exception as exc:
