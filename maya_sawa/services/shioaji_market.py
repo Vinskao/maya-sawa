@@ -640,7 +640,8 @@ class ShioajiMarketService:
                     for item in api.settlements(api.stock_account)
                     if int(getattr(item, "T", 0) or 0) > 0
                 )
-            except Exception:
+            except Exception as exc:
+                logger.warning("Shioaji settlements unavailable: %s", ShioajiMarketService._public_account_error(exc))
                 pending_settlement = 0.0
             cash += pending_settlement
         try:
