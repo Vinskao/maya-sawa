@@ -85,3 +85,8 @@ flowchart TD
 - `NEWS_DIGEST_PODCAST_ENABLED=true` 開啟平日美股雙稿。沿用每日精讀 Azure 設定、主播和月字元帳本。只有在取得既有通知去重記錄後才合成。格式檢查、額度、合成或上傳失敗時以純文字送出。
 - 成品送到既有 Telegram 私人聊天。Spotify RSS 每日精讀另有審核與發佈流程。
 - 測試使用 `poetry run python -m pytest tests/market/test_premarket_podcast.py tests/market/test_news_digest.py tests/automation/test_telegram_notify.py -q`。部署後第一輪確認 Telegram 收到同一則附音檔的文字和當集日期。
+
+## Gemini 搜尋額度（2026-12-04）
+一直 429 的原因不是用量：免費方案的 Gemini 3 系列（`gemini-flash-latest`）官方定價頁寫 Google 搜尋「Not available」。
+2026-12-04 已把「Gemini Project」綁上 Google Cloud 帳單帳戶，升級為付費方案：每月 5,000 次搜尋免費（Gemini 3 以上共用），之後每千次 14 美元、每日上限 1,500 次；一次請求可能觸發多次搜尋，逐次計費。
+本站用量約每月 185 次請求（盤前摘要每天 2 次、AI 曝光每週一 20–30 次、總經解讀偶爾），估計 400–900 次搜尋，在免費額度內。綁定後當晚在 pod 試一次搜尋成功（抓到 11 月非農預期 +9 萬）。
