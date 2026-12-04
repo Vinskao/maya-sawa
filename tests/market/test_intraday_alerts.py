@@ -344,3 +344,30 @@ def test_strategy_reading_is_sent_every_trading_day_after_the_close_as_lines(mon
     assert asyncio.run(monitor.check_strategy(day1)) == []
     assert len(asyncio.run(monitor.check_strategy(datetime(2026, 12, 1, 14, 0, tzinfo=ia.TAIPEI)))) == 1
     assert sent[0][1] == "動能策略｜續抱觀察" and "\n月線 39,000" in sent[0][2]
+
+
+# 2026-12-04: a deploy restarted the pod after the close and the momentum message went out a second time.
+def test_after_close_message_is_not_repeated_by_a_restarted_pod(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda kind, title, body="": sent.append(title) or {"sent": True})
+    item = {"id": "strategy", "zh": "動能策略｜確認 1/4 項：續抱觀察；收 40,963"}
+    status = lambda now: {"asOf": "2026-12-04", "final": True, "items": [item]}
+
+    class Store:
+        claims = set()
+        sessions = object()
+        def record(self, run, day, url):
+            if (run, day) in self.claims:
+                return False
+            self.claims.add((run, day))
+            return True
+        def release(self, run, day):
+            self.claims.discard((run, day))
+
+    store = Store()
+    after_close = datetime(2026, 12, 4, 22, 7, tzinfo=ia.TAIPEI)
+    first = ia.IntradayAlertMonitor(status=status, store=store)
+    restarted = ia.IntradayAlertMonitor(status=status, store=store)
+    assert len(asyncio.run(first.check_strategy(after_close))) == 1
+    assert asyncio.run(restarted.check_strategy(after_close.replace(minute=18))) == []
+    assert len(sent) == 1

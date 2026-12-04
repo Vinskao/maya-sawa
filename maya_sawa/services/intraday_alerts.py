@@ -390,10 +390,12 @@ def notify(alerts: list[dict]) -> int:
 
 
 class IntradayAlertMonitor:
-    """Called after each quote refresh. State lives in memory; a restart mid-session may repeat a level once."""
+    """Called after each quote refresh. Intraday level state lives in memory (a restart mid-session may repeat a level once);
+    the once-a-day after-close messages are also claimed in `store` (AutomationStore) so a redeploy never sends them again."""
 
-    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None):
+    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None, store=None):
         self._state: dict = {}
+        self._store = store
         self._fetch_index = fetch_index
         self._fetch_japan, self._history_taiwan, self._volume_history_taiwan = fetch_japan, history_taiwan, volume_history_taiwan
         self._history: dict = {}  # (code, day) -> completed days' percents, read once a day
@@ -477,9 +479,26 @@ class IntradayAlertMonitor:
         item = next((i for i in status.get("items") or [] if i.get("id") == item_id), None)
         if not item:
             return []
+        store = self._claims()
+        claim = f"after-close:{kind}"
+        if store is not None and not await asyncio.to_thread(store.record, claim, local.date(), ""):
+            return []  # another pod, or this pod before a restart, already sent today's message
         alert = {"telegram": "attention", "kind": kind, "title": re.split("[；：]", item["zh"])[0], "body": item["zh"].replace("；", "\n")}
-        await asyncio.to_thread(notify, [alert])
+        if not await asyncio.to_thread(notify, [alert]) and store is not None:
+            await asyncio.to_thread(store.release, claim, local.date())
+            days.pop(kind, None)
+            return []
         return [alert]
+
+    def _claims(self):
+        if self._store == "automation":
+            try:
+                from .market_automation import automation_store
+                self._store = automation_store()
+            except Exception:
+                logger.warning("Automation store unavailable; after-close messages rely on memory only", exc_info=True)
+                return None
+        return self._store if getattr(self._store, "sessions", None) else None
 
     async def check_resonance(self, now: datetime | None = None) -> list[dict]:
         """Taiwan index and SOX up (or down) together on volume."""
@@ -489,4 +508,4 @@ class IntradayAlertMonitor:
         """The user's momentum + leverage rules (docs/MOMENTUM_STRATEGY.md): today's reading, every trading day."""
         return await self._after_close(now, "strategy", "strategy", self._daily)
 
-intraday_alert_monitor = IntradayAlertMonitor()
+intraday_alert_monitor = IntradayAlertMonitor(store="automation")
