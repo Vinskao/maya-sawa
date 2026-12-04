@@ -518,3 +518,18 @@ def test_read_only_client_does_not_expose_order_methods():
     assert not hasattr(client, "place_order")
     assert not hasattr(client, "update_order")
     assert not hasattr(client, "cancel_order")
+
+
+def test_read_only_client_exposes_settlements():
+    seen = []
+    raw = SimpleNamespace(
+        Contracts=SimpleNamespace(),
+        stock_account="stock",
+        futopt_account="fut",
+        settlements=lambda account: seen.append(account) or ["row"],
+    )
+
+    client = ReadOnlyShioajiClient(raw)
+
+    assert client.settlements("stock") == ["row"]
+    assert seen == ["stock"]
