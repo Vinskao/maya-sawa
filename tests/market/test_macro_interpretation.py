@@ -113,3 +113,28 @@ def test_interpretation_is_sent_once_per_release():
     assert mi.deliver(store, "jobs", "2026-11", "解讀內容", send=send, history=lambda t, b: None)
     assert not mi.deliver(store, "jobs", "2026-11", "解讀內容", send=send, history=lambda t, b: None)
     assert sent == [("news", "📊 美國就業報告解讀（2026-11）", "解讀內容")]
+
+
+def test_policy_facts_state_the_current_range_and_the_last_move():
+    hist = lambda pairs: [{"period": p, "value": v} for p, v in pairs]
+    indicators = [
+        {"code": "DFEDTARL", "history": hist([("2026-09-17", "4"), ("2026-09-18", "3.75"), ("2026-12-03", "3.75")])},
+        {"code": "DFEDTARU", "history": hist([("2026-09-17", "4.25"), ("2026-09-18", "4"), ("2026-12-03", "4")])},
+        {"code": "DGS2", "history": hist([("2026-12-03", "4.86")])},
+        {"code": "DGS10", "history": hist([("2026-12-03", "5.08")])},
+        {"code": "T10YIE", "history": hist([("2026-12-03", "2.41")])},
+    ]
+    text = "\n".join(mi.policy_facts(indicators))
+    assert "聯邦基金利率目標區間 3.75%–4.00%" in text
+    assert "上次調整：2026-09-18 降息 25 bp（由 4.00%–4.25%）" in text
+    assert "美 2 年債 4.86%、10 年債 5.08%（2026-12-03）" in text
+    assert "10 年平衡通膨率 2.41%" in text
+    assert mi.policy_facts([]) == []
+
+
+def test_prompt_ties_the_fed_direction_to_the_policy_facts():
+    prompt = mi.interpretation_prompt("jobs", ["x"], None, [], "", datetime(2026, 12, 4, 13, 35, tzinfo=timezone.utc),
+                                      policy=["聯邦基金利率目標區間 3.75%–4.00%"])
+    assert "政策背景（本站總經資料）" in prompt
+    assert "聯邦基金利率目標區間 3.75%–4.00%" in prompt
+    assert "升息或降息的方向只能依政策背景" in prompt

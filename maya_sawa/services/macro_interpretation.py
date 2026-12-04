@@ -148,6 +148,42 @@ async def market_reaction(client) -> list[str]:
     return lines
 
 
+def _history(indicators: list[dict], code: str) -> list[tuple[str, float]]:
+    for item in indicators:
+        if item.get("code") == code:
+            rows = []
+            for point in item.get("history") or []:
+                try:
+                    rows.append((str(point["period"]), float(point["value"])))
+                except (KeyError, TypeError, ValueError):
+                    continue
+            return sorted(rows)
+    return []
+
+
+def policy_facts(indicators: list[dict]) -> list[str]:
+    """Where policy stands now, from our own FRED series: the model must not guess whether the Fed is hiking or cutting."""
+    lower, upper = _history(indicators, "DFEDTARL"), _history(indicators, "DFEDTARU")
+    facts = []
+    if lower and upper:
+        facts.append(f"聯邦基金利率目標區間 {lower[-1][1]:.2f}%–{upper[-1][1]:.2f}%（{lower[-1][0]}）")
+        bands = dict(upper)
+        for (day, low), (_, before) in zip(reversed(lower[1:]), reversed(lower[:-1])):
+            if low != before:
+                move = (low - before) * 100
+                old_upper = next((value for period, value in reversed(upper) if period < day), bands.get(day, 0) - move / 100)
+                facts.append(f"上次調整：{day} {'升息' if move > 0 else '降息'} {abs(move):.0f} bp（由 {before:.2f}%–{old_upper:.2f}%）")
+                break
+    two, ten = _history(indicators, "DGS2"), _history(indicators, "DGS10")
+    if two and ten:
+        facts.append(f"美 2 年債 {two[-1][1]:.2f}%、10 年債 {ten[-1][1]:.2f}%（{ten[-1][0]}）")
+    if breakeven := _history(indicators, "T10YIE"):
+        facts.append(f"10 年平衡通膨率 {breakeven[-1][1]:.2f}%（{breakeven[-1][0]}）")
+    if expected := _history(indicators, "UMICH_CPI_EXPECTED_1Y"):
+        facts.append(f"密大一年通膨預期 {expected[-1][1]:.1f}%（{expected[-1][0]}）")
+    return facts
+
+
 def consensus_for(kind: str, events: list[dict], now: datetime) -> str | None:
     today = now.astimezone(NY).date()
     for event in events:
@@ -160,10 +196,11 @@ def consensus_for(kind: str, events: list[dict], now: datetime) -> str | None:
 
 
 def interpretation_prompt(kind: str, facts: list[str], consensus: str | None, reaction: list[str],
-                          calendar: str, now: datetime) -> str:
+                          calendar: str, now: datetime, policy: list[str] | None = None) -> str:
     taipei = now.astimezone(TPE).strftime("%Y-%m-%d %H:%M")
     data = "\n".join(f"- {line}" for line in facts)
     moves = "\n".join(f"- {line}" for line in reaction) or "- 暫無"
+    stance = "\n".join(f"- {line}" for line in policy or []) or "- 暫無（不要判斷 Fed 正在升息或降息，只寫數據對利率壓力的方向）"
     focus = ("就業：企業調查（非農）與家庭調查（失業率）口徑不同，若方向相反要解釋原因（勞參率、兼職人數）；"
              "看前值修正、哪些產業擴張或縮編、時薪是否有薪資—通膨螺旋風險。"
              if kind == "jobs" else
@@ -174,6 +211,7 @@ def interpretation_prompt(kind: str, facts: list[str], consensus: str | None, re
         f"官方數據（BLS，唯一可用的數字來源）：\n{data}\n"
         f"市場預期：{consensus or '行事曆沒有預期值；若搜尋到市場共識可引用並註明，否則不要比較'}\n"
         f"公布後市場反應（Yahoo，台北 {taipei}）：\n{moves}\n"
+        f"政策背景（本站總經資料）：\n{stance}\n"
         f"{calendar}\n\n"
         "格式（照這個結構，純文字，不要用 markdown 粗體或井字號）：\n"
         "一、數據本身代表什麼？\n"
@@ -185,6 +223,7 @@ def interpretation_prompt(kind: str, facts: list[str], consensus: str | None, re
         "・短線解讀：殖利率、美元、美股與科技股的方向，引用上面的市場反應數字。\n"
         "・隱藏風險：什麼後續數據（寫出日期）會讓這個解讀翻轉。\n\n"
         f"重點提示：{focus}\n"
+        "升息或降息的方向只能依政策背景（目前區間與上次調整）判斷，不要自己假設 Fed 處在哪個循環。"
         "規則：數據與漲跌只能用上面給的數字，不要編造任何數字或日期；用搜尋取得的背景（Fed 官員談話、市場對利率的定價）"
         "要寫出是誰、何時說的。不要直接叫讀者買或賣，可以寫風險提醒。總長 40 行以內，不要開場白或結尾問句。"
     )
@@ -227,7 +266,13 @@ async def interpret(store, kind: str, period: str, after: dict, before: dict | N
         logger.exception("Calendar unavailable for the macro interpretation")
         events = []
     calendar = scheduled_events_block(upcoming_events(events, now - timedelta(hours=12), 24 * 14))
-    prompt = interpretation_prompt(kind, facts, consensus_for(kind, events, now), await market_reaction(client), calendar, now)
+    try:
+        from ..databases.market_macro_db import market_macro_db
+        policy = policy_facts((await asyncio.to_thread(market_macro_db.snapshot, 24)).get("indicators", []))
+    except Exception:
+        logger.exception("Policy context unavailable for the macro interpretation")
+        policy = []
+    prompt = interpretation_prompt(kind, facts, consensus_for(kind, events, now), await market_reaction(client), calendar, now, policy)
     text = await asyncio.to_thread(gemini_summary, prompt, key, None, True) \
         or await asyncio.to_thread(gemini_summary, prompt, key, None, False)
     if not text:
