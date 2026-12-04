@@ -719,6 +719,39 @@ async def put_market_industry(group_id: str, body: dict, editor: str = Depends(a
         raise HTTPException(status_code=503, detail="Industry database unavailable") from exc
 
 
+@router.get("/dashboard/market-sizes", **public_data("各標的所屬市場的總規模（TAM）與出處", "AI 分析與研究"))
+async def list_market_sizes(code: str | None = None):
+    """Markets with their latest and previous size estimate; with ?code= only the markets that stock sells into.
+    `line` is the sentence analyses and posts use. docs/MARKET_SIZE.md"""
+    from ..databases import market_size_db as sizes
+    if code is not None and not re.fullmatch(r"[A-Z0-9]{1,12}(-[A-Z]{2})?", code.strip().upper()):
+        raise HTTPException(status_code=422, detail="Invalid record code")
+    try:
+        markets = await asyncio.to_thread(sizes.market_size_db.markets_for, code) if code else             await asyncio.to_thread(sizes.market_size_db.list_markets)
+    except Exception as exc:
+        logger.exception("Market sizes unavailable")
+        raise HTTPException(status_code=503, detail="Market size database unavailable") from exc
+    return {"markets": [{**m, "line": sizes.size_line(m) if m.get("latest") else None} for m in markets]}
+
+
+@router.put("/dashboard/market-sizes/{market_id}")
+async def put_market_size(market_id: str, body: dict, editor: str = Depends(analysis_editor)):
+    """Add a sourced size estimate (and the stocks selling into the market). Estimates are append-only."""
+    from ..databases import market_size_db as sizes
+    if body.get("id") != market_id:
+        raise HTTPException(status_code=422, detail="Market id in the body must match the URL")
+    try:
+        sizes.validate_market(body)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        market = await asyncio.to_thread(sizes.market_size_db.save, body, editor)
+    except Exception as exc:
+        logger.exception("Market size save failed")
+        raise HTTPException(status_code=503, detail="Market size database unavailable") from exc
+    return {"market": {**market, "line": sizes.size_line(market)}, "saved": True}
+
+
 @router.get("/dashboard", **public_data("儀表板標的清單與即時報價（固定、自動、自訂、AI 觀察）", "行情與標的"))
 async def get_market_dashboard():
     """Public, privacy-safe selection and live quotes; never returns account values."""
