@@ -88,3 +88,25 @@ flowchart TD
 本週成交量進入近一年前 10 名就標「大量 · 年度前 10」，前 5 名標「爆大量 · 年度前 5」（`volume_rank.flag_for`）。標記的股票範圍與 Telegram 警示相同：持股、自訂、觀察，**加上本週交易過、現已賣出的股票**（`market_company_events.event_symbols`）。先前只涵蓋前三項，所以賣出後的股票（例如創意 3443）收得到警示、儀表板卻沒有標記。
 
 **今天沒進前 10、但本週前幾天進了：** 整週仍標記（標記看本週一到今天的每一天），並額外說明今天的名次：事件多一個 `today`（`weekday`、`rank`、`flag`），`period` 末尾加「；今日（週三）第 209 名，未進前 10」，前端標籤顯示「大量 · 年度前 10（今日第 209 名）」。今天本身就進前 10 時不重複說明；今天還沒有成交量資料時不加（2026-11-18）。
+
+## 外資與投信期貨買賣超通知（2026-12-06）
+
+TAIFEX 公布當日台指期法人買賣超後，Telegram 立刻送一則「外資與投信同步買超／同步賣超／分歧」，每個交易日最多一則。
+
+```mermaid
+flowchart LR
+    C["market_history_collector 收集 TAIFEX 法人資料"] --> H[("market_history_db taifex:futures-institutional")]
+    R["Shioaji 報價刷新迴圈"] --> M["IntradayAlertMonitor.check_foreign_flow"]
+    H --> M
+    M -->|兩邊都有今日值，且今天還沒送過| T["Telegram attention"]
+    M -->|還沒公布| W["下一輪再問"]
+```
+
+## 開發方法
+
+- 資料：`TXF` 的 `foreign_net_trade_contracts` 與 `trust_net_trade_contracts`（口數）。判斷：兩邊都 > 0 為同步買超，都 < 0 為同步賣超，其餘（含任一邊為 0）為分歧。不替「大買」設門檻，只報方向與口數。
+- 去重：沿用 `_after_close` 的做法，記憶體日記加 AutomationStore 的 `after-close:foreign-flow`，重新部署也不重送；送出失敗會釋放，下一輪重試。
+- 首頁最上方有同一份資料的摘要條（frontend `InstitutionalSyncStrip.astro`，邏輯在 `scripts/market/institutionalSync.ts`）。
+- 測試：`poetry run python -m pytest tests/market/test_intraday_alerts.py -q`。
+- 尚未做：併入美股盤前口播的閱讀版（見 `NEWS_DIGEST.md`）。
+

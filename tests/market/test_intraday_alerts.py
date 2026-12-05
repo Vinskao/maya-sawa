@@ -371,3 +371,33 @@ def test_after_close_message_is_not_repeated_by_a_restarted_pod(monkeypatch):
     assert len(asyncio.run(first.check_strategy(after_close))) == 1
     assert asyncio.run(restarted.check_strategy(after_close.replace(minute=18))) == []
     assert len(sent) == 1
+
+
+# 2026-12-06: foreign + trust index-futures flow is sent to Telegram once, as soon as TAIFEX publishes it.
+def _flow(foreign, trust):
+    return lambda day: {"date": day.isoformat(), "foreign": foreign, "trust": trust} if foreign is not None else None
+
+
+def test_foreign_and_trust_buying_together_is_sent_once_when_published(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda kind, title, body="": sent.append((kind, title, body)) or {"sent": True})
+    published = {"v": None}
+    monitor = ia.IntradayAlertMonitor(futures_flow=lambda day: published["v"])
+    at = datetime(2026, 12, 4, 15, 30, tzinfo=ia.TAIPEI)
+    assert asyncio.run(monitor.check_foreign_flow(at)) == [] and not sent            # not published yet: asked again next refresh
+    published["v"] = {"date": "2026-12-04", "foreign": 3200, "trust": 410}
+    alerts = asyncio.run(monitor.check_foreign_flow(at))
+    assert len(alerts) == 1 and sent[0][0] == "attention"
+    assert "同步買超" in sent[0][1] and "+3,200" in sent[0][2] and "+410" in sent[0][2]
+    assert asyncio.run(monitor.check_foreign_flow(at)) == [] and len(sent) == 1       # once a day
+
+
+def test_foreign_flow_split_and_selling_wording_and_weekend(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda kind, title, body="": sent.append(title) or {"sent": True})
+    at = datetime(2026, 12, 4, 15, 30, tzinfo=ia.TAIPEI)
+    asyncio.run(ia.IntradayAlertMonitor(futures_flow=_flow(-900, -15)).check_foreign_flow(at))
+    asyncio.run(ia.IntradayAlertMonitor(futures_flow=_flow(500, -15)).check_foreign_flow(at))
+    assert "同步賣超" in sent[0] and "分歧" in sent[1]
+    sat = datetime(2026, 12, 5, 15, 30, tzinfo=ia.TAIPEI)
+    assert asyncio.run(ia.IntradayAlertMonitor(futures_flow=_flow(1, 1)).check_foreign_flow(sat)) == []
