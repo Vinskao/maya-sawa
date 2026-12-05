@@ -389,19 +389,11 @@ def notify(alerts: list[dict]) -> int:
     return sent
 
 
-def _futures_flow_from_history(day) -> dict | None:
-    """Today's TXF foreign / trust net trading contracts from the collected TAIFEX rows, or None until published."""
-    from ..databases.market_history_db import market_history_db
-    point = next(iter(market_history_db.history("TXF", day, day, ["taifex:futures-institutional"]).get("points") or []), None)
-    values = (point or {}).get("sources", {}).get("taifex:futures-institutional") or {}
-    return {"date": day.isoformat(), "foreign": values.get("foreign_net_trade_contracts"), "trust": values.get("trust_net_trade_contracts")}
-
-
 class IntradayAlertMonitor:
     """Called after each quote refresh. Intraday level state lives in memory (a restart mid-session may repeat a level once);
     the once-a-day after-close messages are also claimed in `store` (AutomationStore) so a redeploy never sends them again."""
 
-    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None, store=None, futures_flow=None):
+    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None, store=None):
         self._state: dict = {}
         self._store = store
         self._fetch_index = fetch_index
@@ -411,7 +403,6 @@ class IntradayAlertMonitor:
         self._last_japan: datetime | None = None
         self._last_index: datetime | None = None
         self._status = status
-        self._futures_flow = futures_flow
         self._daily: dict = {}  # kind -> the day its message went out
 
     async def _run(self, quotes: list[dict], now: datetime) -> list[dict]:
@@ -508,32 +499,6 @@ class IntradayAlertMonitor:
                 logger.warning("Automation store unavailable; after-close messages rely on memory only", exc_info=True)
                 return None
         return self._store if getattr(self._store, "sessions", None) else None
-
-    async def check_foreign_flow(self, now: datetime | None = None) -> list[dict]:
-        """Foreign and trust index-futures net trading, sent once a day as soon as TAIFEX publishes it."""
-        now = now or datetime.now(TAIPEI)
-        local = now.astimezone(TAIPEI)
-        if local.weekday() >= 5 or self._daily.get("foreign-flow") == local.date():
-            return []
-        read = self._futures_flow or _futures_flow_from_history
-        flow = await asyncio.to_thread(read, local.date())
-        if not flow or flow.get("foreign") is None or flow.get("trust") is None:
-            return []                                    # not published yet: asked again on the next refresh
-        self._daily["foreign-flow"] = local.date()
-        store = self._claims()
-        claim = "after-close:foreign-flow"
-        if store is not None and not await asyncio.to_thread(store.record, claim, local.date(), ""):
-            return []
-        foreign, trust = flow["foreign"], flow["trust"]
-        title = "外資與投信同步買超" if foreign > 0 and trust > 0 else "外資與投信同步賣超" if foreign < 0 and trust < 0 else "外資與投信分歧"
-        sign = lambda value: f"{'+' if value > 0 else '-' if value < 0 else ''}{abs(value):,.0f}"
-        alert = {"telegram": "attention", "kind": "foreign-flow", "title": title,
-                 "body": f"台指期（{local.month}/{local.day}）\n外資 {sign(foreign)} 口\n投信 {sign(trust)} 口"}
-        if not await asyncio.to_thread(notify, [alert]) and store is not None:
-            await asyncio.to_thread(store.release, claim, local.date())
-            self._daily.pop("foreign-flow", None)
-            return []
-        return [alert]
 
     async def check_resonance(self, now: datetime | None = None) -> list[dict]:
         """Taiwan index and SOX up (or down) together on volume."""

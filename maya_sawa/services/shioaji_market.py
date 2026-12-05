@@ -334,10 +334,6 @@ class ShioajiMarketService:
                 await intraday_alert_monitor.check_resonance()
             except Exception:
                 logger.exception("Synchronised-move check failed (non-fatal)")
-            try:  # foreign + trust futures flow, the moment TAIFEX publishes it
-                await intraday_alert_monitor.check_foreign_flow()
-            except Exception:
-                logger.exception("Foreign flow check failed (non-fatal)")
             try:  # the momentum rules' daily reading
                 await intraday_alert_monitor.check_strategy()
             except Exception:
