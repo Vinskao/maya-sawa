@@ -90,3 +90,18 @@ flowchart TD
 一直 429 的原因不是用量：免費方案的 Gemini 3 系列（`gemini-flash-latest`）官方定價頁寫 Google 搜尋「Not available」。
 2026-12-04 已把「Gemini Project」綁上 Google Cloud 帳單帳戶，升級為付費方案：每月 5,000 次搜尋免費（Gemini 3 以上共用），之後每千次 14 美元、每日上限 1,500 次；一次請求可能觸發多次搜尋，逐次計費。
 本站用量約每月 185 次請求（盤前摘要每天 2 次、AI 曝光每週一 20–30 次、總經解讀偶爾），估計 400–900 次搜尋，在免費額度內。綁定後當晚在 pod 試一次搜尋成功（抓到 11 月非農預期 +9 萬）。
+
+## 盤前併入外資與投信期貨動向（2026-12-06）
+
+TAIFEX 公布後**不另外推播**，保留到美東 08:00 的美股盤前那一則，附在「接下來的數據」之前。重點是「比較」而不是純數字：外資與投信各自寫出買超或賣超，並說比前一日多買／少買／多賣／少賣（由買轉賣、由賣轉買另寫），以及高於或低於近五日平均，最後註明兩邊同步買超、同步賣超或分歧。口播稿不念口數，只念比較結果。
+
+```mermaid
+flowchart LR
+    H[("market_history_db TXF taifex:futures-institutional")] --> D["foreign_flow.describe"]
+    D --> S["premarket_podcast.scripts flow 參數"]
+    S --> R["閱讀版 + 口播稿"]
+```
+
+- 資料最新一天距今超過 4 天或讀取失敗時略過這一段，其餘照常。
+- 判斷不設「大買」門檻；兩邊都 > 0 為同步買超，都 < 0 為同步賣超，其餘為分歧。
+- 測試：`poetry run python -m pytest tests/market/test_foreign_flow.py tests/market/test_premarket_podcast.py -q`。

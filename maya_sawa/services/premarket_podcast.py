@@ -17,7 +17,7 @@ MOVE = re.compile(r"^(.+?) (\d{2}/\d{2}) 收 [\d,.]+，[+-][\d,.]+（([+-]\d+\.\
 CLOCK = re.compile(r"^(\d{2})/(\d{2}) (\d{2}):(\d{2})$")
 
 
-def scripts(lines, events, close_day, news=""):
+def scripts(lines, events, close_day, news="", flow=None):
     moves = {}
     for line in lines:
         match = MOVE.match(line)
@@ -50,6 +50,9 @@ def scripts(lines, events, close_day, news=""):
     if reading_events:
         reading.append("接下來的數據（台北時間）\n" + "\n".join(reading_events))
         spoken.append("接下來看台北時間。" + "".join(spoken_events))
+    if flow:
+        reading.append(flow[0])
+        spoken.append(flow[1])
     if news:
         try:
             news = prepare_spoken_transcript(news)

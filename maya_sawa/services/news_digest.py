@@ -698,7 +698,16 @@ async def run_us_premarket(store, day: date, now: datetime, client) -> bool:
             news = await asyncio.to_thread(gemini_summary, prompt, key) or ""
         except Exception:
             logger.warning("US premarket news summary unavailable")
-    reading, spoken = scripts(quotes, events, close_day, news)
+    flow = None
+    try:  # foreign + trust futures flow, held for this message instead of a separate Telegram ping
+        from .foreign_flow import describe, recent_points
+        taipei = now.astimezone(TPE).date()
+        points = await asyncio.to_thread(recent_points, taipei)
+        if points and (taipei - date.fromisoformat(points[-1]["date"])).days <= 4:
+            flow = describe(points)
+    except Exception:
+        logger.warning("US premarket foreign flow unavailable", exc_info=True)
+    reading, spoken = scripts(quotes, events, close_day, news, flow=flow)
     taipei_day = now.astimezone(TPE).date()
     title = f"美股盤前摘要｜{taipei_day.month}/{taipei_day.day}（台北）"
 
