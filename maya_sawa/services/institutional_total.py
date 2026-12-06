@@ -53,6 +53,8 @@ def classify(points: list[dict]) -> dict | None:
     yi = latest["foreign"] / YI
     average = sum(abs(p["foreign"]) for p in prior) / len(prior) / YI if prior else 0.0
     ratio = abs(yi) / average if average else None
+    trust_average = sum(abs(p["trust"]) for p in prior) / len(prior) / YI if prior else 0.0
+    trust_ratio = abs(latest["trust"]) / YI / trust_average if trust_average else None
     if abs(yi) < FLAT_YI:
         level = "flat"
     else:
@@ -67,7 +69,8 @@ def classify(points: list[dict]) -> dict | None:
             break
     return {"date": latest["date"], "foreignYi": round(yi), "trustYi": round(latest["trust"] / YI),
             "dealerYi": round(latest["dealer"] / YI), "level": level, "streak": streak,
-            "ratio": round(ratio, 1) if ratio is not None and len(prior) >= MIN_PRIOR else None, "priorDays": len(prior)}
+            "ratio": round(ratio, 1) if ratio is not None and len(prior) >= MIN_PRIOR else None, "priorDays": len(prior),
+            "trustRatio": round(trust_ratio, 1) if trust_ratio is not None and len(prior) >= MIN_PRIOR else None}
 
 
 def _side(amount_yi: int, name: str) -> str:

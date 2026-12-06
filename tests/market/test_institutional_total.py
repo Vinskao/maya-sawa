@@ -53,6 +53,14 @@ def test_counts_consecutive_days_on_the_same_side():
     assert it.classify(_points(-300, [-60, 70]))["streak"] == 1
 
 
+def test_trust_is_also_measured_against_its_own_recent_average():
+    points = _points(-412, [100, -100] * 10)
+    for p in points[:-1]:
+        p["trust"] = 20 * YI
+    assert it.classify(points)["trustRatio"] == 3.7          # 74億 against a 20億 average
+    assert it.classify(_points(-412, [100] * 2))["trustRatio"] is None   # too little history
+
+
 def test_wording_for_messages_and_the_homepage():
     reading, spoken = it.describe(_points(-412, [100, -100] * 10))
     assert reading.splitlines()[0] == "外資現貨（11/21）大賣超 412 億元：約為近 20 日平均單日淨額的 4.1 倍，連續 2 日賣超。"
