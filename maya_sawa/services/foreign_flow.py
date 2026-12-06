@@ -53,3 +53,39 @@ def recent_points(today: date, days: int = 14):
     rows = market_history_db.history("TXF", today - timedelta(days=days), today, [SOURCE]).get("points") or []
     return [{"date": r["date"], "foreign": (r["sources"].get(SOURCE) or {}).get("foreign_net_trade_contracts"),
              "trust": (r["sources"].get(SOURCE) or {}).get("trust_net_trade_contracts")} for r in rows]
+
+
+FRESH_DAYS = 4
+
+
+def _fresh(today: date, points):
+    return bool(points) and (today - date.fromisoformat(points[-1]["date"])).days <= FRESH_DAYS
+
+
+def combined(today: date, cash_points, futures_points):
+    """(reading, spoken) with the cash market first, then the TAIFEX futures; a side that is missing or older than
+    FRESH_DAYS is left out, and None when neither is left."""
+    from . import institutional_total
+    parts = []
+    if _fresh(today, cash_points):
+        parts.append(institutional_total.describe(cash_points))
+    if _fresh(today, futures_points):
+        parts.append(describe(futures_points))
+    parts = [part for part in parts if part]
+    if not parts:
+        return None
+    return "\n\n".join(r for r, _ in parts), "".join(sp for _, sp in parts)
+
+
+def current(today: date):
+    """combined() from the stored data; a source that fails to load only drops its own side."""
+    import logging
+    from . import institutional_total
+    sides = []
+    for load in (institutional_total.recent_points, recent_points):
+        try:
+            sides.append(load(today))
+        except Exception:
+            logging.getLogger(__name__).warning("Foreign flow side unavailable: %s", getattr(load, "__name__", load), exc_info=True)
+            sides.append([])
+    return combined(today, *sides)

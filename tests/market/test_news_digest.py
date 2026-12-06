@@ -558,3 +558,33 @@ def test_collect_adds_group_and_discovered_themes(monkeypatch):
     assert {"題材·族群 AI 光通訊", "題材·族群 機房直流電源", "題材·新發現 Computex 發表"} <= codes
     assert sum("Computex" in url for url in asked) == 1
     assert seen_headlines                                    # discovery reads what the fixed themes already brought in
+
+
+def test_taiwan_digest_carries_the_foreign_flow_section(monkeypatch):
+    import httpx
+    from maya_sawa.services import foreign_flow
+    now = datetime(2026, 12, 7, 8, 0, tzinfo=news_digest.TPE)
+    nd = news_digest
+
+    async def no_items(*args):
+        return [], {}
+
+    async def no_brief(*args):
+        return None
+
+    monkeypatch.setattr(nd, "collect", no_items)
+    monkeypatch.setattr(nd, "market_brief", no_brief)
+    monkeypatch.setattr(nd, "load_events", lambda now: [])
+    monkeypatch.setattr(foreign_flow, "current", lambda today: ("外資現貨（12/4）大賣超 412 億元。", "外資現貨大賣超。"))
+    sent = {}
+    monkeypatch.setattr(nd, "deliver", lambda store, s, d, title, body: sent.update(title=title, body=body) or True)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(503))) as client:
+            return await nd.run_session(None, "tw", now.date(), now, client)
+
+    assert asyncio.run(run())
+    body = sent["body"]
+    assert body.startswith("📰 台股市場重點")
+    assert "🏦 外資動向\n外資現貨（12/4）大賣超 412 億元。" in body
+    assert body.index("🏦 外資動向") < body.index("📈 大盤回顧")

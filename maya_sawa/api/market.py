@@ -752,6 +752,27 @@ async def put_market_size(market_id: str, body: dict, editor: str = Depends(anal
     return {"market": {**market, "line": sizes.size_line(market)}, "saved": True}
 
 
+def _today_taipei():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("Asia/Taipei")).date()
+
+
+@router.get("/dashboard/institutional-total", **public_data("三大法人現貨買賣超（全市場，證交所）", "行情與標的"))
+async def get_institutional_total(days: int = 30):
+    """Market-wide net buying/selling of foreign, trust and dealer in the cash market (TWD), oldest first, with the
+    latest day's verdict (大買超/買超/持平/賣超/大賣超) and the sentence used in messages. docs/INSTITUTIONAL_TOTAL.md"""
+    from ..services import institutional_total as total
+    try:
+        points = await asyncio.to_thread(total.recent_points, _today_taipei(), max(5, min(days, 120)))
+    except Exception as exc:
+        logger.exception("Institutional total unavailable")
+        raise HTTPException(status_code=503, detail="Institutional total database unavailable") from exc
+    described = total.describe(points)
+    return {"points": points, "latest": total.classify(points), "line": described[0] if described else None,
+            "source": "twse:BFI82U"}
+
+
 @router.get("/dashboard", **public_data("儀表板標的清單與即時報價（固定、自動、自訂、AI 觀察）", "行情與標的"))
 async def get_market_dashboard():
     """Public, privacy-safe selection and live quotes; never returns account values."""

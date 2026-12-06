@@ -699,12 +699,9 @@ async def run_us_premarket(store, day: date, now: datetime, client) -> bool:
         except Exception:
             logger.warning("US premarket news summary unavailable")
     flow = None
-    try:  # foreign + trust futures flow, held for this message instead of a separate Telegram ping
-        from .foreign_flow import describe, recent_points
-        taipei = now.astimezone(TPE).date()
-        points = await asyncio.to_thread(recent_points, taipei)
-        if points and (taipei - date.fromisoformat(points[-1]["date"])).days <= 4:
-            flow = describe(points)
+    try:  # foreign cash-market flow + trust/foreign futures flow, held for this message instead of a separate Telegram ping
+        from .foreign_flow import current
+        flow = await asyncio.to_thread(current, now.astimezone(TPE).date())
     except Exception:
         logger.warning("US premarket foreign flow unavailable", exc_info=True)
     reading, spoken = scripts(quotes, events, close_day, news, flow=flow)
@@ -716,6 +713,17 @@ async def run_us_premarket(store, day: date, now: datetime, client) -> bool:
 
     return await asyncio.to_thread(deliver, store, "us", day, title,
                                    reading or "盤前行情與經濟數據暫時無法取得。", send=send)
+
+
+async def foreign_section(now: datetime) -> str | None:
+    """"🏦 外資動向": did foreign investors buy or sell big in the cash market, and the futures flow (docs/INSTITUTIONAL_TOTAL.md)."""
+    try:
+        from .foreign_flow import current
+        flow = await asyncio.to_thread(current, now.astimezone(TPE).date())
+    except Exception:
+        logger.warning("Foreign flow section unavailable", exc_info=True)
+        return None
+    return f"🏦 外資動向\n{flow[0]}" if flow else None
 
 
 async def run_session(store, session: str, day: date, now: datetime, client) -> bool:
@@ -750,6 +758,9 @@ async def run_session(store, session: str, day: date, now: datetime, client) -> 
         logger.exception("Economic calendar preview unavailable")
         calendar = "📅 經濟數據行事曆暫時讀不到。"
     body = f"{calendar}\n\n{body}"
+    flow_section = await foreign_section(now) if session == "tw" else None
+    if flow_section:
+        body = f"{flow_section}\n\n{body}"
     market = "台股" if session == "tw" else "美股"
     body = f"📰 {market}市場重點（台北日期）\n{news}\n\n{body}"
     title = "美股週末新聞摘要" if session == "us" and day.weekday() >= 5 else SESSION_LABEL[session]

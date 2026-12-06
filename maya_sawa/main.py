@@ -538,6 +538,12 @@ async def _startup_event():
         except Exception as e:
             logger.error(f"Failed to start investor conference collection: {e}")
 
+        try:  # market-wide foreign / trust / dealer cash-market net buying from TWSE (docs/INSTITUTIONAL_TOTAL.md)
+            from .services.institutional_total import institutional_total_collector
+            await institutional_total_collector.start()
+        except Exception as e:
+            logger.error(f"Failed to start institutional total collection: {e}")
+
         try:  # Taiwan / US pre-open announcement + news digest, Gemini summary (docs/NEWS_DIGEST.md)
             from .services.news_digest import news_digest_scheduler
             await news_digest_scheduler.start()

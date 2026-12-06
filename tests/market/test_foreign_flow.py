@@ -39,3 +39,30 @@ def test_premarket_scripts_carry_the_flow_section_and_stay_valid():
     assert "台指期法人" in reading and "外資買超 3,200 口" in reading
     assert "台指期法人" in spoken and "外資買超" in spoken
     assert scripts([], [], "", flow=None) == ("", "")
+
+
+YI = 100_000_000
+
+
+def cash(d, foreign_yi):
+    return {"date": f"2026-12-{d:02}", "foreign": foreign_yi * YI, "trust": 74 * YI, "dealer": -49 * YI}
+
+
+def test_combined_puts_the_cash_market_before_the_futures():
+    from datetime import date
+    from maya_sawa.services.foreign_flow import combined
+    reading, spoken = combined(date(2026, 12, 9), [cash(8, -412)], HISTORY + [day(8, 3200, 20)])
+    assert reading.index("外資現貨") < reading.index("台指期法人")
+    assert "外資現貨（12/8）大賣超 412 億元" in reading
+    assert "外資現貨" in spoken and "台指期法人" in spoken
+
+
+def test_combined_drops_a_side_that_is_stale_or_missing():
+    from datetime import date
+    from maya_sawa.services.foreign_flow import combined
+    only_cash = combined(date(2026, 12, 9), [cash(8, 300)], [day(1, 5, 5)])  # futures 8 days old
+    assert only_cash and "台指期法人" not in only_cash[0] and "外資現貨" in only_cash[0]
+    only_futures = combined(date(2026, 12, 9), [], HISTORY + [day(8, 3200, 20)])
+    assert only_futures and "外資現貨" not in only_futures[0]
+    assert combined(date(2026, 12, 20), [cash(8, 300)], [day(8, 1, 1)]) is None
+    assert combined(date(2026, 12, 9), [], []) is None
