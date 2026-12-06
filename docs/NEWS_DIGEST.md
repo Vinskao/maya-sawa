@@ -53,6 +53,8 @@ flowchart LR
 `ALWAYS_FOLLOWED_TW`（目前只有 2301 光寶科）不管清單怎麼變都會進台股場的公告與新聞比對：它是機房電源櫃與低軌衛星電源的代表股，但不在任何持股或觀察清單裡。
 限制：只有每天台北與紐約 08:00 兩場，盤中突發不會即時通知；要加題材或固定關注股，改 `TOPICS`／`ALWAYS_FOLLOWED_TW` 並補測試。
 
+2026-12-06：美股場加固定題材「Cybersecurity stocks」（用 CrowdStrike、Palo Alto Networks、Zscaler、Fortinet、SentinelOne、Cloudflare 的公司名搜尋）。原因：資安只剩產業分組自動題材，搜尋字是分組名稱 `IT services and cybersecurity`，只找到泛資安新聞（銀行暫停網銀、TSA 倡議），Palo Alto 單日漲 14%、資安股大漲都沒進摘要。分組名稱是給台股供應鏈用的，美股要追的族群要用個股名稱另開固定題材。
+
 ### 題材自己長出來（2026-12-03 第二版）
 固定題材只涵蓋我們事先想到的事，所以 `collect` 另外加兩路，都不需要改程式：
 1. **族群題材**（`derived_topics`）：每個產業分組（`market_industry_db.list_groups()`，也就是研究與持股在用的族群）各跑一個 Google News 搜尋，標題以「題材·族群 名稱」進摘要，最多 `MAX_DERIVED`（12）個，已被固定題材涵蓋的跳過。新增族群或持股，隔天就有它的題材。

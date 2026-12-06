@@ -41,7 +41,9 @@ TOPICS = {
            ("太空資料中心", "太空資料中心 OR 軌道資料中心 OR 低軌衛星 電源"),
            ("AI 機櫃電源", "AI 機櫃 800V 高壓直流 電源 OR 光寶科 電源")),
     "us": (("AWS re:Invent", "AWS re:Invent announcements"),
-           ("Space data centers", "space data center orbital compute")),
+           ("Space data centers", "space data center orbital compute"),
+           # By company name: the industry group title alone finds generic security news, not stock moves.
+           ("Cybersecurity stocks", 'cybersecurity stocks CrowdStrike OR "Palo Alto Networks" OR Zscaler OR Fortinet OR SentinelOne OR Cloudflare')),
 }
 SEC_ITEMS = {"1.01": "重大合約", "1.02": "合約終止", "2.01": "併購／處分資產", "2.02": "財報", "2.03": "新增負債",
              "2.05": "重組費用", "2.06": "資產減損", "3.01": "下市通知", "5.02": "高層異動", "7.01": "公開說明",

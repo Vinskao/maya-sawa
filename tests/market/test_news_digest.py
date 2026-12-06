@@ -434,6 +434,17 @@ def test_each_session_has_theme_searches_for_events_like_aws_reinvent_and_space_
     assert all("hl=en-US" in url for _, url in us) and any("AWS" in url for _, url in us)
 
 
+def test_us_session_follows_cybersecurity_stocks_by_name_not_by_the_group_title():
+    # 2026-12-06: Palo Alto +14% and "cyber stocks surge" never reached the digest. The only cybersecurity theme was the industry group
+    # title "IT services and cybersecurity", which finds generic security news (a bank suspending online banking), not stock moves.
+    from urllib.parse import unquote
+    urls = {label: unquote(url) for label, url in nd.topic_urls("us")}
+    assert "Cybersecurity stocks" in urls
+    for name in ("CrowdStrike", "Palo Alto Networks", "Zscaler", "Fortinet"):
+        assert name in urls["Cybersecurity stocks"]
+    assert "when:1d" in urls["Cybersecurity stocks"] and "hl=en-US" in urls["Cybersecurity stocks"]
+
+
 THEME_FEED = """<?xml version="1.0"?><rss version="2.0"><channel>
 <item><title>AWS re:Invent 發表新一代 Trainium 與 800V 機櫃 - 經濟日報</title><link>https://news.google.com/x</link>
 <pubDate>Thu, 26 Nov 2026 22:00:00 GMT</pubDate></item></channel></rss>"""
