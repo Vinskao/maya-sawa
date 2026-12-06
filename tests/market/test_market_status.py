@@ -391,3 +391,26 @@ def test_yahoo_bars_use_the_requested_exchange_time_zone():
     payload = {"chart": {"result": [{"timestamp": [1_790_000_000], "indicators": {"quote": [{"close": [100.0], "volume": [5]}]}}]}}
     taipei = ms.parse_yahoo_bars(payload, "Asia/Taipei")[0]["date"]
     assert taipei == ms.parse_yahoo_bars(payload, "Asia/Taipei")[0]["date"] and ms.parse_yahoo_bars(payload)[0]["volume"] == 5.0
+
+def test_sunday_mis_quote_cannot_replace_the_official_friday_close(monkeypatch):
+    from datetime import datetime
+    service = ms.MarketStatusService()
+    friday = date(2026, 12, 4)
+    sunday = date(2026, 12, 6)
+    days = [
+        {"date": "2026-12-03", "close": 42043.09, "value": 8000},
+        {"date": friday.isoformat(), "close": 40963.46, "value": 8507.67},
+    ]
+    monkeypatch.setattr(service, "_load", lambda *_: (days, {
+        "date": sunday.isoformat(), "time": "09:47:00", "price": 43044, "prev": 40963.46,
+    }))
+    for name in ("_pe_history", "_drawdowns", "_tw_vix", "_us_bars"):
+        monkeypatch.setattr(service, name, lambda *_: [])
+    for name in ("_sox_volume", "_strategy"):
+        monkeypatch.setattr(service, name, lambda *_: None)
+    result = service.get(datetime(2026, 12, 6, 9, 47, tzinfo=ms.TAIPEI))
+    assert result["asOf"] == friday.isoformat()
+    assert result["final"] is True
+    move = next(item for item in result["items"] if item["id"] == "move")
+    assert "12/04" in move["zh"] and "40,963.46" in move["zh"] and "2.57%" in move["zh"]
+    assert "盤中" not in move["zh"]

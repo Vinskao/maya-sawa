@@ -6,7 +6,7 @@ says whether a big move came with heavy volume, and flags a falling market P/E (
 """
 import logging
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time as wall_time, timedelta, timezone
 
 import httpx
 
@@ -322,8 +322,10 @@ def build_status(days: list[dict], live: dict | None, pe: list[tuple[str, float]
     heavy, thin = ratio is not None and ratio >= HEAVY, ratio is not None and ratio <= THIN
     if big:
         word, word_en = ("大跌", "fell") if change < 0 else ("大漲", "rose")
-        zh = f"加權指數{'日盤收盤' if final else '盤中'}{word} {abs(change):.2f}%（{prev:,.0f}→{close:,.0f}）"
-        en = f"TAIEX {'day session' if final else 'intraday'} {word_en} {abs(change):.2f}% ({prev:,.0f} to {close:,.0f})"
+        when_zh = f"{today:%m/%d} 日盤收盤" if final else "盤中"
+        when_en = f"{today:%m/%d} close" if final else "intraday"
+        zh = f"加權指數{when_zh}{word} {abs(change):.2f}%（{prev:,.2f}→{close:,.2f}）"
+        en = f"TAIEX {when_en} {word_en} {abs(change):.2f}% ({prev:,.2f} to {close:,.2f})"
         if ratio is not None:
             tag = "爆量" if heavy else "放量" if ratio >= ELEVATED else "量縮" if thin else "量能持平"
             tag_en = "heavy volume" if heavy else "above-average volume" if ratio >= ELEVATED else "thin volume" if thin else "average volume"
@@ -365,7 +367,7 @@ def build_status(days: list[dict], live: dict | None, pe: list[tuple[str, float]
 
 class MarketStatusService:
     def __init__(self) -> None:
-        self._cache: tuple[float, dict] | None = None
+        self._cache: tuple[float, tuple[date, bool], dict] | None = None
         self._us_cache: dict[str, tuple[float, list[dict]]] = {}
 
     def _get_json(self, client: httpx.Client, url: str) -> dict:
@@ -373,7 +375,7 @@ class MarketStatusService:
         response.raise_for_status()
         return response.json()
 
-    def _load(self, today: date) -> tuple[list[dict], dict | None]:
+    def _load(self, today: date, allow_live: bool) -> tuple[list[dict], dict | None]:
         days: list[dict] = []
         with httpx.Client(timeout=10, headers=AGENT) as client:
             for month_start in ((today.replace(day=1) - timedelta(days=1)).replace(day=1), today.replace(day=1)):
@@ -382,7 +384,7 @@ class MarketStatusService:
                 except Exception:
                     logger.warning("FMTQIK unavailable for %s", month_start, exc_info=True)
             live = None
-            if not any(row["date"] == today.isoformat() for row in days):
+            if allow_live and not any(row["date"] == today.isoformat() for row in days):
                 try: live = parse_mis_index(self._get_json(client, MIS_URL))
                 except Exception: logger.warning("Live TAIEX unavailable", exc_info=True)
         return sorted(days, key=lambda row: row["date"]), live
@@ -465,15 +467,23 @@ class MarketStatusService:
 
     def get(self, now: datetime | None = None, txf: dict | None = None) -> dict:
         now = now or datetime.now(TAIPEI)
-        if self._cache and time.monotonic() - self._cache[0] < CACHE_SECONDS:
-            return self._cache[1]
-        today = now.astimezone(TAIPEI).date()
-        days, live = self._load(today)
-        status = build_status(days, live, self._pe_history(), today, parse_txf_night(txf, now),
+        taipei_now = now.astimezone(TAIPEI)
+        today = taipei_now.date()
+        allow_live = today.weekday() < 5 and wall_time(9) <= taipei_now.time() < wall_time(13, 30)
+        cache_key = (today, allow_live)
+        if self._cache and self._cache[1] == cache_key and time.monotonic() - self._cache[0] < CACHE_SECONDS:
+            return self._cache[2]
+        days, live = self._load(today, allow_live)
+        session_date = today
+        if today.weekday() >= 5:
+            friday = today - timedelta(days=today.weekday() - 4)
+            if any(row["date"] == friday.isoformat() for row in days):
+                session_date = friday
+        status = build_status(days, live if allow_live else None, self._pe_history(), session_date, parse_txf_night(txf, now),
                               us_items(self._us_bars(US_SOX_YAHOO), self._us_bars(US_VIX_YAHOO), today), self._drawdowns() + self._tw_vix(today),
                               sox_volume=self._sox_volume(today), strategy=self._strategy(today))
         status["checkedAt"] = now.isoformat()
-        self._cache = (time.monotonic(), status)
+        self._cache = (time.monotonic(), cache_key, status)
         return status
 
 
