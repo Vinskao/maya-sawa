@@ -127,3 +127,25 @@ def test_api_without_data_says_so_instead_of_failing(monkeypatch):
     monkeypatch.setattr(module, "institutional_total_db", _db())
     result = asyncio.run(api.get_institutional_total(days=30))
     assert result == {"points": [], "latest": None, "line": None, "source": "twse:BFI82U"}
+
+
+def test_a_throttled_request_is_retried_once_and_a_real_failure_is_not_stored():
+    body = FIXTURE.read_text(encoding="utf-8")
+    calls = {"20261204": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        day = request.url.params["dayDate"]
+        if day == "20261204":
+            calls[day] += 1
+            return httpx.Response(429) if calls[day] == 1 else httpx.Response(200, text=body)
+        return httpx.Response(503)
+
+    async def run():
+        db = _db()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            stored = await it.collect(client, db, date(2026, 12, 4), days=2, gap=0, retry_wait=0)
+        return stored, db
+
+    stored, db = asyncio.run(run())
+    assert stored == 1 and calls["20261204"] == 2
+    assert [p["date"] for p in db.recent(date(2026, 12, 4), 10)] == ["2026-12-04"]

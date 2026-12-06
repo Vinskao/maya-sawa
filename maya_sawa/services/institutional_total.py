@@ -22,6 +22,7 @@ WINDOW = 20
 FLAT_YI = 1
 RUN_AT = (17, 45)           # Taipei; the table is published after the close
 REQUEST_GAP_SECONDS = 1.2
+RETRY_WAIT_SECONDS = 20.0   # TWSE throttles bursts; one slower retry usually gets through
 LEVEL_WORD = {"big-buy": "大買超", "big-sell": "大賣超", "buy": "買超", "sell": "賣超", "flat": "持平"}
 
 
@@ -99,7 +100,8 @@ def recent_points(today: date, days: int = 40) -> list[dict]:
     return institutional_total_db.recent(today, days)
 
 
-async def collect(client, db, today: date, days: int = 4, gap: float = REQUEST_GAP_SECONDS) -> int:
+async def collect(client, db, today: date, days: int = 4, gap: float = REQUEST_GAP_SECONDS,
+                  retry_wait: float = RETRY_WAIT_SECONDS) -> int:
     """Fetch trading days (weekdays) not stored yet, today back `days` calendar days. Returns the rows stored."""
     stored_days = await asyncio.to_thread(db.days, today - timedelta(days=days), today)
     stored = 0
@@ -107,13 +109,17 @@ async def collect(client, db, today: date, days: int = 4, gap: float = REQUEST_G
         day = today - timedelta(days=offset)
         if day.weekday() >= 5 or day.isoformat() in stored_days:
             continue
-        try:
-            response = await client.get(URL, params={"response": "json", "dayDate": day.strftime("%Y%m%d"), "type": "day"})
-            response.raise_for_status()
-            row = parse_bfi82u(response.json())
-        except Exception as exc:
-            logger.warning("TWSE institutional total %s failed: %s", day, type(exc).__name__)
-            row = None
+        row = None
+        for attempt in range(2):
+            try:
+                response = await client.get(URL, params={"response": "json", "dayDate": day.strftime("%Y%m%d"), "type": "day"})
+                response.raise_for_status()
+                row = parse_bfi82u(response.json())
+                break
+            except Exception as exc:
+                logger.warning("TWSE institutional total %s failed (try %d): %s", day, attempt + 1, type(exc).__name__)
+                if attempt == 0:
+                    await asyncio.sleep(retry_wait)
         if row:
             await asyncio.to_thread(db.upsert, row)
             stored += 1
@@ -144,7 +150,7 @@ class InstitutionalTotalCollector:
         while True:
             try:
                 async with httpx.AsyncClient(timeout=30, headers={"User-Agent": "Mozilla/5.0"}) as client:
-                    stored = await collect(client, institutional_total_db, datetime.now(TPE).date(), days=3 if self._backfilled else 45)
+                    stored = await collect(client, institutional_total_db, datetime.now(TPE).date(), days=45)
                 self._backfilled = True
                 logger.info("Institutional total: %d new days", stored)
             except Exception:
