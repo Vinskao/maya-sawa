@@ -47,12 +47,54 @@ def describe(points):
     return reading, spoken
 
 
+def _side(value):
+    return "買超" if value > 0 else "賣超" if value < 0 else "持平"
+
+
+def _pair(cash_net, futures_net):
+    relation = "方向相同" if cash_net * futures_net > 0 else "方向相反" if cash_net * futures_net < 0 else "一邊持平"
+    return f"現貨{_side(cash_net)}、台指期{_side(futures_net)}，{relation}。"
+
+
+def cross(cash_points, futures_points):
+    """(reading, spoken) setting foreign cash against foreign TXF for the same latest day: today's directions, what the
+    day did to the standing futures position, and the last five common days. None unless both latest dates match."""
+    if not cash_points or not futures_points or cash_points[-1]["date"] != futures_points[-1]["date"]:
+        return None
+    latest, day_ = futures_points[-1], futures_points[-1]["date"]
+    if not isinstance(latest.get("foreign"), (int, float)):
+        return None
+    today = _pair(cash_points[-1]["foreign"], latest["foreign"])
+    notes, spoken_notes = [], []
+    oi = latest.get("oi")
+    previous = futures_points[-2].get("oi") if len(futures_points) > 1 else None
+    if oi and previous and (oi > 0) == (previous > 0):
+        side = "淨多單" if oi > 0 else "淨空單"
+        change = (abs(oi) - abs(previous)) / abs(previous) * 100
+        moved = f"比前一日{'增加' if change > 0 else '減少'} {abs(change):.1f}%"
+        meaning = ("今天的買盤是回補空單，還不是翻多" if oi < 0 and change < 0 else
+                   "空單還在加碼" if oi < 0 else "多單還在加碼" if change > 0 else "今天的賣盤是多單減碼，還不是翻空")
+        notes.append(f"期貨仍是{side} {abs(oi):,.0f} 口，{moved}：{meaning}。")
+        spoken_notes.append(f"期貨仍是{side}，{meaning}。")
+    cash_by_day = {p["date"]: p["foreign"] for p in cash_points}
+    common = [(cash_by_day[p["date"]], p["foreign"]) for p in futures_points
+              if p["date"] in cash_by_day and isinstance(p.get("foreign"), (int, float))][-5:]
+    if len(common) == 5:
+        week = "近 5 日累計：" + _pair(sum(c for c, _ in common), sum(f for _, f in common))
+        notes.append(week)
+        spoken_notes.append(week)
+    month, date_ = day_[5:7].lstrip("0"), day_[8:10].lstrip("0")
+    reading = "\n".join([f"外資現貨×期貨（{month}/{date_}）：{today}", *notes])
+    return reading, "外資現貨對照期貨，" + today + "".join(spoken_notes)
+
+
 def recent_points(today: date, days: int = 14):
     """Collected TAIFEX rows for TXF, oldest to newest; empty when the database is unavailable."""
     from ..databases.market_history_db import market_history_db
     rows = market_history_db.history("TXF", today - timedelta(days=days), today, [SOURCE]).get("points") or []
     return [{"date": r["date"], "foreign": (r["sources"].get(SOURCE) or {}).get("foreign_net_trade_contracts"),
-             "trust": (r["sources"].get(SOURCE) or {}).get("trust_net_trade_contracts")} for r in rows]
+             "trust": (r["sources"].get(SOURCE) or {}).get("trust_net_trade_contracts"),
+             "oi": (r["sources"].get(SOURCE) or {}).get("foreign_net_open_interest")} for r in rows]
 
 
 FRESH_DAYS = 4
@@ -71,6 +113,8 @@ def combined(today: date, cash_points, futures_points):
         parts.append(institutional_total.describe(cash_points))
     if _fresh(today, futures_points):
         parts.append(describe(futures_points))
+    if _fresh(today, cash_points) and _fresh(today, futures_points):
+        parts.append(cross(cash_points, futures_points))
     parts = [part for part in parts if part]
     if not parts:
         return None

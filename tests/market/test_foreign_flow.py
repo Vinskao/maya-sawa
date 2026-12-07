@@ -66,3 +66,38 @@ def test_combined_drops_a_side_that_is_stale_or_missing():
     assert only_futures and "外資現貨" not in only_futures[0]
     assert combined(date(2026, 12, 20), [cash(8, 300)], [day(8, 1, 1)]) is None
     assert combined(date(2026, 12, 9), [], []) is None
+
+
+# The real week of 2026-11-30: foreign cash and TXF trading, with the TXF net open interest.
+WEEK_CASH = [(30, 343, "11"), (1, 18, "12"), (2, -3, "12"), (3, 344, "12"), (4, -412, "12")]
+WEEK_FUT = [(-2454, -109983), (-568, -110584), (2503, -108075), (493, -106688), (3116, -103586)]
+
+
+def _week():
+    dates = [f"2026-{m}-{d:02}" for d, _, m in WEEK_CASH]
+    cash_points = [{"date": day_, "foreign": v * YI, "trust": 74 * YI, "dealer": 0} for day_, (_, v, _m) in zip(dates, WEEK_CASH)]
+    futures = [{"date": day_, "foreign": t, "trust": 0, "oi": oi} for day_, (t, oi) in zip(dates, WEEK_FUT)]
+    return cash_points, futures
+
+
+def test_reads_cash_against_futures_and_says_short_covering_is_not_turning_long():
+    from maya_sawa.services.foreign_flow import cross
+    reading, spoken = cross(*_week())
+    assert reading.splitlines()[0] == "外資現貨×期貨（12/4）：現貨賣超、台指期買超，方向相反。"
+    assert "期貨仍是淨空單 103,586 口，比前一日減少 2.9%：今天的買盤是回補空單，還不是翻多。" in reading
+    assert "近 5 日累計：現貨買超、台指期買超，方向相同。" in reading
+    assert "103,586" not in spoken and "回補空單" in spoken
+
+
+def test_no_cross_reading_when_the_two_sides_are_not_the_same_day():
+    from maya_sawa.services.foreign_flow import cross
+    cash_points, futures = _week()
+    assert cross(cash_points, futures[:-1]) is None
+    assert cross([], futures) is None
+
+
+def test_combined_carries_the_cross_reading():
+    from datetime import date
+    from maya_sawa.services.foreign_flow import combined
+    reading, _ = combined(date(2026, 12, 7), *_week())
+    assert reading.index("台指期法人") < reading.index("外資現貨×期貨")
