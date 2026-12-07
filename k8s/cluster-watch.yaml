@@ -73,7 +73,7 @@ spec:
           serviceAccountName: cluster-watch
           restartPolicy: Never
           nodeSelector:
-            kubernetes.io/hostname: 10.0.159.167
+            shared-pvc-2: "true"
           containers:
           - name: watch
             image: python:3.12-alpine
