@@ -151,10 +151,12 @@ class PeopleWeaponManager:
         # Basic information
         if person.get('name'):
             text_parts.append(f"Name: {person['name']}")
-        if person.get('nameOriginal'):
-            text_parts.append(f"Original Name: {person['nameOriginal']}")
-        if person.get('codeName'):
-            text_parts.append(f"Code Name: {person['codeName']}")
+        full_name = ' '.join(filter(None, [person.get('firstName'), person.get('lastName')]))
+        code_name = ' '.join(filter(None, [person.get('codeFirstName'), person.get('codeLastName')]))
+        if full_name:
+            text_parts.append(f"Original Name: {full_name}")
+        if code_name:
+            text_parts.append(f"Code Name: {code_name}")
         
         # Physical attributes
         if person.get('race'):
@@ -293,8 +295,11 @@ class PeopleWeaponManager:
                     
                     # Prepare data for insertion/update
                     data = {
-                        'name_original': person.get('nameOriginal'),
-                        'code_name': person.get('codeName'),
+                        'first_name': person.get('firstName'),
+                        'last_name': person.get('lastName'),
+                        'code_first_name': person.get('codeFirstName'),
+                        'code_last_name': person.get('codeLastName'),
+                        'title': person.get('title'),
                         'name': person.get('name'),
                         'physic_power': person.get('physicPower'),
                         'magic_power': person.get('magicPower'),
@@ -336,14 +341,14 @@ class PeopleWeaponManager:
                     # Use UPSERT (INSERT ... ON CONFLICT UPDATE)
                     query = """
                     INSERT INTO people (
-                        name_original, code_name, name, physic_power, magic_power, utility_power,
+                        first_name, last_name, code_first_name, code_last_name, title, name, physic_power, magic_power, utility_power,
                         dob, race, attributes, gender, ass_size, boobs_size, height_cm, weight_kg,
                         profession, combat, favorite_foods, job, physics, known_as, personality,
                         interest, likes, dislikes, concubine, faction, army_id, army_name,
                         dept_id, dept_name, origin_army_id, origin_army_name, gave_birth,
                         email, age, proxy, embedding, updated_at
                     ) VALUES (
-                        %(name_original)s, %(code_name)s, %(name)s, %(physic_power)s, %(magic_power)s, %(utility_power)s,
+                        %(first_name)s, %(last_name)s, %(code_first_name)s, %(code_last_name)s, %(title)s, %(name)s, %(physic_power)s, %(magic_power)s, %(utility_power)s,
                         %(dob)s, %(race)s, %(attributes)s, %(gender)s, %(ass_size)s, %(boobs_size)s, %(height_cm)s, %(weight_kg)s,
                         %(profession)s, %(combat)s, %(favorite_foods)s, %(job)s, %(physics)s, %(known_as)s, %(personality)s,
                         %(interest)s, %(likes)s, %(dislikes)s, %(concubine)s, %(faction)s, %(army_id)s, %(army_name)s,
@@ -351,8 +356,11 @@ class PeopleWeaponManager:
                         %(email)s, %(age)s, %(proxy)s, %(embedding)s, %(updated_at)s
                     )
                     ON CONFLICT (name) DO UPDATE SET
-                        name_original = EXCLUDED.name_original,
-                        code_name = EXCLUDED.code_name,
+                        first_name = EXCLUDED.first_name,
+                        last_name = EXCLUDED.last_name,
+                        code_first_name = EXCLUDED.code_first_name,
+                        code_last_name = EXCLUDED.code_last_name,
+                        title = EXCLUDED.title,
                         physic_power = EXCLUDED.physic_power,
                         magic_power = EXCLUDED.magic_power,
                         utility_power = EXCLUDED.utility_power,

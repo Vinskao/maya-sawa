@@ -20,8 +20,11 @@ def populate_test_people():
     test_people = [
         {
             'name': 'Maya',
-            'name_original': 'Maya',
-            'code_name': 'AI Assistant',
+            'first_name': 'Maya',
+            'last_name': '',
+            'code_last_name': '',
+            'title': '',
+            'code_first_name': 'AI Assistant',
             'physic_power': 50,
             'magic_power': 80,
             'utility_power': 90,
@@ -43,8 +46,11 @@ def populate_test_people():
         },
         {
             'name': 'Sorane',
-            'name_original': 'Sorane',
-            'code_name': 'Warrior Princess',
+            'first_name': 'Sorane',
+            'last_name': '',
+            'code_last_name': '',
+            'title': '',
+            'code_first_name': 'Warrior Princess',
             'physic_power': 95,
             'magic_power': 70,
             'utility_power': 60,
@@ -66,8 +72,11 @@ def populate_test_people():
         },
         {
             'name': 'Alex',
-            'name_original': 'Alex',
-            'code_name': 'Tech Genius',
+            'first_name': 'Alex',
+            'last_name': '',
+            'code_last_name': '',
+            'title': '',
+            'code_first_name': 'Tech Genius',
             'physic_power': 40,
             'magic_power': 60,
             'utility_power': 95,
@@ -89,8 +98,11 @@ def populate_test_people():
         },
         {
             'name': 'Luna',
-            'name_original': 'Luna',
-            'code_name': 'Mystic Healer',
+            'first_name': 'Luna',
+            'last_name': '',
+            'code_last_name': '',
+            'title': '',
+            'code_first_name': 'Mystic Healer',
             'physic_power': 45,
             'magic_power': 90,
             'utility_power': 85,
@@ -112,8 +124,11 @@ def populate_test_people():
         },
         {
             'name': 'Drake',
-            'name_original': 'Drake',
-            'code_name': 'Shadow Assassin',
+            'first_name': 'Drake',
+            'last_name': '',
+            'code_last_name': '',
+            'title': '',
+            'code_first_name': 'Shadow Assassin',
             'physic_power': 80,
             'magic_power': 40,
             'utility_power': 75,
@@ -152,11 +167,11 @@ def populate_test_people():
             # Insert person data
             query = """
             INSERT INTO people (
-                name_original, code_name, name, physic_power, magic_power, utility_power,
+                first_name, last_name, code_first_name, code_last_name, title, name, physic_power, magic_power, utility_power,
                 race, gender, height_cm, weight_kg, profession, combat, personality,
                 interest, likes, dislikes, faction, army_name, dept_name, age, updated_at
             ) VALUES (
-                %(name_original)s, %(code_name)s, %(name)s, %(physic_power)s, %(magic_power)s, %(utility_power)s,
+                %(first_name)s, %(last_name)s, %(code_first_name)s, %(code_last_name)s, %(title)s, %(name)s, %(physic_power)s, %(magic_power)s, %(utility_power)s,
                 %(race)s, %(gender)s, %(height_cm)s, %(weight_kg)s, %(profession)s, %(combat)s, %(personality)s,
                 %(interest)s, %(likes)s, %(dislikes)s, %(faction)s, %(army_name)s, %(dept_name)s, %(age)s, %(updated_at)s
             )

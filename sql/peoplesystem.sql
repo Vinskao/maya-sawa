@@ -3,8 +3,9 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 -- People table with single embedding field
 CREATE TABLE people (
-    name_original VARCHAR(255),
-    code_name VARCHAR(255),
+    code_first_name VARCHAR(255),
+    code_last_name VARCHAR(255),
+    title VARCHAR(255),
     name VARCHAR(255) PRIMARY KEY,
     physic_power INT,
     magic_power INT,
@@ -116,7 +117,6 @@ CREATE TABLE weapon (
 );
 
 -- Create indexes for people table
-CREATE INDEX idx_people_code_name ON people(code_name);
 CREATE INDEX idx_people_race ON people(race);
 CREATE INDEX idx_people_gender ON people(gender);
 CREATE INDEX idx_people_faction ON people(faction);

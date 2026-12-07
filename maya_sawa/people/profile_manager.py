@@ -24,6 +24,10 @@ from ..core.config.config_manager import config_manager
 logger = logging.getLogger(__name__)
 
 # 支援動態 self_name
+def full_name(profile, first='firstName', last='lastName'):
+    return ' '.join(filter(None, [profile.get(first), profile.get(last)]))
+
+
 class ProfileManager:
     """
     負責角色資料API存取、快取、summary、角色名單
@@ -93,18 +97,18 @@ class ProfileManager:
         """
         # 確定角色名稱
         if name is None:
-            display_name = f"{profile.get('nameOriginal', 'N/A')}（{profile.get('name', 'N/A')}）"
+            display_name = f"{full_name(profile) or 'N/A'}（{profile.get('name', 'N/A')}）"
             character_name = profile.get('name', 'N/A')
         else:
-            display_name = f"{profile.get('nameOriginal', name)}（{profile.get('name', name)}）"
+            display_name = f"{full_name(profile) or name}（{profile.get('name', name)}）"
             character_name = name
         
         # 基本資料部分
         summary = f"""
 {display_name}的個人資料：
 - 編號：{profile.get('id', 'N/A')}
-- 原名：{profile.get('nameOriginal', 'N/A')}
-- 代號：{profile.get('codeName', 'N/A')}
+- 原名：{full_name(profile) or 'N/A'}
+- 代號：{full_name(profile, 'codeFirstName', 'codeLastName') or 'N/A'}
 - 戰鬥力：物理{profile.get('physicPower', 'N/A')}、魔法{profile.get('magicPower', 'N/A')}、武器{profile.get('utilityPower', 'N/A')}
 - 出生：{profile.get('dob', 'N/A')}
 - 種族：{profile.get('race', 'N/A')}
