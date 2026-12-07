@@ -35,7 +35,7 @@ spec:
               topologyKey: "kubernetes.io/hostname"
       containers:
       - name: maya-sawa
-        image: papakao/maya-sawa:latest
+        image: docker.io/papakao/maya-sawa:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 8000

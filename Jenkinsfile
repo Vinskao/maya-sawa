@@ -11,7 +11,7 @@ pipeline {
                   - name: dockerhub-credentials
                   containers:
                   - name: python
-                    image: python:3.12
+                    image: docker.io/library/python:3.12
                     command: ["cat"]
                     tty: true
                     resources:
@@ -26,7 +26,7 @@ pipeline {
                       name: workspace-volume
                     workingDir: /home/jenkins/agent
                   - name: docker
-                    image: docker:23-dind
+                    image: docker.io/library/docker:23-dind
                     # Run Docker daemon (DinD) with settings compatible with K8s nodes
                     args:
                     - "--host=tcp://0.0.0.0:2375"
@@ -62,7 +62,7 @@ pipeline {
                     - mountPath: /var/lib/docker
                       name: docker-graph-storage
                   - name: kubectl
-                    image: bitnami/kubectl:latest
+                    image: docker.io/bitnami/kubectl:latest
                     command: ["/bin/sh"]
                     args: ["-c", "while true; do sleep 30; done"]
                     alwaysPull: true
@@ -79,7 +79,7 @@ pipeline {
                     - mountPath: /home/jenkins/agent
                       name: workspace-volume
                   - name: jnlp
-                    image: jenkins/inbound-agent:3309.v27b_9314fd1a_4-1-jdk21
+                    image: docker.io/jenkins/inbound-agent:3309.v27b_9314fd1a_4-1-jdk21
                     resources:
                       requests:
                         cpu: "25m"
@@ -108,7 +108,7 @@ pipeline {
             description: 'Deploy and restart the separate IBKR Gateway only when its code or configuration changed.')
     }
     environment {
-        DOCKER_IMAGE = 'papakao/maya-sawa'
+        DOCKER_IMAGE = 'docker.io/papakao/maya-sawa'
         DOCKER_TAG = "${BUILD_NUMBER}"
         IBKR_GATEWAY_IMAGE = 'papakao/ibkr-gateway'
         MACRO_ENABLED = "${params.ENABLE_MACRO_COLLECTION}"

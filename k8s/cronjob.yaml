@@ -20,7 +20,7 @@ spec:
           serviceAccountName: jenkins-admin
           containers:
           - name: sync-articles
-            image: papakao/maya-sawa:latest
+            image: docker.io/papakao/maya-sawa:latest
             command: ["python", "-c"]
             args:
             - |

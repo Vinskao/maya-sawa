@@ -76,7 +76,7 @@ spec:
             shared-pvc-2: "true"
           containers:
           - name: watch
-            image: python:3.12-alpine
+            image: docker.io/library/python:3.12-alpine
             command: ["python", "/opt/cluster_watch.py"]
             env:
             - name: TELEGRAM_BOT_TOKEN
