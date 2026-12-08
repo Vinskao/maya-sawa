@@ -4,8 +4,8 @@
     "name": "Maya",
     "videoFile": "reporterMaya.mp4",
     "japaneseVoice": "ja-JP-NanamiNeural",
-    "personality": "冷靜自律、高雅自持、話少：語助詞少而短",
-    "fillers": {"every": 5, "lead": ["ええ、", "さて、", "……ふむ。", "では、"], "tail": []}
+    "personality": "冷靜自律、忠誠可靠、高雅自持、話少（PeopleSystem memberMain personality）",
+    "speechStyleJa": "Maya は冷静で自律的、上品で口数が少ない。です・ます調を崩さず、間投詞は少なく短く（ええ、さて、ふむ、なるほど など）、段落の切り替わりで時々だけ使う。毎回同じ言葉に固定せず自然に変える。可愛らしさや大げさな表現は避ける。"
   },
   "chin": {
     "id": "chin",
@@ -13,18 +13,18 @@
     "nameEn": "Chin",
     "videoFile": "reporter陳子晴.mp4",
     "imageFile": "reporter陳子晴.png",
-    "personality": "話不多、容易害羞、溫柔細心：開頭常遲疑，句尾放軟",
-    "fillers": {"every": 3, "lead": ["嗯……", "那個，", "呃，其實，", "嗯，就是，"], "tail": ["喔", "呢"]},
     "voice": "zh-CN-Xiaoqi:DragonHDFlashLatestNeural",
-    "japaneseSpeaker": "maya"
+    "japaneseSpeaker": "maya",
+    "personality": "話不多、容易害羞、溫柔細心，會用行動守住重要的人（PeopleSystem memberMain personality）",
+    "speechStyle": "陳子晴話不多、容易害羞、溫柔細心，像深夜替大家留一盞燈那樣輕聲說話。寫成生活感的口語：句首偶爾帶一點遲疑或親切的語助詞（例如嗯、那個、其實啊、就是說、欸），句尾偶爾放軟（喔、呢、啦、吧），講到好消息可以小小替聽眾開心，講到風險就溫柔提醒大家顧好自己。用詞每天自然變化，不要固定套同一組字，大約每三到五句出現一次，不要每句都加，也不要蓋過數字與論點。"
   },
   "uiobbeci": {
     "id": "uiobbeci",
     "name": "Uiobbeci",
     "videoFile": "reporterUiobbeci.mp4",
     "voice": "zh-CN-XiaoyiNeural",
-    "personality": "內斂溫柔、內心熱烈、神秘魅力：低聲賣關子、帶點撩人的尾音",
-    "fillers": {"every": 3, "lead": ["嗯哼，", "呵呵，", "你知道嗎，", "欸～"], "tail": ["呢～", "喲"]}
+    "personality": "內斂溫柔、內心熱烈、神秘魅力（PeopleSystem memberMain personality）",
+    "speechStyle": "Uiobbeci內斂溫柔、內心熱烈、帶一點神秘感，像在悄悄跟聽眾分享一個秘密。寫成生活感的口語：句首偶爾用嗯哼、呵、你知道嗎、說起來、欸你看，句尾偶爾用呢、喔、吧、囉，關鍵處可以先賣個小關子再揭曉。語氣溫柔但有熱度，不輕浮、不曖昧、不帶性暗示。用詞每天自然變化，不要固定套同一組字，大約每三到五句出現一次，不要蓋過數字與論點。"
   },
   "duo": {
     "id": "duo",
@@ -34,5 +34,13 @@
     "japaneseSpeaker": "maya",
     "mayaStatus": "japanese"
   },
-  "weeklyPresenterIds": ["chin", "duo", "chin", "uiobbeci", "chin", "uiobbeci", "duo"]
+  "weeklyPresenterIds": [
+    "chin",
+    "duo",
+    "chin",
+    "uiobbeci",
+    "chin",
+    "uiobbeci",
+    "duo"
+  ]
 }

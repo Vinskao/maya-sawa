@@ -224,6 +224,7 @@ def _translate_daily_audio_to_japanese(proposal_id, spoken_text):
     import httpx
 
     from .services.daily_maya_japanese import translate_daily_script
+    from .services.market_presenters import PRESENTERS
     from .services.news_digest import gemini_summary
 
     row = daily_maya_db.get(proposal_id)
@@ -232,7 +233,8 @@ def _translate_daily_audio_to_japanese(proposal_id, spoken_text):
         raise RuntimeError('Japanese narration requires the approved source and translation credential')
     with httpx.Client(timeout=35) as client:
         return translate_daily_script(row.get('title') or '每日市場精讀', spoken_text,
-                                      lambda prompt: gemini_summary(prompt, key, client))
+                                      lambda prompt: gemini_summary(prompt, key, client),
+                                      PRESENTERS['maya'].get('speechStyleJa'))
 
 def _enqueue_analysis_audio(product_type, code, revision):
     if product_type not in {'stock', 'macro'}:

@@ -67,3 +67,7 @@ sources 放可核對版本，例如 macro-node:NET-LIQUIDITY:2、stock:3037:1；
 3. 個股相對強弱與法人流向屬於個股段，不放在總經段。
 4. 營收、存貨等年增數字（例如存貨年增 133.18%）有實質意義時要提，並說明對判斷的影響。
 5. 送出前自檢多一條：events 清單裡每檔持股的重點事件，正文是否都有。
+
+## 2026-12-08 主播性格語助詞
+
+動筆前 GET https://tymultiverse.cc/maya-sawa/market/daily-maya/presenter，取 chinese.speechStyle。content 依它寫成當天主播的生活口語，自然穿插她的語助詞，每天用詞自己變化，大約每三到五句一次，不改事實與數字；只用中文逗號與句號。reading 不放語助詞。風格文字來自 `config/market-presenters.json`（性格摘自 PeopleSystem sheet memberMain 的 personality 欄），日文版由 Gemini 翻譯時改用 Maya 的 speechStyleJa。

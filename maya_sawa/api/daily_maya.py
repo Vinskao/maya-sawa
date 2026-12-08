@@ -63,6 +63,17 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
         if not authorized(request):
             raise HTTPException(401, 'Invalid agent key')
 
+    @router.get('/presenter')
+    async def presenter(day: str | None = None):
+        """Today's reader and speech style, so the AI writer puts her own interjections into content (2026-12-08)."""
+        from datetime import date as _date
+        from ..services.market_presenters import presenter_style
+        try:
+            target = _date.fromisoformat(day) if day else clock().astimezone(ZoneInfo('Asia/Taipei')).date()
+        except ValueError as exc:
+            raise HTTPException(422, 'day must be YYYY-MM-DD') from exc
+        return presenter_style(target)
+
     @router.post('/proposals')
     async def submit(body: Submission):
         now = clock()
