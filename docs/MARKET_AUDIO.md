@@ -203,3 +203,10 @@ flowchart LR
 ## 2026-11-16 失敗通知
 
 語音工作結果為 `failed`（口播稿檢查或合成失敗）或 `budget_blocked`（月字元上限用完）時發 Telegram「每日精讀語音沒有產生」。重試中的工作（`retry`）不通知。YouTube 上傳失敗另有通知，見 `YOUTUBE_DAILY.md`。
+
+
+## 主播陳子晴（2026-12-08）
+
+- 陳子晴（id `chin`）接手原本 Maya 的中文日（一、三、五），用原 Maya 的中文聲音 `zh-CN-Xiaoqi:DragonHDFlashLatestNeural`；`Xiaoqi` 這個 voice 現在代表陳子晴。
+- Maya 只念日文版：陳子晴的日子另產一集 `daily-ja`，由 Maya 以 `ja-JP-NanamiNeural` 開場「キャスターのMayaです」。Uiobbeci 與 Duo 日沒有日文版。
+- YouTube 與 Learn 頁播 `reporterChin.mp4`；檔案還不存在時，YouTube 改用 logo（`podcast-cover.jpg`）靜態畫面，Learn 頁顯示 `陳子晴.png`。影片做好後用 push-people 上傳成 `reporterChin.mp4` 即自動生效（已上傳的 logo 版影片不會重傳）。

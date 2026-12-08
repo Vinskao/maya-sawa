@@ -11,35 +11,42 @@ with _SETTINGS_PATH.open(encoding='utf-8') as settings_file:
 PRESENTERS = {
     key: {**value, 'video_file': value['videoFile']}
     for key, value in _SETTINGS.items()
-    if key in {'maya', 'uiobbeci', 'duo'}
+    if key in {'maya', 'chin', 'uiobbeci', 'duo'}
 }
 WEEKLY_PRESENTER_IDS = tuple(_SETTINGS['weeklyPresenterIds'])
 
 
+def _japanese_speaker(presenter):
+    """Only Maya has a Japanese version; Chin's days add one read by Maya. Uiobbeci and Duo days are Chinese only."""
+    key = presenter.get('japaneseSpeaker')
+    return PRESENTERS[key] if key else None
+
+
 def presenter_for_day(day: date):
     presenter = PRESENTERS[WEEKLY_PRESENTER_IDS[day.weekday()]]
-    if not presenter.get('speaker'):
-        return presenter
-    speaker = PRESENTERS[presenter['speaker']]
-    return {**presenter, 'voice': speaker['voice'], 'japaneseVoice': speaker.get('japaneseVoice')}
+    speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
+    japanese = _japanese_speaker(speaker)
+    return {**presenter, 'voice': speaker['voice'], 'japaneseVoice': japanese['japaneseVoice'] if japanese else None}
 
 
 def presenter_greeting(presenter, language='zh'):
     """Opening line read before the script. Duo days are read by the speaker until Maya's part exists."""
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
     if language == 'ja':
+        speaker = _japanese_speaker(speaker) or speaker
         return f"おはようございます。キャスターの{speaker['name']}です。"
     return f"早安，我是主播{speaker['name']}。"
 
 
 def presenter_for_voice(voice: str | None):
-    return next((presenter for presenter in PRESENTERS.values() if voice and presenter.get('voice') == voice), PRESENTERS['maya'])
+    return next((presenter for presenter in PRESENTERS.values() if voice and presenter.get('voice') == voice), PRESENTERS['chin'])
 
 
 def public_presenter_settings():
     return {
+        'chin': {key: PRESENTERS['chin'][key] for key in ('id', 'name', 'nameEn', 'videoFile', 'imageFile', 'voice')},
         'maya': {'id': PRESENTERS['maya']['id'], 'name': PRESENTERS['maya']['name'],
-                 'videoFile': PRESENTERS['maya']['videoFile'], 'voice': PRESENTERS['maya']['voice']},
+                 'videoFile': PRESENTERS['maya']['videoFile'], 'voice': PRESENTERS['chin']['voice']},
         'uiobbeci': {'id': PRESENTERS['uiobbeci']['id'], 'name': PRESENTERS['uiobbeci']['name'],
                      'videoFile': PRESENTERS['uiobbeci']['videoFile'], 'voice': PRESENTERS['uiobbeci']['voice']},
         'duo': {key: PRESENTERS['duo'][key] for key in ('id', 'name', 'videoFile', 'speaker', 'mayaStatus')},

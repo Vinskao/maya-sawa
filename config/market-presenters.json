@@ -3,8 +3,16 @@
     "id": "maya",
     "name": "Maya",
     "videoFile": "reporterMaya.mp4",
-    "voice": "zh-CN-Xiaoqi:DragonHDFlashLatestNeural",
     "japaneseVoice": "ja-JP-NanamiNeural"
+  },
+  "chin": {
+    "id": "chin",
+    "name": "陳子晴",
+    "nameEn": "Chin",
+    "videoFile": "reporterChin.mp4",
+    "imageFile": "陳子晴.png",
+    "voice": "zh-CN-Xiaoqi:DragonHDFlashLatestNeural",
+    "japaneseSpeaker": "maya"
   },
   "uiobbeci": {
     "id": "uiobbeci",
@@ -19,5 +27,5 @@
     "speaker": "uiobbeci",
     "mayaStatus": "pending"
   },
-  "weeklyPresenterIds": ["maya", "duo", "maya", "uiobbeci", "maya", "uiobbeci", "duo"]
+  "weeklyPresenterIds": ["chin", "duo", "chin", "uiobbeci", "chin", "uiobbeci", "duo"]
 }

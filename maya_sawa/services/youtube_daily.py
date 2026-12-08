@@ -19,6 +19,7 @@ import httpx
 
 logger = logging.getLogger(__name__)
 PEOPLE = "https://tymultiverse.cc/images/people/"
+LOGO = "https://tymultiverse.cc/podcast-cover.jpg"  # shown for Chin until reporterChin.mp4 exists
 VIDEO_VERSION = "presenter-top-half-2"  # bump to re-upload episodes with a newer look
 MAX_CLIPS = 600
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -64,6 +65,7 @@ def clip_order(sequence_index: int) -> int:
 
 
 DUO_VOICES = ("duo:maya+uiobbeci", "test:duo", "duo:uiobbeci:maya-pending")
+MAYA_TEST_VOICES = ("maya", "test:maya")  # Maya has no Chinese voice now; kept for her numbered clips
 UIOBBECI_VOICES = ("zh-CN-XiaoyiNeural", "zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural", "test:uiobbeci")
 
 
@@ -73,14 +75,16 @@ def presenter_for_voice(voice: str) -> str:
         return "duo"
     if voice in UIOBBECI_VOICES:
         return "uiobbeci"
-    return "maya"  # Xiaoqi and any other stored voice
+    if voice in MAYA_TEST_VOICES:
+        return "maya"
+    return "chin"  # Xiaoqi (Chin since 2026-12-08) and any other stored voice
 
 
 def video_version(voice: str) -> str:
     """Recorded with each upload. Versions before 2026-11-16 treated every non-Duo voice as Maya, so Uiobbeci episodes carry their own
     tag and are uploaded again; Maya and Duo episodes were already right."""
     presenter = presenter_for_voice(voice)
-    return VIDEO_VERSION if presenter in ("maya", "duo") else f"{VIDEO_VERSION}-{presenter}"
+    return VIDEO_VERSION if presenter in ("maya", "duo", "chin") else f"{VIDEO_VERSION}-{presenter}"
 
 
 def clip_name(voice: str, sequence_index: int) -> str:
@@ -91,6 +95,8 @@ def clip_name(voice: str, sequence_index: int) -> str:
         return "reporterDuoUiobbeci.mp4"
     if presenter == "uiobbeci":
         return "reporterUiobbeci.mp4"
+    if presenter == "chin":
+        return "reporterChin.mp4"
     number = clip_order(sequence_index) + 1
     return f"reporter{'' if number == 1 else number}.mp4"
 
@@ -131,9 +137,18 @@ def ffmpeg_command(audio: str, playlist: str, out: str) -> list[str]:
             "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", out]
 
 
+def still_command(audio: str, image: str, out: str) -> list[str]:
+    """A still picture (the logo) under the narration, in the same 32:9 frame as the presenter videos."""
+    low_priority = ["nice", "-n", "19"] if shutil.which("nice") else []
+    return low_priority + ["ffmpeg", "-y", "-loop", "1", "-i", image, "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264",
+            "-preset", "ultrafast", "-tune", "stillimage", "-pix_fmt", "yuv420p", "-r", "30",
+            "-vf", "scale=1920:540:force_original_aspect_ratio=decrease,pad=1920:540:(ow-iw)/2:(oh-ih)/2:color=0x111111",
+            "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", out]
+
+
 def fetch_clip(name: str, http=None) -> bytes:
     with (http or httpx.Client(timeout=60, follow_redirects=True)) as client:
-        response = client.get(PEOPLE + name)
+        response = client.get(name if name.startswith("https://") else PEOPLE + name)
         response.raise_for_status()
         return response.content
 
@@ -146,6 +161,16 @@ def build_mp4(mp3: bytes, voice: str = "", fetch=fetch_clip, run=subprocess.run)
         total = probe_seconds(str(audio), run)
         if total <= 0:
             raise RuntimeError("could not read the narration length")
+        if presenter_for_voice(voice) == "chin":
+            try:
+                fetch(clip_name(voice, 0))
+            except Exception:  # his presenter video is not made yet: show the logo instead
+                image = Path(folder, "logo.jpg")
+                image.write_bytes(fetch(LOGO))
+                result = run(still_command(str(audio), str(image), str(out)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
+                if result.returncode != 0 or not out.exists() or out.stat().st_size == 0:
+                    raise RuntimeError("ffmpeg could not build the episode video")
+                return out.read_bytes()
         files, cache, covered, lines = {}, {}, 0.0, []
         for index in range(MAX_CLIPS):
             name = clip_name(voice, index)

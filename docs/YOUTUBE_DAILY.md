@@ -62,3 +62,10 @@ Uiobbeci 的集數以自己的版本標記（`presenter-top-half-2-uiobbeci`）�
 
 1. 用 `test_postgres_latest_video_stages_binary_in_bounded_writes` 先重現備份一次送出整支影片的問題。改為每次最多 1 MiB 寫入 PostgreSQL large object，再由資料庫在同一筆交易讀取物件、替換最新 MP4 並刪除暫存物件。交易失敗會保留上一次的備份。
 2. 執行 `poetry run python -m pytest tests/market/test_youtube_daily.py -q`。部署後檢查最新核准集數的影片 ID、備份日期及位元組數，並比對 PostgreSQL 日誌。備份故障時保留已記錄的影片 ID。
+
+
+## 主播陳子晴（2026-12-08）
+
+- 陳子晴（id `chin`）接手原本 Maya 的中文日（一、三、五），用原 Maya 的中文聲音 `zh-CN-Xiaoqi:DragonHDFlashLatestNeural`；`Xiaoqi` 這個 voice 現在代表陳子晴。
+- Maya 只念日文版：陳子晴的日子另產一集 `daily-ja`，由 Maya 以 `ja-JP-NanamiNeural` 開場「キャスターのMayaです」。Uiobbeci 與 Duo 日沒有日文版。
+- YouTube 與 Learn 頁播 `reporterChin.mp4`；檔案還不存在時，YouTube 改用 logo（`podcast-cover.jpg`）靜態畫面，Learn 頁顯示 `陳子晴.png`。影片做好後用 push-people 上傳成 `reporterChin.mp4` 即自動生效（已上傳的 logo 版影片不會重傳）。

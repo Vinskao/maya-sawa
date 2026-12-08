@@ -151,9 +151,9 @@ def test_daily_audio_opens_with_the_weekday_presenter_greeting_and_bills_it():
             return b'audio', 'audio/mpeg', voice
 
     worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=10000,
-                               daily_brief_day=lambda code: date(2026, 11, 9))  # Monday = Maya
+                               daily_brief_day=lambda code: date(2026, 11, 9))  # Monday = Chin (Maya's former Chinese day)
     assert worker.process_one() == 'ready'
-    assert seen == ['早安，我是主播Maya。今天市場的第一段內容。']
+    assert seen == ['早安，我是主播陳子晴。今天市場的第一段內容。']
     assert db.monthly_reserved_characters() == len(seen[0])
 
 

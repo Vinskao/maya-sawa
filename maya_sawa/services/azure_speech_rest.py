@@ -11,7 +11,7 @@ from .market_audio_text import split_speech_text
 from .market_presenters import PRESENTERS
 
 
-VOICE = PRESENTERS['maya']['voice']
+VOICE = PRESENTERS['chin']['voice']
 STYLES = {'angry', 'cheerful'}  # Azure speaking styles used for the narration tone (services/voice_tone.py)
 STYLE_DEGREE = '1.5'
 SUPPORTED_REGIONS = {'eastus', 'westeurope', 'southeastasia', 'chinanorth3'}

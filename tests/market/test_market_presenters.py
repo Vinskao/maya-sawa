@@ -5,21 +5,36 @@ from maya_sawa.services.market_presenters import presenter_greeting
 
 
 def test_greeting_names_the_presenter_of_that_weekday():
-    # Mon Maya, Tue duo (read by Uiobbeci until Maya's part exists), Thu Uiobbeci
-    assert presenter_greeting(presenter_for_day(date(2026, 11, 9))) == '早安，我是主播Maya。'
+    # Mon Chin, Tue duo (read by Uiobbeci until Maya's part exists), Thu Uiobbeci
+    assert presenter_greeting(presenter_for_day(date(2026, 11, 9))) == '早安，我是主播陳子晴。'
     assert presenter_greeting(presenter_for_day(date(2026, 11, 10))) == '早安，我是主播Uiobbeci。'
     assert presenter_greeting(presenter_for_day(date(2026, 11, 12))) == '早安，我是主播Uiobbeci。'
 
 
 def test_daily_presenter_schedule_and_media_are_centralized():
     assert [presenter_for_day(date(2026, 11, day))['id'] for day in range(2, 9)] == [
-        'maya', 'duo', 'maya', 'uiobbeci', 'maya', 'uiobbeci', 'duo'
+        'chin', 'duo', 'chin', 'uiobbeci', 'chin', 'uiobbeci', 'duo'
     ]
     assert PRESENTERS['maya']['video_file'] == 'reporterMaya.mp4'
     assert PRESENTERS['uiobbeci']['video_file'] == 'reporterUiobbeci.mp4'
     assert PRESENTERS['uiobbeci']['voice'] == 'zh-CN-XiaoyiNeural'
-    assert PRESENTERS['maya']['voice'] == 'zh-CN-Xiaoqi:DragonHDFlashLatestNeural'
+    assert PRESENTERS['chin']['voice'] == 'zh-CN-Xiaoqi:DragonHDFlashLatestNeural'
     assert presenter_for_day(date(2026, 11, 3))['voice'] == 'zh-CN-XiaoyiNeural'
     assert presenter_for_voice(PRESENTERS['uiobbeci']['voice'])['id'] == 'uiobbeci'
-    assert presenter_for_voice(None)['id'] == 'maya'
+    assert presenter_for_voice(None)['id'] == 'chin'
     assert public_presenter_settings()['weeklyPresenterIds'][1] == 'duo'
+
+
+def test_chin_reads_the_former_maya_chinese_days_and_maya_keeps_only_japanese():
+    xiaoqi = 'zh-CN-Xiaoqi:DragonHDFlashLatestNeural'
+    wednesday = presenter_for_day(date(2026, 12, 9))
+    assert wednesday['id'] == 'chin' and wednesday['voice'] == xiaoqi
+    assert wednesday['japaneseVoice'] == 'ja-JP-NanamiNeural'
+    assert presenter_greeting(wednesday) == '早安，我是主播陳子晴。'
+    assert presenter_greeting(wednesday, 'ja') == 'おはようございます。キャスターのMayaです。'
+    assert presenter_for_voice(xiaoqi)['id'] == 'chin' and presenter_for_voice(None)['id'] == 'chin'
+    assert PRESENTERS['chin']['video_file'] == 'reporterChin.mp4' and PRESENTERS['chin']['imageFile'] == '陳子晴.png'
+    assert not PRESENTERS['maya'].get('voice')
+    for day in (date(2026, 12, 8), date(2026, 12, 10)):  # Duo and Uiobbeci days have no Japanese
+        assert not presenter_for_day(day).get('japaneseVoice')
+    assert public_presenter_settings()['chin']['name'] == '陳子晴'

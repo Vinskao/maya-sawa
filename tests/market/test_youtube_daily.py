@@ -1,4 +1,5 @@
 """2026-11-16: approved daily readings go from the database's audio to YouTube, once each, with only the newest MP4 kept."""
+from pathlib import Path
 import json
 import shutil
 import subprocess
@@ -124,14 +125,14 @@ def test_clip_order_and_names_follow_the_learn_page_player():
     assert [yd.clip_order(i) for i in range(10)] == [0, 1, 2, 0, 3, 4, 0, 5, 6, 0]
     assert [yd.clip_name("maya", i) for i in range(4)] == ["reporter.mp4", "reporter2.mp4", "reporter3.mp4", "reporter.mp4"]
     assert yd.clip_name("duo:uiobbeci:maya-pending", 3) == "reporterDuoUiobbeci.mp4"
-    assert yd.fallback_clip("duo:uiobbeci:maya-pending") == "reporterDuo.mp4" and yd.fallback_clip("zh-CN-Xiaoqi:DragonHDFlashLatestNeural") == "reporter.mp4"
+    assert yd.fallback_clip("duo:uiobbeci:maya-pending") == "reporterDuo.mp4" and yd.fallback_clip("maya") == "reporter.mp4"
 
 
 def test_the_presenter_follows_the_stored_voice_exactly_like_the_learn_page():
     maya, uiobbeci, duo = "zh-CN-Xiaoqi:DragonHDFlashLatestNeural", "zh-CN-XiaoyiNeural", "duo:uiobbeci:maya-pending"
-    assert [yd.presenter_for_voice(v) for v in (maya, uiobbeci, duo, "zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural", "test:duo", "something-new")] ==         ["maya", "uiobbeci", "duo", "uiobbeci", "duo", "maya"]
+    assert [yd.presenter_for_voice(v) for v in (maya, uiobbeci, duo, "zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural", "test:duo", "something-new")] ==         ["chin", "uiobbeci", "duo", "uiobbeci", "duo", "chin"]
     assert {yd.clip_name(uiobbeci, i) for i in range(30)} == {"reporterUiobbeci.mp4"}   # never a Maya clip on a Uiobbeci episode
-    assert not {yd.clip_name(maya, i) for i in range(30)} & {"reporterUiobbeci.mp4", "reporterDuoUiobbeci.mp4", "reporterDuo.mp4"}
+    assert {yd.clip_name(maya, i) for i in range(30)} == {"reporterChin.mp4"}   # the Xiaoqi voice is Chin since 2026-12-08
     assert yd.fallback_clip(uiobbeci) is None
 
 
@@ -257,3 +258,30 @@ def test_a_slow_encode_gets_three_hours_before_it_is_abandoned():
 def test_after_a_failure_the_loop_waits_an_hour_instead_of_ten_minutes():
     assert yd.retry_delay_seconds(0) == 600
     assert yd.retry_delay_seconds(1) == 3600 and yd.retry_delay_seconds(5) == 3600
+
+
+CHIN = "zh-CN-Xiaoqi:DragonHDFlashLatestNeural"
+
+
+def test_chin_episodes_use_his_clip_and_the_logo_until_the_clip_exists():
+    assert yd.presenter_for_voice(CHIN) == "chin" and yd.presenter_for_voice("something-new") == "chin"
+    assert {yd.clip_name(CHIN, i) for i in range(30)} == {"reporterChin.mp4"}
+    assert yd.video_version(CHIN) == yd.VIDEO_VERSION   # former Maya uploads of this voice are not uploaded again
+    asked, commands = [], []
+
+    def fetch(name):
+        asked.append(name)
+        if name == "reporterChin.mp4":
+            raise RuntimeError("404")
+        return b"logo"
+
+    def run(cmd, **kw):
+        commands.append(cmd)
+        if cmd[0] == "ffprobe":
+            return SimpleNamespace(returncode=0, stdout="3")
+        Path(cmd[-1]).write_bytes(b"video")
+        return SimpleNamespace(returncode=0, stdout="")
+    assert yd.build_mp4(b"x", CHIN, fetch=fetch, run=run) == b"video"
+    assert asked == ["reporterChin.mp4", yd.LOGO]
+    encode = commands[-1]
+    assert "-loop" in encode and "-shortest" in encode and not {"concat"} & set(encode)
