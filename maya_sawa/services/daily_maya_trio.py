@@ -42,3 +42,26 @@ def timeline_voice(segments):
         marks.append(f'{speaker}@{start:.1f}')
         start += mp3_seconds(audio)
     return 'trio:' + ','.join(marks)
+
+
+def build_opening_prompt(names, personality, style, default):
+    maya, left, right = names
+    return (f"你是日本女主播 {maya}，正在錄每日市場節目的開場。\n"
+            f"她的個性（取自人物設定表）：{personality}\n說話風格：{style}\n"
+            f"請用日文寫一段 2 到 4 句的開場白：打招呼並自我介紹，介紹向かって左的{left}和右的{right}"
+            "（名字照原樣寫），最後說接下來由兩位用中文輪流解說。\n"
+            "每天的說法要自然變化，符合她的個性；不要提到任何市場數字或內容；不輕浮、不曖昧。\n"
+            f"參考範例（不要照抄）：{default}\n只輸出開場白本身。")
+
+
+def write_opening(default, names, personality, style, generate, max_chars=200):
+    """AI-written Japanese opening in Maya's voice; any failure or a draft missing a name falls back to default."""
+    try:
+        text = (generate(build_opening_prompt(names, personality, style, default)) or '').strip()
+    except Exception:
+        return default
+    text = ' '.join(text.split())
+    if (not text or len(text) > max_chars or not all(name in text for name in names)
+            or not re.search(r'[぀-ヿ]', text)):
+        return default
+    return text

@@ -236,6 +236,38 @@ def _translate_daily_audio_to_japanese(proposal_id, spoken_text):
                                       lambda prompt: gemini_summary(prompt, key, client),
                                       PRESENTERS['maya'].get('speechStyleJa'))
 
+def _sheet_personality(speaker):
+    """Personality from the sheet-synced people table, else the configured summary."""
+    from sqlalchemy import text as sql
+    try:
+        with market_dashboard_db.engine.connect() as connection:
+            row = connection.execute(sql('select personality from people where name = :name'),
+                                     {'name': speaker['name']}).first()
+        if row and row[0]:
+            return row[0]
+    except Exception:
+        logger.warning('People personality not readable; using the configured summary', exc_info=True)
+    return speaker.get('personality')
+
+
+def _trio_opening(trio, default):
+    """Maya's Japanese trio opening written by Gemini from her sheet personality; default on any failure."""
+    import httpx
+
+    from .services.daily_maya_trio import write_opening
+    from .services.market_presenters import PRESENTERS
+    from .services.news_digest import gemini_summary
+
+    key = os.getenv('GEMINI_API_KEY', '').strip()
+    if not key:
+        return default
+    maya = PRESENTERS[trio['opener']]
+    names = (maya['name'], PRESENTERS[trio['seats']['left']]['name'], PRESENTERS[trio['seats']['right']]['name'])
+    with httpx.Client(timeout=60) as client:
+        return write_opening(default, names, _sheet_personality(maya), maya.get('speechStyleJa'),
+                             lambda prompt: gemini_summary(prompt, key, client))
+
+
 def _presenter_tone(spoken_text, presenter):
     """Read the reader's personality from the sheet-synced people table, then let Gemini add her interjections."""
     import httpx
@@ -249,15 +281,7 @@ def _presenter_tone(spoken_text, presenter):
     key = os.getenv('GEMINI_API_KEY', '').strip()
     if not key or not speaker.get('speechStyle'):
         return spoken_text
-    personality = speaker.get('personality')
-    try:
-        with market_dashboard_db.engine.connect() as connection:
-            row = connection.execute(sql('select personality from people where name = :name'),
-                                     {'name': speaker['name']}).first()
-        if row and row[0]:
-            personality = row[0]
-    except Exception:
-        logger.warning('People personality not readable; using the configured summary', exc_info=True)
+    personality = _sheet_personality(speaker)
     with httpx.Client(timeout=60) as client:
         return add_presenter_tone(spoken_text, speaker['name'], personality, speaker['speechStyle'],
                                   lambda prompt: gemini_summary(prompt, key, client))
@@ -308,7 +332,7 @@ async def _start_market_audio_worker_if_configured():
                                eligible_daily_codes=_today_approved_daily_audio_ids,
                                daily_brief_day=_daily_brief_day,
                                tone_provider=voice_tone.current_tone,
-                               presenter_tone=_presenter_tone,
+                               presenter_tone=_presenter_tone, opening_writer=_trio_opening,
                                japanese_translator=_translate_daily_audio_to_japanese
                                if os.getenv('MARKET_AUDIO_JAPANESE_ENABLED') == 'true' else None)
     _market_audio_worker_task = asyncio.create_task(_market_audio_worker_loop(worker))

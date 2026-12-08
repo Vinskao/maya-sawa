@@ -46,3 +46,35 @@ def test_trio_episode_opens_in_japanese_then_alternates_voices():
             "select voice, spoken_text from maya_sawa_market_audio where product_type = 'daily'")).one()
     assert voice.startswith('trio:maya@0.0,chin@1.0,uiobbeci@2.0')
     assert spoken.startswith('おはようございます。キャスターのMayaです。')
+
+
+def test_opening_uses_ai_text_only_when_it_names_all_three():
+    from maya_sawa.services.daily_maya_trio import write_opening
+    names = ('Maya', '陳子晴', 'Uiobbeci')
+    good = 'さて、おはようございます。Mayaです。左に陳子晴さん、右にUiobbeciさん。ここからは中国語でどうぞ。'
+    assert write_opening('DEFAULT', names, '冷靜', 'style', lambda prompt: good) == good
+    assert write_opening('DEFAULT', names, '冷靜', 'style', lambda prompt: 'おはようございます。Mayaです。') == 'DEFAULT'
+    assert write_opening('DEFAULT', names, '冷靜', 'style', lambda prompt: 1 / 0) == 'DEFAULT'
+    prompts = []
+    write_opening('DEFAULT', names, '冷靜自律', 'です・ます調', lambda prompt: prompts.append(prompt) or '')
+    assert '冷靜自律' in prompts[0] and 'です・ます調' in prompts[0]
+
+
+def test_worker_passes_the_default_opening_to_the_ai_writer():
+    db = MarketAudioDatabase(create_engine('sqlite:///:memory:'))
+    db.enqueue('daily', '2026-12-09', 1, ('第一段' * 50 + '。') * 4)
+
+    class Provider:
+        @staticmethod
+        def billable_characters(text): return len(text)
+        def synthesize(self, text, voice=None, style=None): return b'x' * 6000, 'audio/mpeg', voice
+        def merge_parts(self, parts): return b''.join(parts)
+
+    seen = []
+    worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=100000,
+                               opening_writer=lambda trio, default: seen.append(default) or 'AIの開場です。')
+    assert worker.process_one() == 'ready'
+    assert seen[0].startswith('おはようございます。')
+    with db.engine.connect() as connection:
+        spoken = connection.execute(sql("select spoken_text from maya_sawa_market_audio where product_type = 'daily'")).scalar()
+    assert spoken.startswith('AIの開場です。')

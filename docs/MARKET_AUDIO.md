@@ -239,7 +239,8 @@ flowchart LR
 flowchart TD
   A["核准的中文稿"] --> B["split_turns：每段約 300 字以上，陳子晴、Uiobbeci 輪流"]
   B --> C["每段各自跑主播語助詞（各自的性格）"]
-  D["Maya 日文開場（固定句型）"] --> E["逐段合成：開場用日文聲音，其餘用各自的中文聲音"]
+  D0["人物設定表讀 Maya 個性 + speechStyleJa"] --> D["Gemini 寫 Maya 日文開場（缺名字或失敗就用固定句）"]
+  D --> E["逐段合成：開場用日文聲音，其餘用各自的中文聲音"]
   C --> E
   E --> F["ffmpeg 接成一支 MP3"]
   E --> G["依 48 kbps 算每段起點 → voice = trio:maya@0,chin@7.4,..."]
@@ -250,6 +251,7 @@ flowchart TD
 
 - 影片：`reporterTrioMaya.mp4`、`reporterTrio陳子晴.mp4`／`reporterTrio陳子晴2.mp4`（陳子晴每輪交替）、`reporterTrioUiobbeci.mp4`，封面 `reporterTrio.png`。設定在 `config/market-presenters.json` 的 `trio`。
 - 時間軸放在 `voice` 欄，不另加欄位；前端 `src/scripts/learn/trioPlayback.ts` 解析。
+- 三個人的個性都會讀：Maya 用在開場，陳子晴與 Uiobbeci 用在各自段落的語助詞。
 - 星期三仍另有 Maya 的日文完整版（`japaneseSpeaker: maya`），沿用原本流程。
 - YouTube 影片尚未依說話者切換。
 - 開發方法：`tests/test_daily_maya_trio.py`（分段、時間軸、worker 整合）、前端 `tests/learn/trioPlayback.test.ts`。

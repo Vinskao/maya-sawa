@@ -30,7 +30,7 @@ def audio_autogen_is_configured(environ=None):
 class MarketAudioWorker:
     def __init__(self, database, provider, max_attempts=3, enabled=False, monthly_char_limit=None,
                  daily_only=False, eligible_daily_codes=None, daily_brief_day=None, tone_provider=None,
-                 japanese_translator=None, presenter_tone=None):
+                 japanese_translator=None, presenter_tone=None, opening_writer=None):
         self.database = database
         self.provider = provider
         self.max_attempts = max_attempts
@@ -39,6 +39,7 @@ class MarketAudioWorker:
         self.eligible_daily_codes = eligible_daily_codes
         self.daily_brief_day = daily_brief_day
         self.japanese_translator = japanese_translator
+        self.opening_writer = opening_writer  # (trio, default opening) -> Maya's AI-written Japanese opening
         self.presenter_tone = presenter_tone  # (spoken_text, presenter) -> text with the presenter's interjections
         self.tone_provider = tone_provider  # () -> (tone, last session change); None keeps every episode in the normal voice
         configured_limit = monthly_char_limit if monthly_char_limit is not None else os.getenv('MARKET_AUDIO_MONTHLY_CHARACTER_LIMIT', '0')
@@ -85,7 +86,10 @@ class MarketAudioWorker:
             trio_turns = None
             if presenter and presenter['id'] == 'trio' and job['productType'] == 'daily':
                 # Maya opens in Japanese, then the seated presenters alternate; each turn gets its own tone pass.
-                trio_turns = [(presenter['opener'], trio_opening(PRESENTERS, presenter))]
+                opening = trio_opening(PRESENTERS, presenter)
+                if self.opening_writer:
+                    opening = self.opening_writer(presenter, opening)
+                trio_turns = [(presenter['opener'], opening)]
                 for speaker, text in split_turns(spoken_text, presenter['rotation']):
                     if self.presenter_tone:
                         text = self.presenter_tone(text, PRESENTERS[speaker])
