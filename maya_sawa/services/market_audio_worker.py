@@ -6,7 +6,8 @@ from datetime import date
 
 from ..databases.market_audio_db import AudioBudgetExceeded
 from .daily_maya_speech import InvalidSpokenTranscript, prepare_spoken_transcript
-from .market_presenters import presenter_for_day, presenter_greeting
+from .daily_maya_trio import split_turns, timeline_voice, trio_opening
+from .market_presenters import PRESENTERS, presenter_for_day, presenter_greeting
 
 logger = logging.getLogger(__name__)
 ESTIMATED_USD_PER_MILLION_CHARACTERS = 15.0
@@ -81,7 +82,16 @@ class MarketAudioWorker:
                     return 'ready'
                 title, transcript = self.japanese_translator(job['code'], spoken_text)
                 japanese = (f'{title}\n\n{transcript}', presenter_greeting(presenter, 'ja') + transcript)
-            if presenter:
+            trio_turns = None
+            if presenter and presenter['id'] == 'trio' and job['productType'] == 'daily':
+                # Maya opens in Japanese, then the seated presenters alternate; each turn gets its own tone pass.
+                trio_turns = [(presenter['opener'], trio_opening(PRESENTERS, presenter))]
+                for speaker, text in split_turns(spoken_text, presenter['rotation']):
+                    if self.presenter_tone:
+                        text = self.presenter_tone(text, PRESENTERS[speaker])
+                    trio_turns.append((speaker, text))
+                spoken_text = '\n\n'.join(text for _, text in trio_turns)
+            elif presenter:
                 # Added after the transcript check so the AI script never has to introduce the presenter.
                 # Second AI pass (after approval, after the Japanese translation of the clean script): the day's
                 # presenter's interjections. Falls back to the approved text on any failure.
@@ -120,7 +130,20 @@ class MarketAudioWorker:
                     options['style'] = tone
                 logger.warning('Market audio tone code=%s tone=%s taiex_last_session_change=%s', job['code'], tone, change)
             try:
-                audio, content_type, voice = self.provider.synthesize(spoken_text, **options)
+                if trio_turns:
+                    parts = []
+                    for speaker, text in trio_turns:
+                        opener = speaker == presenter['opener']
+                        turn_options = ({'voice': PRESENTERS[speaker]['japaneseVoice']} if opener
+                                        else {**options, 'voice': PRESENTERS[speaker]['voice']})
+                        part, content_type, _ = self.provider.synthesize(text, **turn_options)
+                        if not part or content_type != 'audio/mpeg':
+                            raise ValueError('Provider returned incomplete trio audio')
+                        parts.append((speaker, part))
+                    audio = self.provider.merge_parts([part for _, part in parts])
+                    voice = timeline_voice(parts)
+                else:
+                    audio, content_type, voice = self.provider.synthesize(spoken_text, **options)
             except TypeError as exc:
                 if presenter:
                     raise RuntimeError('Speech provider does not support presenter voice selection') from exc

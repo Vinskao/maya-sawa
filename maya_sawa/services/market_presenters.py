@@ -9,9 +9,9 @@ with _SETTINGS_PATH.open(encoding='utf-8') as settings_file:
     _SETTINGS = json.load(settings_file)
 
 PRESENTERS = {
-    key: {**value, 'video_file': value['videoFile']}
+    key: {**value, 'video_file': value.get('videoFile') or value.get('imageFile')}
     for key, value in _SETTINGS.items()
-    if key in {'maya', 'chin', 'uiobbeci', 'duo'}
+    if key in {'maya', 'chin', 'uiobbeci', 'duo', 'trio'}
 }
 WEEKLY_PRESENTER_IDS = tuple(_SETTINGS['weeklyPresenterIds'])
 
@@ -64,5 +64,6 @@ def public_presenter_settings():
         'uiobbeci': {'id': PRESENTERS['uiobbeci']['id'], 'name': PRESENTERS['uiobbeci']['name'],
                      'videoFile': PRESENTERS['uiobbeci']['videoFile'], 'voice': PRESENTERS['uiobbeci']['voice']},
         'duo': {key: PRESENTERS['duo'][key] for key in ('id', 'name', 'videoFile', 'speaker', 'mayaStatus')},
+        'trio': {key: PRESENTERS['trio'][key] for key in ('id', 'name', 'imageFile', 'opener', 'rotation', 'seats', 'videos')},
         'weeklyPresenterIds': list(WEEKLY_PRESENTER_IDS),
     }

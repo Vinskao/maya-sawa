@@ -34,10 +34,38 @@
     "japaneseSpeaker": "maya",
     "mayaStatus": "japanese"
   },
+  "trio": {
+    "id": "trio",
+    "name": "Maya & 陳子晴 & Uiobbeci",
+    "imageFile": "reporterTrio.png",
+    "speaker": "chin",
+    "japaneseSpeaker": "maya",
+    "opener": "maya",
+    "rotation": [
+      "chin",
+      "uiobbeci"
+    ],
+    "seats": {
+      "left": "chin",
+      "right": "uiobbeci"
+    },
+    "videos": {
+      "maya": [
+        "reporterTrioMaya.mp4"
+      ],
+      "chin": [
+        "reporterTrio陳子晴.mp4",
+        "reporterTrio陳子晴2.mp4"
+      ],
+      "uiobbeci": [
+        "reporterTrioUiobbeci.mp4"
+      ]
+    }
+  },
   "weeklyPresenterIds": [
     "chin",
     "duo",
-    "chin",
+    "trio",
     "uiobbeci",
     "chin",
     "uiobbeci",

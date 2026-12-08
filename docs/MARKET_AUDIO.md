@@ -230,3 +230,26 @@ flowchart LR
 - 程式：`services/daily_maya_tone.py`、`main._presenter_tone`、worker 的 `presenter_tone`。
 - 原稿存在資料庫與閱讀版都不變；語助詞只進語音。撰稿與審核不要自己加。
 - 新增主播：在 `config/market-presenters.json` 寫 `speechStyle`；性格以 sheet 為準。
+
+## 三人版（星期三，2026-12-08）
+
+星期三由 `trio` 主持：Maya 先用日文自我介紹並介紹左右兩位主播（左 陳子晴、右 Uiobbeci），說明接下來用中文解說，接著兩位主播輪流唸中文稿。
+
+```mermaid
+flowchart TD
+  A["核准的中文稿"] --> B["split_turns：每段約 300 字以上，陳子晴、Uiobbeci 輪流"]
+  B --> C["每段各自跑主播語助詞（各自的性格）"]
+  D["Maya 日文開場（固定句型）"] --> E["逐段合成：開場用日文聲音，其餘用各自的中文聲音"]
+  C --> E
+  E --> F["ffmpeg 接成一支 MP3"]
+  E --> G["依 48 kbps 算每段起點 → voice = trio:maya@0,chin@7.4,..."]
+  F --> H["存 maya_sawa_market_audio"]
+  G --> H
+  H --> I["Learn 頁依播放秒數切換說話者影片"]
+```
+
+- 影片：`reporterTrioMaya.mp4`、`reporterTrio陳子晴.mp4`／`reporterTrio陳子晴2.mp4`（陳子晴每輪交替）、`reporterTrioUiobbeci.mp4`，封面 `reporterTrio.png`。設定在 `config/market-presenters.json` 的 `trio`。
+- 時間軸放在 `voice` 欄，不另加欄位；前端 `src/scripts/learn/trioPlayback.ts` 解析。
+- 星期三仍另有 Maya 的日文完整版（`japaneseSpeaker: maya`），沿用原本流程。
+- YouTube 影片尚未依說話者切換。
+- 開發方法：`tests/test_daily_maya_trio.py`（分段、時間軸、worker 整合）、前端 `tests/learn/trioPlayback.test.ts`。

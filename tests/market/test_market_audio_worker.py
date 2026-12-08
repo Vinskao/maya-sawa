@@ -24,7 +24,7 @@ def test_worker_is_disabled_by_default_and_does_not_claim_or_spend():
 
 def test_bilingual_worker_only_saves_the_pair_after_both_voices_succeed():
     db = database()
-    day = '2026-12-09'  # Wednesday: Maya, the only presenter with a Japanese version.
+    day = '2026-12-07'  # Monday: Chin, with Maya's Japanese version.
     db.enqueue('daily', day, 1, '今天來談台灣市場。')
     calls = []
 

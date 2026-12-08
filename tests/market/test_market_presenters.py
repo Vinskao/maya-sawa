@@ -13,7 +13,7 @@ def test_greeting_names_the_presenter_of_that_weekday():
 
 def test_daily_presenter_schedule_and_media_are_centralized():
     assert [presenter_for_day(date(2026, 11, day))['id'] for day in range(2, 9)] == [
-        'chin', 'duo', 'chin', 'uiobbeci', 'chin', 'uiobbeci', 'duo'
+        'chin', 'duo', 'trio', 'uiobbeci', 'chin', 'uiobbeci', 'duo'
     ]
     assert PRESENTERS['maya']['video_file'] == 'reporterMaya.mp4'
     assert PRESENTERS['uiobbeci']['video_file'] == 'reporterUiobbeci.mp4'
@@ -27,7 +27,7 @@ def test_daily_presenter_schedule_and_media_are_centralized():
 
 def test_chin_reads_the_former_maya_chinese_days_and_maya_keeps_only_japanese():
     xiaoqi = 'zh-CN-Xiaoqi:DragonHDFlashLatestNeural'
-    wednesday = presenter_for_day(date(2026, 12, 9))
+    wednesday = presenter_for_day(date(2026, 12, 7))  # Monday (Wednesday became the trio day)
     assert wednesday['id'] == 'chin' and wednesday['voice'] == xiaoqi
     assert wednesday['japaneseVoice'] == 'ja-JP-NanamiNeural'
     assert presenter_greeting(wednesday) == '早安，我是主播陳子晴。'
@@ -46,3 +46,10 @@ def test_duo_days_read_chinese_by_uiobbeci_and_japanese_by_maya():
     assert tuesday['japaneseVoice'] == 'ja-JP-NanamiNeural'
     assert presenter_greeting(tuesday) == '早安，我是主播Uiobbeci。'
     assert presenter_greeting(tuesday, 'ja') == 'おはようございます。キャスターのMayaです。'
+
+
+def test_public_settings_expose_trio_videos_and_seats():
+    trio = public_presenter_settings()['trio']
+    assert trio['imageFile'] == 'reporterTrio.png'
+    assert trio['videos']['chin'] == ['reporterTrio陳子晴.mp4', 'reporterTrio陳子晴2.mp4']
+    assert trio['seats'] == {'left': 'chin', 'right': 'uiobbeci'}
