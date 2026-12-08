@@ -29,7 +29,7 @@ def audio_autogen_is_configured(environ=None):
 class MarketAudioWorker:
     def __init__(self, database, provider, max_attempts=3, enabled=False, monthly_char_limit=None,
                  daily_only=False, eligible_daily_codes=None, daily_brief_day=None, tone_provider=None,
-                 japanese_translator=None):
+                 japanese_translator=None, presenter_tone=None):
         self.database = database
         self.provider = provider
         self.max_attempts = max_attempts
@@ -38,6 +38,7 @@ class MarketAudioWorker:
         self.eligible_daily_codes = eligible_daily_codes
         self.daily_brief_day = daily_brief_day
         self.japanese_translator = japanese_translator
+        self.presenter_tone = presenter_tone  # (spoken_text, presenter) -> text with the presenter's interjections
         self.tone_provider = tone_provider  # () -> (tone, last session change); None keeps every episode in the normal voice
         configured_limit = monthly_char_limit if monthly_char_limit is not None else os.getenv('MARKET_AUDIO_MONTHLY_CHARACTER_LIMIT', '0')
         self.monthly_char_limit = int(configured_limit)
@@ -82,6 +83,10 @@ class MarketAudioWorker:
                 japanese = (f'{title}\n\n{transcript}', presenter_greeting(presenter, 'ja') + transcript)
             if presenter:
                 # Added after the transcript check so the AI script never has to introduce the presenter.
+                # Second AI pass (after approval, after the Japanese translation of the clean script): the day's
+                # presenter's interjections. Falls back to the approved text on any failure.
+                if job['productType'] == 'daily' and self.presenter_tone:
+                    spoken_text = self.presenter_tone(spoken_text, presenter)
                 spoken_text = presenter_greeting(presenter) + spoken_text
             character_counter = getattr(self.provider, 'billable_characters', None)
             if not callable(character_counter):

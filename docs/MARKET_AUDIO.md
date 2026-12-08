@@ -212,3 +212,21 @@ flowchart LR
 - YouTube 與 Learn 頁播 `reporter陳子晴.mp4`；檔案還不存在時，YouTube 改用 logo（`podcast-cover.jpg`）靜態畫面，Learn 頁顯示 `reporter陳子晴.png`。影片做好後用 push-people 上傳成 `reporter陳子晴.mp4` 即自動生效（已上傳的 logo 版影片不會重傳）。
 
 - **雙人日（2026-12-08 使用者決定）**：Maya 的段落用日文。雙人日 = Uiobbeci 念中文版，Maya 另念一集日文版（`daily-ja`，Nanami）；設定是 json `duo.japaneseSpeaker: maya`、`mayaStatus: japanese`。
+
+## 主播語助詞（2026-12-08）
+
+```mermaid
+flowchart LR
+  A["撰稿 routine 寫原始逐字稿"] --> B["審核核准"]
+  B --> C["語音 worker 取件"]
+  C --> D["日文版：Gemini 翻譯乾淨原稿（Maya 口吻）"]
+  C --> E["讀 people.personality（PeopleSystem sheet 同步）＋ speechStyle"]
+  E --> F["Gemini 只插入語助詞"]
+  F --> G{"原稿每字保留、順序不變、增幅≤25%、可朗讀？"}
+  G -- 是 --> H["Azure 合成"]
+  G -- 否 --> I["用原稿合成"]
+```
+
+- 程式：`services/daily_maya_tone.py`、`main._presenter_tone`、worker 的 `presenter_tone`。
+- 原稿存在資料庫與閱讀版都不變；語助詞只進語音。撰稿與審核不要自己加。
+- 新增主播：在 `config/market-presenters.json` 寫 `speechStyle`；性格以 sheet 為準。
