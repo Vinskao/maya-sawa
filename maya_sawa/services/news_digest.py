@@ -485,6 +485,10 @@ def find_stock_chip_sources(codes: list[str], as_of: date, key: str) -> str | No
     return text if text and len(text) <= 1600 else None
 
 
+REVIEW_MAX_CHARS = 3500
+REVIEW_CUT_NOTE = chr(10) + "（Gemini 回覆過長，已截斷）"
+
+
 def analyze_stock_chips(evidence: dict[str, str], as_of: date, key: str) -> str | None:
     import json
 
@@ -505,7 +509,16 @@ def analyze_stock_chips(evidence: dict[str, str], as_of: date, key: str) -> str 
     )
     with httpx.Client(timeout=25) as client:
         text = gemini_summary(prompt, key, client)
-    return text if text and len(text) <= 3500 else None
+    if not text:
+        return None
+    if len(text) <= REVIEW_MAX_CHARS:
+        return text
+    # Gemini often runs long; keep the whole lines that fit instead of silently dropping the review.
+    logger.warning("Gemini stock review truncated from %d characters", len(text))
+    room = REVIEW_MAX_CHARS - len(REVIEW_CUT_NOTE)
+    cut = text[:room]
+    cut = cut[:cut.rfind(chr(10))] if chr(10) in cut else cut
+    return cut.rstrip() + REVIEW_CUT_NOTE
 
 
 def digest_title(session: str, count: int) -> str:

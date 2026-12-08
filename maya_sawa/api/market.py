@@ -258,15 +258,34 @@ class StockChipSearchBody(BaseModel):
         return self
 
 
+_REVIEW_USAGE: dict[str, int] = {}
+
+
+def _take_review_slot() -> bool:
+    """Daily cap (Taipei day) on review calls, so one busy shift cannot use up the Gemini key shared with the news digest,
+    Telegram source search and AI visibility checks. Counted per pod; a restart starts the day again."""
+    limit = int(os.getenv("STOCK_REVIEW_DAILY_LIMIT", "40") or 40)
+    today = datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
+    for day in [d for d in _REVIEW_USAGE if d != today]:
+        del _REVIEW_USAGE[day]
+    if _REVIEW_USAGE.get(today, 0) >= limit:
+        return False
+    _REVIEW_USAGE[today] = _REVIEW_USAGE.get(today, 0) + 1
+    return True
+
+
 @router.post("/stock-chip-search")
 async def stock_chip_search(body: StockChipSearchBody, request: Request):
     """Find source leads or review supplied evidence without publishing anything."""
     _verify_agent_key(request)
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if body.evidence is not None:
-        from ..services.news_digest import analyze_stock_chips
+        from ..services import news_digest
 
-        analysis = await asyncio.to_thread(analyze_stock_chips, body.evidence, body.asOf, key) if key else None
+        if key and not _take_review_slot():
+            logger.warning("Stock review daily limit reached")
+            return {"status": "limited", "analysis": None}
+        analysis = await asyncio.to_thread(news_digest.analyze_stock_chips, body.evidence, body.asOf, key) if key else None
         return {"status": "ok" if analysis else "unavailable", "analysis": analysis}
     if not key:
         return {"status": "unavailable", "leads": None}

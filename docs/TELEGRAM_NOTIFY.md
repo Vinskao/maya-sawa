@@ -49,7 +49,7 @@ flowchart TD
 2. `POST /market/stock-chip-search` 由雲端代理附上既有 `X-Market-Agent-Key`，服務沿用部署環境的 `GEMINI_API_KEY`。整輪一次、最多兩個代號。回應僅供例程查原始資料，額度不足或沒有搜尋來源時沿用已核實數據，空欄標「無資料」。
 3. 通知每輪一則、內文目標 900 字元，每檔最多五行。超過傳送保護上限時保留完整前置行並標出省略，不切斷末尾來源連結。網站鈴鐺沿用原始通知內文。
 4. 用 `poetry run python -m pytest tests/automation/test_routine_prompts.py tests/automation/test_telegram_notify.py tests/market/test_stock_chip_search.py -q` 驗證兩班提示、Telegram 長度與來源連結、Gemini 無來源／無憑證回退。推送 `main` 後由例程讀取新版提示。等服務部署後檢查搜尋端點，再核對首則正式通知的日期、字數與入選依據。
-5. 日報寫入前以同一端點的 `evidence` 模式送出每檔已核對證據，一次最多兩檔。Gemini 用所附資料作第二意見，例程核對原文、採用或撤下推論，保留替代解釋與次日反證。缺 Gemini 時沿用同一取證規則，公開分析標註缺口。原本的 Google Search 模式用於 Telegram 找原始資料。
+5. 日報寫入前以同一端點的 `evidence` 模式送出每檔已核對證據，一次最多兩檔。Gemini 用所附資料作第二意見，例程核對原文、採用或撤下推論，保留替代解釋與次日反證。缺 Gemini 時沿用同一取證規則，公開分析標註缺口。原本的 Google Search 模式用於 Telegram 找原始資料。複核每日上限 `STOCK_REVIEW_DAILY_LIMIT`（預設 40，台北日、每個 pod 各自計數），超過回 `limited`，避免用光與新聞摘要等共用的 Gemini 額度。回覆超過 3500 字元時保留整行並標「已截斷」，同時寫警告日誌，不再整段捨棄。
 
 ## 排程 token 用量記錄（費用第二軸）
 - 排程（Claude Code 雲端 routine）可匯出 OpenTelemetry 指標：`POST /maya-sawa/otel/v1/metrics`（OTLP http/json）。
