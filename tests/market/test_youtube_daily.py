@@ -132,7 +132,7 @@ def test_the_presenter_follows_the_stored_voice_exactly_like_the_learn_page():
     maya, uiobbeci, duo = "zh-CN-Xiaoqi:DragonHDFlashLatestNeural", "zh-CN-XiaoyiNeural", "duo:uiobbeci:maya-pending"
     assert [yd.presenter_for_voice(v) for v in (maya, uiobbeci, duo, "zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural", "test:duo", "something-new")] ==         ["chin", "uiobbeci", "duo", "uiobbeci", "duo", "chin"]
     assert {yd.clip_name(uiobbeci, i) for i in range(30)} == {"reporterUiobbeci.mp4"}   # never a Maya clip on a Uiobbeci episode
-    assert {yd.clip_name(maya, i) for i in range(30)} == {"reporterChin.mp4"}   # the Xiaoqi voice is Chin since 2026-12-08
+    assert {yd.clip_name(maya, i) for i in range(30)} == {"reporter陳子晴.mp4"}   # the Xiaoqi voice is Chin since 2026-12-08
     assert yd.fallback_clip(uiobbeci) is None
 
 
@@ -265,13 +265,13 @@ CHIN = "zh-CN-Xiaoqi:DragonHDFlashLatestNeural"
 
 def test_chin_episodes_use_his_clip_and_the_logo_until_the_clip_exists():
     assert yd.presenter_for_voice(CHIN) == "chin" and yd.presenter_for_voice("something-new") == "chin"
-    assert {yd.clip_name(CHIN, i) for i in range(30)} == {"reporterChin.mp4"}
+    assert {yd.clip_name(CHIN, i) for i in range(30)} == {"reporter陳子晴.mp4"}
     assert yd.video_version(CHIN) == yd.VIDEO_VERSION   # former Maya uploads of this voice are not uploaded again
     asked, commands = [], []
 
     def fetch(name):
         asked.append(name)
-        if name == "reporterChin.mp4":
+        if name == "reporter陳子晴.mp4":
             raise RuntimeError("404")
         return b"logo"
 
@@ -282,6 +282,6 @@ def test_chin_episodes_use_his_clip_and_the_logo_until_the_clip_exists():
         Path(cmd[-1]).write_bytes(b"video")
         return SimpleNamespace(returncode=0, stdout="")
     assert yd.build_mp4(b"x", CHIN, fetch=fetch, run=run) == b"video"
-    assert asked == ["reporterChin.mp4", yd.LOGO]
+    assert asked == ["reporter陳子晴.mp4", yd.LOGO]
     encode = commands[-1]
     assert "-loop" in encode and "-shortest" in encode and not {"concat"} & set(encode)

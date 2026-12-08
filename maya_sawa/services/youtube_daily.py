@@ -16,10 +16,11 @@ import tempfile
 from pathlib import Path
 
 import httpx
+from urllib.parse import quote
 
 logger = logging.getLogger(__name__)
 PEOPLE = "https://tymultiverse.cc/images/people/"
-LOGO = "https://tymultiverse.cc/podcast-cover.jpg"  # shown for Chin until reporterChin.mp4 exists
+LOGO = "https://tymultiverse.cc/podcast-cover.jpg"  # shown for Chin until reporter陳子晴.mp4 exists
 VIDEO_VERSION = "presenter-top-half-2"  # bump to re-upload episodes with a newer look
 MAX_CLIPS = 600
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -96,7 +97,7 @@ def clip_name(voice: str, sequence_index: int) -> str:
     if presenter == "uiobbeci":
         return "reporterUiobbeci.mp4"
     if presenter == "chin":
-        return "reporterChin.mp4"
+        return "reporter陳子晴.mp4"  # reporter{name}, as uploaded with push-people
     number = clip_order(sequence_index) + 1
     return f"reporter{'' if number == 1 else number}.mp4"
 
@@ -148,7 +149,7 @@ def still_command(audio: str, image: str, out: str) -> list[str]:
 
 def fetch_clip(name: str, http=None) -> bytes:
     with (http or httpx.Client(timeout=60, follow_redirects=True)) as client:
-        response = client.get(name if name.startswith("https://") else PEOPLE + name)
+        response = client.get(name if name.startswith("https://") else PEOPLE + quote(name))
         response.raise_for_status()
         return response.content
 

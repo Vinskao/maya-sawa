@@ -9,8 +9,8 @@
     "id": "chin",
     "name": "陳子晴",
     "nameEn": "Chin",
-    "videoFile": "reporterChin.mp4",
-    "imageFile": "陳子晴.png",
+    "videoFile": "reporter陳子晴.mp4",
+    "imageFile": "reporter陳子晴.png",
     "voice": "zh-CN-Xiaoqi:DragonHDFlashLatestNeural",
     "japaneseSpeaker": "maya"
   },
