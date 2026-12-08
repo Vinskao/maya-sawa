@@ -24,7 +24,7 @@ def test_worker_is_disabled_by_default_and_does_not_claim_or_spend():
 
 def test_bilingual_worker_only_saves_the_pair_after_both_voices_succeed():
     db = database()
-    day = '2026-12-08'  # Duo slot uses Uiobbeci in both languages.
+    day = '2026-12-09'  # Wednesday: Maya, the only presenter with a Japanese version.
     db.enqueue('daily', day, 1, '今天來談台灣市場。')
     calls = []
 
@@ -42,12 +42,34 @@ def test_bilingual_worker_only_saves_the_pair_after_both_voices_succeed():
     assert worker.process_one() == 'retry'
     assert db.list_ready() == []
     assert worker.process_one() == 'ready'
-    assert calls[2][0] == 'zh-CN-XiaoyiNeural'
-    assert calls[3] == ('ja-JP-AoiNeural', 'おはようございます。キャスターのUiobbeciです。今日は台湾市場についてお話しします。')
+    assert calls[2][0] == 'zh-CN-Xiaoqi:DragonHDFlashLatestNeural'
+    assert calls[3] == ('ja-JP-NanamiNeural', 'おはようございます。キャスターのMayaです。今日は台湾市場についてお話しします。')
     items = db.list_ready()
     assert {item['productType'] for item in items} == {'daily', 'daily-ja'}
     assert len({item['createdAt'] for item in items}) == 1
     assert db.monthly_reserved_characters() == sum(len(text) for _, text in calls)
+
+
+def test_only_maya_days_get_a_japanese_episode():
+    for day, voice in (('2026-12-10', 'zh-CN-XiaoyiNeural'), ('2026-12-08', 'zh-CN-XiaoyiNeural')):  # Uiobbeci, Duo
+        db = database()
+        db.enqueue('daily', day, 1, '今天來談台灣市場。')
+        calls = []
+
+        class Provider:
+            billable_characters = staticmethod(len)
+
+            def synthesize(self, text, *, voice, **options):
+                calls.append(voice)
+                return b'audio', 'audio/mpeg', voice
+
+        def translator(code, text):
+            raise AssertionError('only Maya days are translated')
+
+        worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=10000, japanese_translator=translator)
+        assert worker.process_one() == 'ready'
+        assert calls == [voice]
+        assert {item['productType'] for item in db.list_ready()} == {'daily'}
 
 
 def test_daily_autogen_worker_never_claims_macro_or_stock_jobs():

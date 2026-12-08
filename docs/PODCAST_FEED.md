@@ -50,7 +50,7 @@ flowchart LR
 4. 公開資訊要使用者確認：頻道名稱、擁有者 Email（會公開）、封面、簡介與免責聲明。
 5. 部署後驗證順序：`/podcast.xml` 回 200 與 `application/rss+xml` -> 用 RSS 驗證工具檢查 -> 單集音檔 `Content-Length` 與 `Range` 正常 -> 才到 Spotify for Creators 提交 feed（需要使用者本人登入、接受條款、貼上寄到擁有者信箱的 8 位驗證碼）。
 6. 之後每集不需要任何動作；若 Spotify 沒出現新單集，先看 feed 是否列出該集（核准 + 音檔完成），再看 Spotify for Creators 的 feed 狀態。
-7. 雙語由 `MARKET_AUDIO_JAPANESE_ENABLED` 控制，使用現有 `GEMINI_API_KEY` 和 Azure Speech Secret。譯稿檢查通過後，在同一工作內預留雙語字元，跟盤前語音共用每月 200,000 字元上限。Maya 使用 Nanami，Uiobbeci 使用 Aoi，Duo 沿用既有 Uiobbeci 分工。語氣樣式沿用中文版本的規則。
+7. 雙語由 `MARKET_AUDIO_JAPANESE_ENABLED` 控制，使用現有 `GEMINI_API_KEY` 和 Azure Speech Secret。譯稿檢查通過後，在同一工作內預留雙語字元，跟盤前語音共用每月 200,000 字元上限。**只有 Maya 的日子（週一、三、五）產日文版**，用 `ja-JP-NanamiNeural`；Uiobbeci 與 Duo 的日子只有中文（2026-12-08 使用者決定）。
 8. 先部署前端 `daily-ja` 音檔代理，再讓後端產生雙語。兩份 TTS 成功後在同一筆資料庫交易寫入，單邊失敗依現有重試和失敗通知處理。下一份正式核准稿產生後，驗證 RSS 同時列出兩個 GUID、相同 `pubDate`，兩條 enclosure 可下載且支援 Range。
 
 ## 測試

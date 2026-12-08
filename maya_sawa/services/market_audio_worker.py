@@ -72,9 +72,8 @@ class MarketAudioWorker:
             presenter = presenter_for_day(brief_day) if brief_day else None
             identifier = (job['productType'], job['code'], job['revision'])
             japanese = None
-            if job['productType'] == 'daily' and self.japanese_translator:
-                if not presenter:
-                    raise ValueError('Bilingual daily audio requires the approved episode date')
+            # Only Maya has a Japanese version; Uiobbeci and Duo days stay Chinese only.
+            if job['productType'] == 'daily' and self.japanese_translator and presenter and presenter['id'] == 'maya':
                 if self.database.voice('daily-ja', job['code'], job['revision']):
                     # The pair was committed before the worker recorded the final job status.
                     self.database.finish_job(*identifier, 'ready')

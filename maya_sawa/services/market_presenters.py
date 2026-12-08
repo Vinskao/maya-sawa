@@ -21,7 +21,7 @@ def presenter_for_day(day: date):
     if not presenter.get('speaker'):
         return presenter
     speaker = PRESENTERS[presenter['speaker']]
-    return {**presenter, 'voice': speaker['voice'], 'japaneseVoice': speaker['japaneseVoice']}
+    return {**presenter, 'voice': speaker['voice'], 'japaneseVoice': speaker.get('japaneseVoice')}
 
 
 def presenter_greeting(presenter, language='zh'):

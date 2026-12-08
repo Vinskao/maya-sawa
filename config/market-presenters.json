@@ -10,8 +10,7 @@
     "id": "uiobbeci",
     "name": "Uiobbeci",
     "videoFile": "reporterUiobbeci.mp4",
-    "voice": "zh-CN-XiaoyiNeural",
-    "japaneseVoice": "ja-JP-AoiNeural"
+    "voice": "zh-CN-XiaoyiNeural"
   },
   "duo": {
     "id": "duo",
