@@ -206,7 +206,7 @@ def test_real_ffmpeg_plays_the_presenter_clips_in_order_under_the_audio(tmp_path
         subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=gray:s=640x480:d=2:r=15", "-pix_fmt", "yuv420p", str(out)], capture_output=True, check=True)
         return out.read_bytes()
     mp4 = yd.build_mp4(mp3.read_bytes(), "maya", fetch=clip)
-    assert asked == ["reporter.mp4", "reporter2.mp4", "reporter3.mp4"]      # 3 x 2 s covers the 5 s narration, in the site's order
+    assert asked == ["reporter.mp4", "reporter2.mp4"]      # each 2 s clip plays forward and back (4 s): two cover 5 s, in the site's order
     (tmp_path / "o.mp4").write_bytes(mp4)
     probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height", "-of", "json", str(tmp_path / "o.mp4")],
                            capture_output=True, text=True).stdout
@@ -285,3 +285,26 @@ def test_chin_episodes_use_his_clip_and_the_logo_until_the_clip_exists():
     assert asked == ["reporter陳子晴.mp4", yd.LOGO]
     encode = commands[-1]
     assert "-loop" in encode and "-shortest" in encode and not {"concat"} & set(encode)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+def test_each_clip_plays_forward_then_backward_like_the_learn_page(tmp_path):
+    # 2026-12-08: the Learn page plays every clip forward, then in reverse, then the next clip; YouTube jumped instead.
+    mp3 = tmp_path / "t.mp3"
+    subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", str(mp3)], capture_output=True, check=True)
+
+    def clip(name):  # brightness rises over 2 s: dark first frame, bright last frame
+        out = tmp_path / "src.mp4"
+        subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=black:s=320x180:d=2:r=15", "-vf", "geq=lum='T*120':cb=128:cr=128",
+                        "-pix_fmt", "yuv420p", str(out)], capture_output=True, check=True)
+        return out.read_bytes()
+    (tmp_path / "o.mp4").write_bytes(yd.build_mp4(mp3.read_bytes(), CHIN, fetch=clip))
+
+    def brightness(at):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(at), "-i", str(tmp_path / "o.mp4"), "-frames:v", "1", "-f", "rawvideo",
+                              "-pix_fmt", "gray", "-"], capture_output=True).stdout
+        return sum(raw) / len(raw)
+    start, turn, after_end, back = brightness(0.1), brightness(1.9), brightness(2.1), brightness(2.9)
+    assert turn > start + 60
+    assert after_end > turn - 30            # right after the end it is still bright: no jump back to the dark first frame
+    assert back < turn - 40                 # and then it darkens smoothly as the clip runs backward

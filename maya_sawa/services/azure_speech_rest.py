@@ -1,5 +1,6 @@
 """Azure Speech REST adapter. It is opt-in and reads credentials only from process env."""
 from html import escape
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -46,6 +47,19 @@ def merge_mp3_parts(parts, ffmpeg=None):
     return merged
 
 
+# 長 is zhang3 (grow, elder, head of) in these words but the Chinese voices often read it chang2 (long): the 12/04 episode
+# read 營收成長 as "chéng cháng". Only these words are pinned; 長線、長期、長度 stay with the voice.
+ZHANG_WORDS = ("成長", "增長", "生長", "助長", "消長", "年長", "長大", "長輩", "長官", "董事長", "執行長", "財務長", "營運長",
+               "技術長", "部長", "院長", "市長", "局長", "處長", "社長", "校長", "家長", "首長", "組長", "總長", "會長", "署長")
+_ZHANG = re.compile("|".join(sorted(ZHANG_WORDS, key=len, reverse=True)))
+_PINNED_ZHANG = '<phoneme alphabet="sapi" ph="zhang 3">長</phoneme>'
+
+
+def pin_pronunciation(escaped: str) -> str:
+    """Pin 長 to zhang3 inside the zhang words of already XML-escaped Chinese text."""
+    return _ZHANG.sub(lambda m: m.group(0).replace("長", _PINNED_ZHANG), escaped)
+
+
 class AzureSpeechRestProvider:
     def __init__(self, environ=None, opener=None, timeout=30, chunk_limit=2000,
                  min_request_interval=3.1, sleep=time.sleep, monotonic=time.monotonic,
@@ -90,6 +104,7 @@ class AzureSpeechRestProvider:
             raise ValueError('Speech voice is invalid')
         chunks = split_speech_text(text, self.chunk_limit)
         locale = 'ja-JP' if voice.startswith('ja-JP-') else 'zh-CN'
+        speak = (lambda chunk: escape(chunk, quote=False)) if locale == 'ja-JP' else (lambda chunk: pin_pronunciation(escape(chunk, quote=False)))
         audio_parts = []
         for chunk in chunks:
             if self.last_request_at is not None and self.min_request_interval > 0:
@@ -100,12 +115,12 @@ class AzureSpeechRestProvider:
                 ssml = (
                     f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="{locale}">'
                     f'<voice name="{escape(voice, quote=True)}"><mstts:express-as style="{style}" styledegree="{STYLE_DEGREE}">'
-                    f'{escape(chunk, quote=False)}</mstts:express-as></voice></speak>'
+                    f'{speak(chunk)}</mstts:express-as></voice></speak>'
                 )
             else:
                 ssml = (
                     f'<speak version="1.0" xml:lang="{locale}">'
-                    f'<voice name="{escape(voice, quote=True)}">{escape(chunk, quote=False)}</voice>'
+                    f'<voice name="{escape(voice, quote=True)}">{speak(chunk)}</voice>'
                     '</speak>'
                 )
             request = urllib.request.Request(

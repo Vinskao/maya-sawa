@@ -147,6 +147,14 @@ def still_command(audio: str, image: str, out: str) -> list[str]:
             "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", out]
 
 
+def pingpong_command(clip: str, out: str) -> list[str]:
+    """The clip forward, then backward, exactly as the Learn page plays it (marketAudioPlayback.ts reverseFrame): the next
+    clip starts from the first frame the reverse ends on, so nothing jumps. Clips are a few seconds; reverse buffers them."""
+    low_priority = ["nice", "-n", "19"] if shutil.which("nice") else []
+    return low_priority + ["ffmpeg", "-y", "-i", clip, "-filter_complex", "[0:v]split[f][b];[b]reverse[r];[f][r]concat=n=2:v=1:a=0[v]",
+            "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-r", "30", out]
+
+
 def fetch_clip(name: str, http=None) -> bytes:
     with (http or httpx.Client(timeout=60, follow_redirects=True)) as client:
         response = client.get(name if name.startswith("https://") else PEOPLE + quote(name))
@@ -184,9 +192,13 @@ def build_mp4(mp3: bytes, voice: str = "", fetch=fetch_clip, run=subprocess.run)
                         raise RuntimeError(f"presenter clip {name or clip_name(voice, index)} is unavailable and has no fallback")
                     data = fetch(name) if name not in cache else cache[name]
                 cache[name] = data
-                path = Path(folder, name)
+                path = Path(folder, f"clip{len(files)}.mp4")  # ASCII names: ffmpeg and the playlist on every platform
                 path.write_bytes(data)
-                files[name] = (str(path), probe_seconds(str(path), run))
+                played = Path(folder, f"clip{len(files)}-pingpong.mp4")
+                result = run(pingpong_command(str(path), str(played)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
+                if result.returncode != 0 or not played.exists() or played.stat().st_size == 0:
+                    raise RuntimeError(f"presenter clip {name} could not be played backward")
+                files[name] = (str(played), probe_seconds(str(played), run))
             path, seconds = files[name]
             if seconds <= 0:
                 raise RuntimeError(f"presenter clip {name} has no length")

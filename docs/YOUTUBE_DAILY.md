@@ -69,3 +69,9 @@ Uiobbeci 的集數以自己的版本標記（`presenter-top-half-2-uiobbeci`）�
 - 陳子晴（id `chin`）接手原本 Maya 的中文日（一、三、五），用原 Maya 的中文聲音 `zh-CN-Xiaoqi:DragonHDFlashLatestNeural`；`Xiaoqi` 這個 voice 現在代表陳子晴。
 - Maya 只念日文版：陳子晴的日子另產一集 `daily-ja`，由 Maya 以 `ja-JP-NanamiNeural` 開場「キャスターのMayaです」。Uiobbeci 與 Duo 日沒有日文版。
 - YouTube 與 Learn 頁播 `reporter陳子晴.mp4`；檔案還不存在時，YouTube 改用 logo（`podcast-cover.jpg`）靜態畫面，Learn 頁顯示 `reporter陳子晴.png`。影片做好後用 push-people 上傳成 `reporter陳子晴.mp4` 即自動生效（已上傳的 logo 版影片不會重傳）。
+
+
+## 片段正放、倒放（2026-12-08）與「長」的讀音
+
+- YouTube 影片與 Learn 頁同一種接法：每段片段先正放、再倒放，然後接下一段（`pingpong_command`），不會跳回第一格。`VIDEO_VERSION` 刻意沒改，已上傳的影片不會自動重傳；要換新接法的集數得手動重傳。
+- 中文語音把「成長」唸成 chéng cháng：`azure_speech_rest.pin_pronunciation` 在 SSML 裡把「成長、增長、董事長、執行長…」的「長」標成 `zhang 3`（`<phoneme alphabet="sapi">`，HD 聲音也接受）；長線、長期不動。日文不套用。遇到新的誤讀詞，加進 `ZHANG_WORDS` 並補測試。

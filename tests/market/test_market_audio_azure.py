@@ -102,3 +102,34 @@ def test_long_text_is_split_under_request_limit_without_losing_any_content(monke
     from html import unescape
     assert unescape(inner_text) == source
     assert audio == b''.join(f'part-{index}|'.encode() for index in range(1, len(chunks) + 1))
+
+
+def test_zhang_words_are_read_zhang_not_chang():
+    # 2026-12-08: the 12/04 episode read 營收成長 as "chéng cháng". 長 meaning grow/elder is pinned to zhang3;
+    # 長 meaning long (長線, 長期) is left to the voice.
+    from maya_sawa.services.azure_speech_rest import pin_pronunciation
+    pinned = '<phoneme alphabet="sapi" ph="zhang 3">長</phoneme>'
+    assert pin_pronunciation('營收成長沒有，高成長不是') == f'營收成{pinned}沒有，高成{pinned}不是'
+    assert pin_pronunciation('董事長與執行長、年增長') == f'董事{pinned}與執行{pinned}、年增{pinned}'
+    assert pin_pronunciation('人工智慧長線，長期持有') == '人工智慧長線，長期持有'
+    assert pin_pronunciation('A &amp; B') == 'A &amp; B'
+
+
+def test_pinned_pronunciation_goes_into_chinese_ssml_only(monkeypatch):
+    monkeypatch.setenv('MARKET_AUDIO_AZURE_ENABLED', 'true')
+    monkeypatch.setenv('AZURE_SPEECH_KEY', 'k')
+    monkeypatch.setenv('MARKET_AUDIO_SPEECH_REGION', 'eastus')
+    bodies = []
+
+    def fake_urlopen(request, timeout):
+        bodies.append(request.data.decode())
+        class Response:
+            headers = {'Content-Type': 'audio/mpeg'}
+            def read(self): return b'mp3'
+            def __enter__(self): return self
+            def __exit__(self, *args): return None
+        return Response()
+    monkeypatch.setattr('maya_sawa.services.azure_speech_rest.urllib.request.urlopen', fake_urlopen)
+    AzureSpeechRestProvider().synthesize('營收成長')
+    AzureSpeechRestProvider().synthesize('成長', voice='ja-JP-NanamiNeural')
+    assert 'ph="zhang 3"' in bodies[0] and 'phoneme' not in bodies[1]
