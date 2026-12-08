@@ -19,6 +19,8 @@ class MarketAudio(Base):
     content_type = Column(Text, nullable=False)
     voice = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False)
+    # Exactly what was read aloud (greeting + presenter interjections); source_text stays the approved script.
+    spoken_text = Column(Text)
 
 
 class MarketAudioJob(Base):
@@ -46,6 +48,9 @@ class MarketAudioDatabase:
         self.sessions = sessionmaker(bind=engine) if engine else None
         if engine:
             Base.metadata.create_all(engine)
+            if engine.dialect.name == 'postgresql':
+                with engine.begin() as connection:
+                    connection.execute(text('ALTER TABLE maya_sawa_market_audio ADD COLUMN IF NOT EXISTS spoken_text TEXT'))
 
     def acquire_worker_lock(self):
         """Hold one PostgreSQL session advisory lock to prevent multi-pod F0 workers."""
@@ -69,15 +74,17 @@ class MarketAudioDatabase:
         finally:
             connection.close()
 
-    def save(self, product_type, code, revision, text, audio, content_type, voice):
-        self.save_many([(product_type, code, revision, text, audio, content_type, voice)])
+    def save(self, product_type, code, revision, text, audio, content_type, voice, spoken_text=None):
+        self.save_many([(product_type, code, revision, text, audio, content_type, voice, spoken_text)])
 
     def save_many(self, recordings):
         if not self.sessions:
             raise RuntimeError('Audio database unavailable')
         created_at = datetime.now(timezone.utc)
         with self.sessions.begin() as session:
-            for product_type, code, revision, source, audio, content_type, voice in recordings:
+            for recording in recordings:
+                product_type, code, revision, source, audio, content_type, voice = recording[:7]
+                spoken = recording[7] if len(recording) > 7 else None
                 if not source or not audio or revision < 1:
                     raise ValueError('Complete text and nonempty audio are required')
                 existing = session.get(MarketAudio, (product_type, code, revision))
@@ -88,7 +95,8 @@ class MarketAudioDatabase:
                     continue
                 session.add(MarketAudio(product_type=product_type, code=code, revision=revision,
                                         source_text=source, source_sha256=digest, audio_data=audio,
-                                        content_type=content_type, voice=voice, created_at=created_at))
+                                        content_type=content_type, voice=voice, created_at=created_at,
+                                        spoken_text=spoken))
 
     def japanese_podcast_scripts(self, codes):
         if not codes:

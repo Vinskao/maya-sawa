@@ -280,7 +280,7 @@ flowchart LR
 flowchart LR
   A[GPT 或 Claude 備援撰稿] --> B[POST proposals]
   B --> C{名詞說明檢查 daily_maya_glossary}
-  C -->|第一次提到金融壓力指數 折現率 實質利率 淨流動性 高收益債利差 一百字內沒說明| D[422 並附範例句]
+  C -->|第一次提到金融壓力指數 折現率 實質利率 高收益債利差 一百字內沒說明| D[422 並附範例句]
   C -->|通過| E[Claude 審核]
   E --> F{稿中每場事件都在 events 清單?}
   F -->|否| G[rejected 並寫明哪一場找不到來源]

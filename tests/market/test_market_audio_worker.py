@@ -157,6 +157,29 @@ def test_daily_audio_opens_with_the_weekday_presenter_greeting_and_bills_it():
     assert db.monthly_reserved_characters() == len(seen[0])
 
 
+def test_toned_spoken_text_is_stored_beside_the_approved_script():
+    db = database()
+    brief_id = 'a1e3f5d0-7401-46e9-a110-a20261109002'
+    db.enqueue('daily', brief_id, 1, '今天市場的第一段內容。')
+
+    class Provider:
+        @staticmethod
+        def billable_characters(text): return len(text)
+        def synthesize(self, text, voice=None):
+            return b'audio', 'audio/mpeg', voice
+
+    worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=10000,
+                               daily_brief_day=lambda code: date(2026, 11, 9),
+                               presenter_tone=lambda text, presenter: '嗯，' + text)
+    assert worker.process_one() == 'ready'
+    from sqlalchemy import text as sql
+    with db.engine.connect() as connection:
+        source, spoken = connection.execute(sql(
+            "select source_text, spoken_text from maya_sawa_market_audio where code = :c"), {'c': brief_id}).one()
+    assert source == '今天市場的第一段內容。'
+    assert spoken == '早安，我是主播陳子晴。嗯，今天市場的第一段內容。'
+
+
 def test_autogen_requires_two_explicit_flags_credential_region_and_monthly_cap():
     base = {'MARKET_AUDIO_AUTOGEN_ENABLED': 'true', 'MARKET_AUDIO_AZURE_ENABLED': 'true',
             'AZURE_SPEECH_KEY': 'secret', 'MARKET_AUDIO_SPEECH_REGION': 'eastus',

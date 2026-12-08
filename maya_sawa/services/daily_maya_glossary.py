@@ -6,6 +6,7 @@ terms appears, the script must say in a sentence what it measures and which way 
 """
 import re
 
+# 淨流動性 removed 2026-12-08: the owner finds the daily explanation repetitive; it is a familiar term now.
 WINDOW = 110  # characters after the first mention in which an explanation has to start
 
 # term -> (words that signal an explanation follows, an example sentence shown to the writer)
@@ -16,8 +17,6 @@ GLOSSARY: dict[str, tuple[tuple[str, ...], str]] = {
               "折現率是把公司未來賺的錢換算成今天價值時用的利率，利率越高，股票今天的合理價格越低；要寫清楚指的是哪個利率，例如十年期實質利率"),
     "實質利率": (("扣掉", "扣除", "通膨", "物價"),
               "實質利率是名目利率扣掉通膨預期後真正的資金成本"),
-    "淨流動性": (("聯準會", "扣掉", "扣除", "市場上", "可動用", "可用"),
-              "淨流動性是市場上實際可動用的美元資金，大約是聯準會資產負債表扣掉財政部帳戶與隔夜逆回購"),
     "高收益債利差": (("風險較高", "垃圾債", "信用風險", "比公債", "多付", "額外"),
                 "高收益債利差是風險較高的公司債殖利率比公債多出的部分，越大代表市場越擔心違約"),
 }

@@ -10,7 +10,7 @@ def terms(text):
 
 
 def test_the_reading_that_confused_the_listener_is_flagged_term_by_term():
-    assert set(terms(SPOKEN_AS_PUBLISHED_ON_1116)) == {"金融壓力指數", "折現率", "實質利率", "淨流動性", "高收益債利差"}
+    assert set(terms(SPOKEN_AS_PUBLISHED_ON_1116)) == {"金融壓力指數", "折現率", "實質利率", "高收益債利差"}  # 淨流動性 no longer explained (2026-12-08)
 
 
 def test_a_plain_explanation_right_after_the_first_mention_passes():
