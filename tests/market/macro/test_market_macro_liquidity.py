@@ -169,7 +169,8 @@ def test_liquidity_series_fetch_from_2019_and_others_keep_their_windows():
     today = market_macro.date(2026, 10, 17)
     for code in ("M2SL", "WALCL", "WTREGEN", "RRPONTSYD", "ECBASSETSW", "JPNASSETS"):
         assert market_macro.fred_observation_start(code, market_macro.FRED_SERIES[code][2], today) == "2019-01-01", code
-    assert market_macro.fred_observation_start("SOFR", "daily", today) == "2024-10-17"
+    assert market_macro.fred_observation_start("SOFR", "daily", today) == "2021-10-17"
+    assert market_macro.fred_observation_start("ICSA", "weekly", market_macro.date(2024, 2, 29)) == "2019-02-28"
     assert market_macro.fred_observation_start("DRALACBS", "quarterly", today) == "2020-01-01"
 
 
