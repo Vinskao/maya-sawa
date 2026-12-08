@@ -17,7 +17,7 @@ WEEKLY_PRESENTER_IDS = tuple(_SETTINGS['weeklyPresenterIds'])
 
 
 def _japanese_speaker(presenter):
-    """Only Maya has a Japanese version; Chin's days add one read by Maya. Uiobbeci and Duo days are Chinese only."""
+    """Only Maya has a Japanese version: Chin's days and Duo days (her part, 2026-12-08) add one read by Maya. Uiobbeci days are Chinese only."""
     key = presenter.get('japaneseSpeaker')
     return PRESENTERS[key] if key else None
 
@@ -25,7 +25,7 @@ def _japanese_speaker(presenter):
 def presenter_for_day(day: date):
     presenter = PRESENTERS[WEEKLY_PRESENTER_IDS[day.weekday()]]
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
-    japanese = _japanese_speaker(speaker)
+    japanese = _japanese_speaker(presenter) or _japanese_speaker(speaker)
     return {**presenter, 'voice': speaker['voice'], 'japaneseVoice': japanese['japaneseVoice'] if japanese else None}
 
 
@@ -33,7 +33,7 @@ def presenter_greeting(presenter, language='zh'):
     """Opening line read before the script. Duo days are read by the speaker until Maya's part exists."""
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
     if language == 'ja':
-        speaker = _japanese_speaker(speaker) or speaker
+        speaker = _japanese_speaker(presenter) or _japanese_speaker(speaker) or speaker
         return f"おはようございます。キャスターの{speaker['name']}です。"
     return f"早安，我是主播{speaker['name']}。"
 

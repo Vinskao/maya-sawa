@@ -72,7 +72,7 @@ class MarketAudioWorker:
             presenter = presenter_for_day(brief_day) if brief_day else None
             identifier = (job['productType'], job['code'], job['revision'])
             japanese = None
-            # Only Maya reads a Japanese version (on Chin's days); Uiobbeci and Duo days stay Chinese only.
+            # Only Maya reads a Japanese version (Chin and Duo days); Uiobbeci days stay Chinese only.
             if job['productType'] == 'daily' and self.japanese_translator and presenter and presenter.get('japaneseVoice'):
                 if self.database.voice('daily-ja', job['code'], job['revision']):
                     # The pair was committed before the worker recorded the final job status.

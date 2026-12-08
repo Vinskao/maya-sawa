@@ -65,3 +65,5 @@ flowchart LR
 - AI 合成語音在 Spotify 的標示規範沒有逐條核對；簡介與封面已註明「AI 合成語音」。
 - 首頁每日精讀區塊與 Learn 清單都已顯示單集標題（首頁沒有標題或只有日期預設標題時不重複顯示）。
 - 音檔代理一次把整個 MP3 讀進記憶體再回傳；一天一檔約 1 MB 沒問題，單集變長或變多時要改成串流。
+
+- **雙人日（2026-12-08 使用者決定）**：Maya 的段落用日文。雙人日 = Uiobbeci 念中文版，Maya 另念一集日文版（`daily-ja`，Nanami）；設定是 json `duo.japaneseSpeaker: maya`、`mayaStatus: japanese`。

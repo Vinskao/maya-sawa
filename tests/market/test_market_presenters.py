@@ -35,6 +35,14 @@ def test_chin_reads_the_former_maya_chinese_days_and_maya_keeps_only_japanese():
     assert presenter_for_voice(xiaoqi)['id'] == 'chin' and presenter_for_voice(None)['id'] == 'chin'
     assert PRESENTERS['chin']['video_file'] == 'reporter陳子晴.mp4' and PRESENTERS['chin']['imageFile'] == 'reporter陳子晴.png'
     assert not PRESENTERS['maya'].get('voice')
-    for day in (date(2026, 12, 8), date(2026, 12, 10)):  # Duo and Uiobbeci days have no Japanese
-        assert not presenter_for_day(day).get('japaneseVoice')
+    assert not presenter_for_day(date(2026, 12, 10)).get('japaneseVoice')   # Uiobbeci days have no Japanese
     assert public_presenter_settings()['chin']['name'] == '陳子晴'
+
+
+def test_duo_days_read_chinese_by_uiobbeci_and_japanese_by_maya():
+    # 2026-12-08 user decision: on duo days Maya's part is the Japanese edition.
+    tuesday = presenter_for_day(date(2026, 12, 8))
+    assert tuesday['id'] == 'duo' and tuesday['voice'] == 'zh-CN-XiaoyiNeural'
+    assert tuesday['japaneseVoice'] == 'ja-JP-NanamiNeural'
+    assert presenter_greeting(tuesday) == '早安，我是主播Uiobbeci。'
+    assert presenter_greeting(tuesday, 'ja') == 'おはようございます。キャスターのMayaです。'

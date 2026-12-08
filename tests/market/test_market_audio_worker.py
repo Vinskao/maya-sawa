@@ -51,7 +51,7 @@ def test_bilingual_worker_only_saves_the_pair_after_both_voices_succeed():
 
 
 def test_only_maya_days_get_a_japanese_episode():
-    for day, voice in (('2026-12-10', 'zh-CN-XiaoyiNeural'), ('2026-12-08', 'zh-CN-XiaoyiNeural')):  # Uiobbeci, Duo
+    for day, voice in (('2026-12-10', 'zh-CN-XiaoyiNeural'),):  # Uiobbeci (Duo days add Maya's Japanese since 2026-12-08)
         db = database()
         db.enqueue('daily', day, 1, '今天來談台灣市場。')
         calls = []

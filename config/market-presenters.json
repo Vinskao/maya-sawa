@@ -25,7 +25,8 @@
     "name": "Maya & Uiobbeci",
     "videoFile": "reporterDuoUiobbeci.mp4",
     "speaker": "uiobbeci",
-    "mayaStatus": "pending"
+    "japaneseSpeaker": "maya",
+    "mayaStatus": "japanese"
   },
   "weeklyPresenterIds": ["chin", "duo", "chin", "uiobbeci", "chin", "uiobbeci", "duo"]
 }
