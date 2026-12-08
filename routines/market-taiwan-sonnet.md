@@ -34,7 +34,7 @@ GET https://tymultiverse.cc/maya-sawa/market/dashboard 與 /maya-sawa/market/das
 
 ### 持股訊號與次一交易日追蹤
 
-台灣現股在儲存前先讀 `routines/guides/taiwan-stock-chips.md`，逐檔核算三大法人、資券與集保的資料截點、期間變化及解讀，結果寫入「籌碼更新」，供第 8 節引用。
+台灣現股在儲存前先讀 `routines/guides/taiwan-stock-chips.md`，逐檔核算法人、資券、集保、流動性及相對位階。每檔依「每日個股報告的 Gemini 複核」把已核對證據送 `/market/stock-chip-search` 的 `evidence` 模式，比較最可能機制、替代解釋與可推翻條件，再寫入「籌碼更新」。Gemini 未取得仍照指南完成個股版，Telegram 只按第 8 節精簡選題。
 
 讀上一版分析與可讀的歷史，逐檔更新固定段落「消息反應／相對大盤／箱型」，保留未完成的事件及待驗證箱緣；同一事件以標的、發布時間及原文辨識，不重複當新消息。優先使用既有個股日線與同市場指數日線、可驗證公開原文。首次見到重大消息即更新個股分析，已收盤才補反應，輪班間不得等下一個日曆日才做初判。
 

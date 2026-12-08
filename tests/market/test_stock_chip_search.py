@@ -52,3 +52,25 @@ def test_stock_search_endpoint_limits_calls_and_requires_agent_key(monkeypatch):
             "status": "unavailable", "leads": None,
         }
     assert calls == [(["6526"], "2026-12-07")]
+
+
+def test_daily_comparison_uses_verified_evidence_before_publication(monkeypatch):
+    app = FastAPI()
+    app.include_router(market.router)
+    monkeypatch.setenv("MARKET_AGENT_KEY_SHA256", hashlib.sha256(b"test-agent").hexdigest())
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini")
+    evidence = {"6526": "融資 1300 張；可交易浮額無資料", "3529": "融券無資料；收盤量 885 張"}
+    body = {"codes": ["6526", "3529"], "asOf": "2026-12-07", "evidence": evidence}
+    headers = {"x-market-agent-key": "test-agent"}
+    calls = []
+    monkeypatch.setattr(news_digest, "analyze_stock_chips", lambda data, day, key: calls.append(
+        (data, day.isoformat())) or "融資槓桿降溫，軋空待證。")
+    with TestClient(app) as client:
+        endpoint = "/market/stock-chip-search"
+        assert client.post(endpoint, json=body).status_code == 401
+        for invalid in ({"6526": "只有一檔"}, {**evidence, "3529": "x" * 3001}):
+            assert client.post(endpoint, json={**body, "evidence": invalid}, headers=headers).status_code == 422
+        assert client.post(endpoint, json=body, headers=headers).json() == {
+            "status": "ok", "analysis": "融資槓桿降溫，軋空待證。",
+        }
+    assert calls == [(evidence, "2026-12-07")]

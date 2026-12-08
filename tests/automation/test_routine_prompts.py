@@ -200,6 +200,8 @@ def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
         notify = text.split("## 8. 通知本人")[1].split("\n## ")[0]
         guide_path = guide.relative_to(ROOT).as_posix()
         assert guide_path in before_save
+        assert "每日個股報告的 Gemini 複核" in before_save
+        assert "evidence" in before_save and "Gemini 未取得" in before_save
         assert "個股籌碼深讀" in notify and "最多兩檔" in notify and "2800" in notify
         assert guide_path in notify
         assert "先列融資餘額、20 日變化和使用率，再列融券餘額" in notify

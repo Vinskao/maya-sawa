@@ -8,7 +8,7 @@ import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
@@ -237,20 +237,37 @@ class NotifyBody(BaseModel):
 class StockChipSearchBody(BaseModel):
     codes: list[str] = Field(min_length=1, max_length=2)
     asOf: date
+    evidence: dict[str, str] | None = Field(default=None, max_length=2)
 
     @field_validator("codes")
     @classmethod
     def validate_chip_search_codes(cls, codes: list[str]) -> list[str]:
-        if any(not re.fullmatch(r"[0-9]{4}", code) or code == "3037" for code in codes):
+        if any(not re.fullmatch(r"[0-9]{4}", code) for code in codes):
             raise ValueError("Expected eligible Taiwan stock codes")
         return list(dict.fromkeys(codes))
+
+    @model_validator(mode="after")
+    def validate_mode(self):
+        if self.evidence is None:
+            if "3037" in self.codes:
+                raise ValueError("Instrument excluded from Telegram source searches")
+        elif self.evidence.keys() != set(self.codes) or any(
+            not facts.strip() or len(facts) > 3000 for facts in self.evidence.values()
+        ):
+            raise ValueError("Provide 1–3000 evidence characters for every requested code")
+        return self
 
 
 @router.post("/stock-chip-search")
 async def stock_chip_search(body: StockChipSearchBody, request: Request):
-    """Find source leads without publishing or changing a stock analysis."""
+    """Find source leads or review supplied evidence without publishing anything."""
     _verify_agent_key(request)
     key = os.getenv("GEMINI_API_KEY", "").strip()
+    if body.evidence is not None:
+        from ..services.news_digest import analyze_stock_chips
+
+        analysis = await asyncio.to_thread(analyze_stock_chips, body.evidence, body.asOf, key) if key else None
+        return {"status": "ok" if analysis else "unavailable", "analysis": analysis}
     if not key:
         return {"status": "unavailable", "leads": None}
 
