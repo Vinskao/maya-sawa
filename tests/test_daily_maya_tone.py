@@ -36,3 +36,4 @@ def test_ai_failure_falls_back_to_original():
 def test_only_insertions():
     assert only_insertions('abc', 'xaybzc')
     assert not only_insertions('abc', 'acb')
+    assert only_insertions('好。 先看', '好喔。嗯，先看')

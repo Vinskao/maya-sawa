@@ -14,8 +14,9 @@ MAX_GROWTH = 0.25  # interjections, not new paragraphs
 
 def only_insertions(original, rewritten):
     """True when `original` is a subsequence of `rewritten` (every original character kept, in order)."""
-    remaining = iter(rewritten)
-    return all(char in remaining for char in original)
+    # Whitespace carries no speech (paragraph joins), so the AI may drop or add it.
+    remaining = iter(''.join(rewritten.split()))
+    return all(char in remaining for char in ''.join(original.split()))
 
 
 def build_prompt(script, name, personality, style):
