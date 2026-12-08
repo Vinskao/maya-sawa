@@ -12,7 +12,7 @@ FILES = sorted((ROOT / "routines").glob("*.md")) if (ROOT / "routines").is_dir()
 EXPECTED = {
     "market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md",
     "weekly-maintenance-frontend.md", "weekly-maintenance-maya-sawa.md", "weekly-maintenance-backend.md",
-    "report-claim-extraction.md", "maya-daily-fallback.md", "maya-daily-review.md",
+    "report-claim-extraction.md", "report-finder.md", "maya-daily-fallback.md", "maya-daily-review.md",
     "ai-visibility-fix.md", "ai-visibility-codex.md", "benchmark-claim-extraction.md",
 }
 
@@ -189,7 +189,10 @@ def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
     guide = ROOT / "routines/guides/taiwan-stock-chips.md"
     rules = guide.read_text(encoding="utf-8")
     for evidence in ("view=daily", "view=ownership", "5 個交易日", "20 個交易日",
-                     "融資使用率", "1,000,001 股以上", "不得相加", "下一交易日"):
+                     "融資使用率", "1,000,001 股以上", "不得相加", "下一交易日",
+                     "至少 0.5 個百分點", "至少 1.0 個百分點", "今日無籌碼深讀",
+                     "stock-chip-search", "每檔最多五行", "無資料", "至少 100 張且至少 10%",
+                     "降至 0–9 張", "融資槓桿降溫"):
         assert evidence in rules
     for shift in ("sonnet", "opus"):
         text = (ROOT / "routines" / f"market-taiwan-{shift}.md").read_text(encoding="utf-8")
@@ -199,4 +202,6 @@ def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
         assert guide_path in before_save
         assert "個股籌碼深讀" in notify and "最多兩檔" in notify and "2800" in notify
         assert guide_path in notify
+        assert "先列融資餘額、20 日變化和使用率，再列融券餘額" in notify
+        assert "法人或股權有重要變化才補" in notify and "900 字元內" in notify
         assert "八行內" not in notify and "每輪最多送一則" in notify

@@ -67,6 +67,17 @@ def test_twse_daily_price_and_margin_balances_use_named_columns():
     }
 
 
+def test_twse_margin_exposes_next_session_quota_from_official_row():
+    payload = {"tables": [{
+        "fields": "代號|名稱|買進|賣出|現金償還|前日餘額|今日餘額|次一營業日限額|買進|賣出|現券償還|前日餘額|今日餘額|次一營業日限額|資券互抵|註記".split("|"),
+        "data": ["6526|達發|176|219|1|1,344|1,300|41,876|5|0|0|8|3|41,876|0| ".split("|")],
+    }]}
+    values = parse_twse_margin(payload)[0]["values"]
+    assert values["margin_next_session_quota_lots"] == 41876
+    assert values["margin_balance_lots"] == 1300
+    assert values["short_balance_lots"] == 3
+
+
 def test_tpex_daily_prices_and_institutional_column_groups():
     quote_fields = ["代號", "名稱", "收盤", "漲跌", "開盤", "最高", "最低", "均價", "成交股數",
                     "成交金額(元)", "成交筆數"]

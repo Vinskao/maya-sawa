@@ -26,14 +26,17 @@
 
 ## 台股個股籌碼深讀
 
-台股收盤後由當值的 Opus 或 Sonnet 班核算各檔現股籌碼並保存證據。Telegram 在結論與目標價摘要後，帶入最多兩檔的法人、資券、股權及下一交易日驗證條件。
+台股收盤後由當值的 Opus 或 Sonnet 班核算各檔現股籌碼並保存證據。Telegram 優先顯示最多兩檔的融資餘額、20 日增減、使用率及最新融券餘額，附下一交易日驗證條件與來源。融資明顯減少或融券降至個位數的標的優先，法人與集保僅在有重要變化時補充。零檔顯示「今日無籌碼深讀」。
 
 ```mermaid
 flowchart TD
   A[當值台股例程讀取行情與籌碼歷史] --> B[按交易日核對法人、資券與股權]
   B --> C[儲存各檔分析並讀回]
-  C --> D[選出最多兩檔籌碼深讀]
-  D --> E[合併結論與目標價並檢查字數]
+  C --> D[依硬門檻選出零至兩檔]
+  D -->|有入選| S[Gemini Google Search 找官方原文]
+  S --> V[核對代號、日期、單位和數字]
+  V --> E[合併並檢查字數]
+  D -->|零檔| E
   E --> F[既有通知端點]
   F --> G[Telegram]
   F --> H[網站鈴鐺]
@@ -42,8 +45,9 @@ flowchart TD
 ## 開發方法
 
 1. 兩班共用 [台灣現股籌碼指南](../routines/guides/taiwan-stock-chips.md)。取證時使用日線與股權歷史，依實際資料區間核算。週集保與日資料各標截點。
-2. 保留每輪一則通知，內文預算 2,800 字元。通知與網站鈴鐺共用內容，均使用公開市場證據。通知端點沿用雲端代理的 `X-Market-Agent-Key`。
-3. 用 `poetry run python -m pytest tests/automation/test_routine_prompts.py tests/automation/test_telegram_notify.py -q` 驗證兩班接線與既有通知格式。推送 `main` 後由例程讀取新版提示。首輪須核對實際通知是否含三組證據、日期與驗證條件，再以歷史端點逐項覆算。
+2. `POST /market/stock-chip-search` 由雲端代理附上既有 `X-Market-Agent-Key`，服務沿用部署環境的 `GEMINI_API_KEY`。整輪一次、最多兩個代號。回應僅供例程查原始資料，額度不足或沒有搜尋來源時沿用已核實數據，空欄標「無資料」。
+3. 通知每輪一則、內文目標 900 字元，每檔最多五行。超過傳送保護上限時保留完整前置行並標出省略，不切斷末尾來源連結。網站鈴鐺沿用原始通知內文。
+4. 用 `poetry run python -m pytest tests/automation/test_routine_prompts.py tests/automation/test_telegram_notify.py tests/market/test_stock_chip_search.py -q` 驗證兩班提示、Telegram 長度與來源連結、Gemini 無來源／無憑證回退。推送 `main` 後由例程讀取新版提示。等服務部署後檢查搜尋端點，再核對首則正式通知的日期、字數與入選依據。
 
 ## 排程 token 用量記錄（費用第二軸）
 - 排程（Claude Code 雲端 routine）可匯出 OpenTelemetry 指標：`POST /maya-sawa/otel/v1/metrics`（OTLP http/json）。

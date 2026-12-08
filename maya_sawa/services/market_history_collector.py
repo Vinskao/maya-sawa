@@ -152,6 +152,8 @@ def parse_twse_margin(payload: dict[str, Any]) -> list[dict[str, Any]]:
             "short_cover_lots": _number(raw[8]), "short_sell_lots": _number(raw[9]),
             "short_repayment_lots": _number(raw[10]), "short_balance_lots": _number(raw[12]),
         }
+        if len(fields) > 7 and fields[7] == "次一營業日限額":
+            parsed["values"]["margin_next_session_quota_lots"] = _number(raw[7])
     return rows
 
 

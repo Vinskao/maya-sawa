@@ -234,6 +234,32 @@ class NotifyBody(BaseModel):
     body: str = Field(default="", max_length=3000)
 
 
+class StockChipSearchBody(BaseModel):
+    codes: list[str] = Field(min_length=1, max_length=2)
+    asOf: date
+
+    @field_validator("codes")
+    @classmethod
+    def validate_chip_search_codes(cls, codes: list[str]) -> list[str]:
+        if any(not re.fullmatch(r"[0-9]{4}", code) or code == "3037" for code in codes):
+            raise ValueError("Expected eligible Taiwan stock codes")
+        return list(dict.fromkeys(codes))
+
+
+@router.post("/stock-chip-search")
+async def stock_chip_search(body: StockChipSearchBody, request: Request):
+    """Find source leads without publishing or changing a stock analysis."""
+    _verify_agent_key(request)
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not key:
+        return {"status": "unavailable", "leads": None}
+
+    from ..services.news_digest import find_stock_chip_sources
+
+    leads = await asyncio.to_thread(find_stock_chip_sources, body.codes, body.asOf, key)
+    return {"status": "ok" if leads else "unavailable", "leads": leads}
+
+
 @router.post("/notify")
 async def notify_owner(body: NotifyBody, request: Request):
     """A scheduled routine tells the owner something over Telegram: 'update' (work saved) or 'attention' (it needs a

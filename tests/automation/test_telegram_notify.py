@@ -17,6 +17,12 @@ def test_unknown_kind_is_rejected():
         tn.format_message("spam", "t", "b")
 
 
+def test_overflow_preserves_complete_lines_and_marks_omission(monkeypatch):
+    monkeypatch.setattr(tn, "MAX_LENGTH", 65)
+    text = tn.format_message("update", "台股", "法人：連買五日\n來源：https://example.com/" + "x" * 90)
+    assert text == "✅ 台股\n法人：連買五日\n…（後續內容省略）"
+
+
 def test_secret_looking_text_is_masked():
     text = tn.format_message("attention", "t", "token 123456789:ABCdefGhIJKlmNoPQRsTUVwxyz0123456789 key sk-abcdefghijklmnopqrstuvwx")
     assert "ABCdef" not in text and "sk-abcdef" not in text and "已遮蔽" in text
@@ -65,6 +71,11 @@ def test_codes_get_their_names():
 def test_codes_already_named_are_left_alone():
     assert tn.name_codes("3008 大立光 賣→中立；台積電 2330 買；奇鋐(3017) 中立", NAMES) == \
         "3008 大立光 賣→中立；台積電 2330 買；奇鋐(3017) 中立"
+
+
+def test_chip_source_link_keeps_the_stock_query_parameter():
+    body = "2330 買超\n來源 https://www.twse.com.tw/?stockNo=2330&date=20261207"
+    assert tn.name_codes(body, NAMES) == body.replace("2330 買超", "2330 台積電 買超")
 
 
 def test_only_known_codes_change_and_numbers_inside_values_do_not():

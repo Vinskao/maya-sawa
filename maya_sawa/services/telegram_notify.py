@@ -25,13 +25,15 @@ def _mask(text: str) -> str:
 mask = _mask  # public: the stored copy of a notification is masked the same way
 
 # A whole instrument code: not part of a word, number, date or "BTC-CRYPTO"-style identity.
-_CODE = re.compile(r"(?<![\w.\-/])([A-Z0-9]{2,8})(?![\w.\-/])")
+_CODE = re.compile(r"https?://\S+|(?<![\w.\-/])([A-Z0-9]{2,8})(?![\w.\-/])")
 
 
 def name_codes(text: str, names: dict[str, str]) -> str:
     """Write "3008 大立光" where a routine wrote only "3008". Unknown codes and codes already named stay as they are."""
     def replace(match: re.Match) -> str:
         code = match.group(1)
+        if code is None:
+            return match.group(0)
         name = names.get(code)
         if not name:
             return code
@@ -44,7 +46,13 @@ def format_message(kind: str, title: str, body: str = "") -> str:
     if kind not in PREFIX:
         raise ValueError("kind must be 'update' or 'attention'")
     text = f"{PREFIX[kind]}{title.strip()}" + (f"\n{body.strip()}" if body and body.strip() else "")
-    return _mask(text)[:MAX_LENGTH]
+    text = _mask(text)
+    if len(text) <= MAX_LENGTH:
+        return text
+    suffix = "\n…（後續內容省略）"
+    fitting = text[:MAX_LENGTH - len(suffix)]
+    complete, sep, _ = fitting.rpartition("\n")
+    return (complete.rstrip() if sep else fitting) + suffix
 
 
 def send(kind: str, title: str, body: str = "", client: httpx.Client | None = None) -> dict:

@@ -1,0 +1,54 @@
+import json
+import hashlib
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from maya_sawa.api import market
+from maya_sawa.services import news_digest
+from maya_sawa.services.news_digest import gemini_summary
+
+
+@pytest.mark.parametrize("grounded", [False, True])
+def test_stock_search_requires_attributed_google_results(grounded):
+    candidate = {"content": {"parts": [{"text": "TWSE 原始資料"}]}}
+    if grounded:
+        candidate["groundingMetadata"] = {
+            "groundingChunks": [{"web": {"uri": "https://www.twse.com.tw/"}}],
+            "groundingSupports": [{"groundingChunkIndices": [0]}],
+        }
+
+    def handler(request):
+        assert json.loads(request.content)["tools"] == [{"google_search": {}}]
+        return httpx.Response(200, json={"candidates": [candidate]})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        result = gemini_summary("6526", "test-key", client, search=True, require_grounding=True)
+    assert result == ("TWSE 原始資料" if grounded else None)
+
+
+def test_stock_search_endpoint_limits_calls_and_requires_agent_key(monkeypatch):
+    app = FastAPI()
+    app.include_router(market.router)
+    monkeypatch.setenv("MARKET_AGENT_KEY_SHA256", hashlib.sha256(b"test-agent").hexdigest())
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini")
+    calls = []
+    monkeypatch.setattr(news_digest, "find_stock_chip_sources",
+                        lambda codes, day, key: calls.append((codes, day.isoformat())) or "官方資料")
+    body = {"codes": ["6526", "6526"], "asOf": "2026-12-07"}
+    headers = {"x-market-agent-key": "test-agent"}
+    with TestClient(app) as client:
+        assert client.post("/market/stock-chip-search", json=body).status_code == 401
+        for invalid in (["3037"], ["6526", "2330", "2454"]):
+            assert client.post("/market/stock-chip-search", json={**body, "codes": invalid},
+                               headers=headers).status_code == 422
+        assert client.post("/market/stock-chip-search", json=body, headers=headers).json() == {
+            "status": "ok", "leads": "官方資料",
+        }
+        monkeypatch.delenv("GEMINI_API_KEY")
+        assert client.post("/market/stock-chip-search", json=body, headers=headers).json() == {
+            "status": "unavailable", "leads": None,
+        }
+    assert calls == [(["6526"], "2026-12-07")]
