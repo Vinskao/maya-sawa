@@ -185,3 +185,18 @@ def test_the_rewrite_reuses_the_rejected_gpt_draft_and_the_reviewer_says_which_p
     assert "免檢" in fallback  # reused sentences are still fully re-checked
     review = (ROOT / "routines" / "maya-daily-review.md").read_text(encoding="utf-8")
     assert "可保留：第幾段" in review and "需修改：第幾段" in review
+def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
+    guide = ROOT / "routines/guides/taiwan-stock-chips.md"
+    rules = guide.read_text(encoding="utf-8")
+    for evidence in ("view=daily", "view=ownership", "5 個交易日", "20 個交易日",
+                     "融資使用率", "1,000,001 股以上", "不得相加", "下一交易日"):
+        assert evidence in rules
+    for shift in ("sonnet", "opus"):
+        text = (ROOT / "routines" / f"market-taiwan-{shift}.md").read_text(encoding="utf-8")
+        before_save = text.split("## 4. 儲存")[0]
+        notify = text.split("## 8. 通知本人")[1].split("\n## ")[0]
+        guide_path = guide.relative_to(ROOT).as_posix()
+        assert guide_path in before_save
+        assert "個股籌碼深讀" in notify and "最多兩檔" in notify and "2800" in notify
+        assert guide_path in notify
+        assert "八行內" not in notify and "每輪最多送一則" in notify

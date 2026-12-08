@@ -24,6 +24,27 @@
 - **代號自動補名稱（2026-10-28）：** 排程常只寫代號（`3008 賣→中立`）。`POST /market/notify` 轉發前用儀表板標的清單（持倉、自訂、AI 觀察）把代號補成「代號 名稱」（`3008 大立光 賣→中立`），Telegram 與網站鈴鐺都一樣。已寫名稱的不重複加；不在清單的代號、數字裡的數字（`3008.5`、日期、`2330天`）不動；同一代號對到兩個不同名稱（東京 6857 與台灣 6857）時不補。名稱讀取失敗就照原文送出。
 測試：`tests/automation/test_telegram_notify.py`、`tests/market/test_market_ai_analysis.py::test_notify_endpoint_requires_agent_key_and_relays`。
 
+## 台股個股籌碼深讀
+
+台股收盤後由當值的 Opus 或 Sonnet 班核算各檔現股籌碼並保存證據。Telegram 在結論與目標價摘要後，帶入最多兩檔的法人、資券、股權及下一交易日驗證條件。
+
+```mermaid
+flowchart TD
+  A[當值台股例程讀取行情與籌碼歷史] --> B[按交易日核對法人、資券與股權]
+  B --> C[儲存各檔分析並讀回]
+  C --> D[選出最多兩檔籌碼深讀]
+  D --> E[合併結論與目標價並檢查字數]
+  E --> F[既有通知端點]
+  F --> G[Telegram]
+  F --> H[網站鈴鐺]
+```
+
+## 開發方法
+
+1. 兩班共用 [台灣現股籌碼指南](../routines/guides/taiwan-stock-chips.md)。取證時使用日線與股權歷史，依實際資料區間核算。週集保與日資料各標截點。
+2. 保留每輪一則通知，內文預算 2,800 字元。通知與網站鈴鐺共用內容，均使用公開市場證據。通知端點沿用雲端代理的 `X-Market-Agent-Key`。
+3. 用 `poetry run python -m pytest tests/automation/test_routine_prompts.py tests/automation/test_telegram_notify.py -q` 驗證兩班接線與既有通知格式。推送 `main` 後由例程讀取新版提示。首輪須核對實際通知是否含三組證據、日期與驗證條件，再以歷史端點逐項覆算。
+
 ## 排程 token 用量記錄（費用第二軸）
 - 排程（Claude Code 雲端 routine）可匯出 OpenTelemetry 指標：`POST /maya-sawa/otel/v1/metrics`（OTLP http/json）。
 - 驗證：排程的網路代理會自動加上 `X-Market-Agent-Key`（和寫分析同一把），所以排程環境**不需要放任何新密鑰**。通過後用量以 `claude-routine` 記入 `/ai-usage`；本機 Claude Code 仍是 `claude`（需 ingest token）。
