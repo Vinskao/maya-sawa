@@ -9,6 +9,7 @@ from xml.sax.saxutils import escape
 from .daily_maya_reading import reading_blocks
 
 ITUNES_NS = 'http://www.itunes.com/dtds/podcast-1.0.dtd'
+DC_NS = 'http://purl.org/dc/elements/1.1/'
 
 
 def describe_sources(sources):
@@ -39,18 +40,25 @@ def _show_notes(episode, disclaimer):
     else:
         paragraphs = ''.join('<p>' + escape(part.strip()) + '</p>' for part in episode['content'].split('\n') if part.strip())
     sources = ''.join('<li>' + escape(line) + '</li>' for line in describe_sources(episode['sources']))
-    return paragraphs + '<p>來源：</p><ul>' + sources + '</ul><p>' + escape(disclaimer) + '</p>'
+    source_heading = '出典' if episode.get('language') == 'ja-JP' else '來源'
+    return paragraphs + f'<p>{source_heading}：</p><ul>' + sources + '</ul><p>' + escape(disclaimer) + '</p>'
 
 
 def _item(episode, config):
-    enclosure_url = f"{config['audioBaseUrl']}/daily/{episode['id']}/{episode['revision']}"
+    japanese = episode.get('language') == 'ja-JP'
+    product = 'daily-ja' if japanese else 'daily'
+    guid = episode['id'] + (':ja' if japanese else '')
+    language = '<dc:language>ja-JP</dc:language>' if japanese else ''
+    disclaimer = '音声はAIで合成しています。内容は参考情報であり、投資助言ではありません。' if japanese else config['disclaimer']
+    enclosure_url = f"{config['audioBaseUrl']}/{product}/{episode['id']}/{episode['revision']}"
     published = format_datetime(datetime.fromisoformat(episode['createdAt']))
     return (
         '<item>'
         f"<title>{escape(_title(episode))}</title>"
-        f"<description>{escape(_show_notes(episode, config['disclaimer']))}</description>"
+        f"<description>{escape(_show_notes(episode, disclaimer))}</description>"
         f"<link>{escape(config['link'])}</link>"
-        f'<guid isPermaLink="false">{escape(episode["id"])}</guid>'
+        f'<guid isPermaLink="false">{escape(guid)}</guid>'
+        f'{language}'
         f'<pubDate>{published}</pubDate>'
         f'<enclosure url="{escape(enclosure_url)}" length="{int(episode["size"])}" type="audio/mpeg"/>'
         '<itunes:explicit>false</itunes:explicit>'
@@ -76,5 +84,5 @@ def build_podcast_rss(episodes, config):
         f'<itunes:category text="{escape(config["subcategory"])}"/></itunes:category>'
     )
     return ('<?xml version="1.0" encoding="UTF-8"?>'
-            f'<rss version="2.0" xmlns:itunes="{ITUNES_NS}"><channel>'
+            f'<rss version="2.0" xmlns:itunes="{ITUNES_NS}" xmlns:dc="{DC_NS}"><channel>'
             + channel + ''.join(_item(e, config) for e in ready) + '</channel></rss>')

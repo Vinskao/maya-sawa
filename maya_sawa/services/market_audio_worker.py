@@ -28,7 +28,8 @@ def audio_autogen_is_configured(environ=None):
 
 class MarketAudioWorker:
     def __init__(self, database, provider, max_attempts=3, enabled=False, monthly_char_limit=None,
-                 daily_only=False, eligible_daily_codes=None, daily_brief_day=None, tone_provider=None):
+                 daily_only=False, eligible_daily_codes=None, daily_brief_day=None, tone_provider=None,
+                 japanese_translator=None):
         self.database = database
         self.provider = provider
         self.max_attempts = max_attempts
@@ -36,6 +37,7 @@ class MarketAudioWorker:
         self.daily_only = daily_only
         self.eligible_daily_codes = eligible_daily_codes
         self.daily_brief_day = daily_brief_day
+        self.japanese_translator = japanese_translator
         self.tone_provider = tone_provider  # () -> (tone, last session change); None keeps every episode in the normal voice
         configured_limit = monthly_char_limit if monthly_char_limit is not None else os.getenv('MARKET_AUDIO_MONTHLY_CHARACTER_LIMIT', '0')
         self.monthly_char_limit = int(configured_limit)
@@ -68,6 +70,17 @@ class MarketAudioWorker:
                 except ValueError:
                     brief_day = None
             presenter = presenter_for_day(brief_day) if brief_day else None
+            identifier = (job['productType'], job['code'], job['revision'])
+            japanese = None
+            if job['productType'] == 'daily' and self.japanese_translator:
+                if not presenter:
+                    raise ValueError('Bilingual daily audio requires the approved episode date')
+                if self.database.voice('daily-ja', job['code'], job['revision']):
+                    # The pair was committed before the worker recorded the final job status.
+                    self.database.finish_job(*identifier, 'ready')
+                    return 'ready'
+                title, transcript = self.japanese_translator(job['code'], spoken_text)
+                japanese = (f'{title}\n\n{transcript}', presenter_greeting(presenter, 'ja') + transcript)
             if presenter:
                 # Added after the transcript check so the AI script never has to introduce the presenter.
                 spoken_text = presenter_greeting(presenter) + spoken_text
@@ -76,6 +89,8 @@ class MarketAudioWorker:
                 raise ValueError('Speech provider must supply a billable character counter')
             try:
                 billable_characters = character_counter(spoken_text)
+                if japanese:
+                    billable_characters += character_counter(japanese[1])
                 self.database.reserve_monthly_characters(billable_characters, self.monthly_char_limit)
             except AudioBudgetExceeded:
                 self.database.finish_job(job['productType'], job['code'], job['revision'], 'blocked', 'AudioBudgetExceeded')
@@ -110,9 +125,18 @@ class MarketAudioWorker:
                 raise ValueError('Provider returned incomplete audio')
             if presenter and presenter['id'] == 'duo':
                 voice = 'duo:uiobbeci:maya-pending'
-            self.database.save(job['productType'], job['code'], job['revision'], source_text,
-                               audio, content_type, voice)
-            self.database.finish_job(job['productType'], job['code'], job['revision'], 'ready')
+            chinese_recording = (*identifier, source_text, audio, content_type, voice)
+            if japanese:
+                ja_audio, ja_type, ja_voice = self.provider.synthesize(japanese[1], voice=presenter['japaneseVoice'])
+                if not ja_audio or ja_type != 'audio/mpeg' or not ja_voice:
+                    raise ValueError('Provider returned incomplete Japanese audio')
+                self.database.save_many([
+                    chinese_recording,
+                    ('daily-ja', job['code'], job['revision'], japanese[0], ja_audio, ja_type, ja_voice),
+                ])
+            else:
+                self.database.save(*chinese_recording)
+            self.database.finish_job(*identifier, 'ready')
             logger.info('Market audio job ready product=%s code=%s revision=%s attempts=%d',
                         job['productType'], job['code'], job['revision'], job['attempts'])
             return 'ready'

@@ -39,7 +39,11 @@ def test_rest_provider_posts_escaped_ssml_to_regional_endpoint(monkeypatch):
     assert captured['headers']['X-microsoft-outputformat'] == 'audio-24khz-48kbitrate-mono-mp3'
 
 
-def test_provider_accepts_configured_uiobbeci_voice(monkeypatch):
+@pytest.mark.parametrize(('selected_voice', 'locale', 'script'), [
+    ('zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural', 'zh-CN', '你好'),
+    ('ja-JP-NanamiNeural', 'ja-JP', 'おはようございます。'),
+])
+def test_provider_accepts_configured_voice_and_sets_ssml_locale(monkeypatch, selected_voice, locale, script):
     monkeypatch.setenv('MARKET_AUDIO_AZURE_ENABLED', 'true')
     monkeypatch.setenv('AZURE_SPEECH_KEY', 'fake-key')
     monkeypatch.setenv('MARKET_AUDIO_SPEECH_REGION', 'eastus')
@@ -55,9 +59,10 @@ def test_provider_accepts_configured_uiobbeci_voice(monkeypatch):
         return Response()
 
     monkeypatch.setattr('maya_sawa.services.azure_speech_rest.urllib.request.urlopen', fake_urlopen)
-    audio, mime, voice = AzureSpeechRestProvider(voice='zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural').synthesize('你好')
-    assert (audio, mime, voice) == (b'mp3-data', 'audio/mpeg', 'zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural')
-    assert '<voice name="zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural">你好</voice>' in captured[0]
+    audio, mime, voice = AzureSpeechRestProvider(voice=selected_voice).synthesize(script)
+    assert (audio, mime, voice) == (b'mp3-data', 'audio/mpeg', selected_voice)
+    assert f'<voice name="{selected_voice}">{script}</voice>' in captured[0]
+    assert f'xml:lang="{locale}"' in captured[0]
     assert VOICE == 'zh-CN-Xiaoqi:DragonHDFlashLatestNeural'
 
 

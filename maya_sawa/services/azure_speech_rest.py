@@ -89,6 +89,7 @@ class AzureSpeechRestProvider:
         if not isinstance(voice, str) or not voice.strip() or len(voice) > 128:
             raise ValueError('Speech voice is invalid')
         chunks = split_speech_text(text, self.chunk_limit)
+        locale = 'ja-JP' if voice.startswith('ja-JP-') else 'zh-CN'
         audio_parts = []
         for chunk in chunks:
             if self.last_request_at is not None and self.min_request_interval > 0:
@@ -97,13 +98,13 @@ class AzureSpeechRestProvider:
                     self.sleep(wait)
             if style:  # the style tag needs the mstts namespace; the plain SSML below stays exactly as it was
                 ssml = (
-                    '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="zh-CN">'
+                    f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="{locale}">'
                     f'<voice name="{escape(voice, quote=True)}"><mstts:express-as style="{style}" styledegree="{STYLE_DEGREE}">'
                     f'{escape(chunk, quote=False)}</mstts:express-as></voice></speak>'
                 )
             else:
                 ssml = (
-                    '<speak version="1.0" xml:lang="zh-CN">'
+                    f'<speak version="1.0" xml:lang="{locale}">'
                     f'<voice name="{escape(voice, quote=True)}">{escape(chunk, quote=False)}</voice>'
                     '</speak>'
                 )

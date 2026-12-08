@@ -22,14 +22,27 @@ def make_router(audio_db, daily_db, config=None):
 
     def episodes():
         approved = {row['id']: row for row in daily_db.published()}
+        ready = {(audio['productType'], audio['code'], audio['revision']): audio
+                 for audio in audio_db.list_ready() if audio.get('size') and audio['code'] in approved}
+        japanese = audio_db.japanese_podcast_scripts({
+            code for product, code, revision in ready
+            if product == 'daily-ja' and ('daily', code, revision) in ready
+        })
         items = []
-        for audio in audio_db.list_ready():
-            row = approved.get(audio['code']) if audio['productType'] == 'daily' else None
-            if row is None:
+        for (product, code, revision), audio in ready.items():
+            if product != 'daily':
                 continue
-            items.append({'id': row['id'], 'revision': audio['revision'], 'day': row['day'], 'title': row.get('title'),
-                          'content': row['content'], 'reading': row.get('reading'), 'sources': row['sources'],
-                          'createdAt': audio['createdAt'], 'size': audio.get('size') or 0})
+            row = approved[code]
+            episode = {'id': code, 'revision': revision, 'day': row['day'], 'title': row.get('title'),
+                       'content': row['content'], 'reading': row.get('reading'), 'sources': row['sources'],
+                       'createdAt': audio['createdAt'], 'size': audio['size']}
+            items.append(episode)
+            script = japanese.get((code, revision))
+            if script and (ja_audio := ready.get(('daily-ja', code, revision))):
+                title, _, content = script.partition('\n\n')
+                if title and content:
+                    items.append({**episode, 'title': f'【日本語】{title}', 'content': content, 'reading': None,
+                                  'language': 'ja-JP', 'size': ja_audio['size']})
         return items
 
     @router.get('/market/podcast.xml')

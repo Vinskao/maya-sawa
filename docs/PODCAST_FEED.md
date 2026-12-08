@@ -11,13 +11,16 @@ flowchart LR
     A[ChatGPT 08:30 草稿<br/>含 title + sources] --> P[(提案 pending)]
     P --> R[Claude 09:00 審核<br/>核對標題與來源]
     R -->|approved| Q[每日語音工作]
-    Q --> T[Azure TTS -> MP3]
-    T --> D[(資料庫：音檔 + 標題 + 來源)]
+    Q --> J[Gemini 從核准中文稿翻譯日文稿與標題]
+    Q --> V[依既有星期排班選主播]
+    J --> T[Azure 分別合成中文與日文]
+    V --> T
+    T --> D[(兩份 MP3 同交易寫入)]
     D --> F["GET /market/podcast.xml<br/>只列已核准且有音檔的單集"]
     F --> X["前端 /podcast.xml（快取 5 分鐘）"]
     X -.Spotify 輪詢.-> S[Spotify for Creators<br/>訂閱一次 feed]
     D --> L[Learn 清單<br/>顯示單集標題]
-    D --> E["音訊代理 /api/market/audio/daily/{id}/{rev}<br/>Content-Length + Range"]
+    D --> E["中文 daily 與日文 daily-ja 音訊代理<br/>Content-Length + Range"]
     E -.enclosure.-> S
 ```
 
@@ -30,6 +33,8 @@ flowchart LR
 | `enclosure` | `https://tymultiverse.cc/api/market/audio/daily/{id}/{revision}`，`length` 為 MP3 位元組數，`type=audio/mpeg` |
 | `guid` | 提案 id（`isPermaLink=false`），不會因重製音檔而變 |
 | `pubDate` | 音檔建立時間 |
+
+新增的雙語單集共用同一提案、來源、發布時間與 RSS 頻道。中文保留原 GUID；日文 GUID 加上 `:ja`，標題以「【日本語】」開頭，使用 `dc:language=ja-JP`，音檔網址為 `/api/market/audio/daily-ja/{id}/{revision}`。日文說明使用同一份配音譯稿與原稿來源。歷史中文集數維持原網址與 GUID。
 
 頻道資訊在 `config/podcast.json`（名稱「Birch Investments 每日市場精讀」、語言 `zh-tw`、分類 Business > Investing、`explicit=false`、擁有者 Email）。**擁有者 Email 會公開寫在 feed 裡**，Spotify 驗證碼也寄到這個信箱，所以用網站信箱，不用個人 Gmail。封面 `ty-multiverse-frontend/public/podcast-cover.jpg`（3000x3000）。
 
@@ -45,10 +50,14 @@ flowchart LR
 4. 公開資訊要使用者確認：頻道名稱、擁有者 Email（會公開）、封面、簡介與免責聲明。
 5. 部署後驗證順序：`/podcast.xml` 回 200 與 `application/rss+xml` -> 用 RSS 驗證工具檢查 -> 單集音檔 `Content-Length` 與 `Range` 正常 -> 才到 Spotify for Creators 提交 feed（需要使用者本人登入、接受條款、貼上寄到擁有者信箱的 8 位驗證碼）。
 6. 之後每集不需要任何動作；若 Spotify 沒出現新單集，先看 feed 是否列出該集（核准 + 音檔完成），再看 Spotify for Creators 的 feed 狀態。
+7. 雙語由 `MARKET_AUDIO_JAPANESE_ENABLED` 控制，使用現有 `GEMINI_API_KEY` 和 Azure Speech Secret。譯稿檢查通過後，在同一工作內預留雙語字元，跟盤前語音共用每月 200,000 字元上限。Maya 使用 Nanami，Uiobbeci 使用 Aoi，Duo 沿用既有 Uiobbeci 分工。語氣樣式沿用中文版本的規則。
+8. 先部署前端 `daily-ja` 音檔代理，再讓後端產生雙語。兩份 TTS 成功後在同一筆資料庫交易寫入，單邊失敗依現有重試和失敗通知處理。下一份正式核准稿產生後，驗證 RSS 同時列出兩個 GUID、相同 `pubDate`，兩條 enclosure 可下載且支援 Range。
 
 ## 測試
 
 後端：`poetry run python -m pytest tests/market/test_daily_maya_title.py tests/market/test_podcast_feed.py tests/market/test_podcast_api.py -q`。前端：`tests/market/podcastFeedRoute.test.ts`、`tests/learn/marketAudioPresentation.test.ts`。
+
+雙語回歸測試包括 `tests/market/test_daily_maya_japanese.py`、`test_market_audio_worker.py`、`test_market_audio_azure.py` 和前端 `tests/market/dailyMayaRoutes.test.ts`。替身供應者覆蓋譯稿拒絕、失敗重試、兩份音檔同時可見、日文 SSML 與位元組範圍。
 
 ## 已知缺口
 

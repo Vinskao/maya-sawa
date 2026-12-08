@@ -24,7 +24,8 @@ def test_speech_key_is_secret_injected_and_daily_audio_autogen_has_bounded_cap()
     assert env['MARKET_AUDIO_SPEECH_REGION']['value'] == 'eastus'
     assert env['MARKET_AUDIO_AZURE_ENABLED']['value'].lower() == 'true'
     assert env['MARKET_AUDIO_AUTOGEN_ENABLED']['value'].lower() == 'true'
-    assert env['MARKET_AUDIO_MONTHLY_CHARACTER_LIMIT']['value'] == '50000'
+    assert env['MARKET_AUDIO_JAPANESE_ENABLED']['value'].lower() == 'true'
+    assert env['MARKET_AUDIO_MONTHLY_CHARACTER_LIMIT']['value'] == '200000'
 
 
 def test_jenkins_injects_speech_key_without_putting_it_in_command_arguments():

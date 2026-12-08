@@ -18,7 +18,7 @@ CONFIG = {'title': 'Birch Investments 每日市場精讀', 'description': 'd', '
           'subcategory': 'Investing', 'audioBaseUrl': 'https://tymultiverse.cc/api/market/audio', 'disclaimer': '非投資建議。'}
 
 
-def build():
+def build(bilingual=False):
     engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
     daily = DailyMayaDatabase(engine)
     audio = MarketAudioDatabase(engine)
@@ -28,12 +28,30 @@ def build():
     daily.review(no_audio['id'], 'approved', 'ok', NOW)
     pending, _ = daily.submit('2026-11-03', '尚未核准的稿。', ['stock:2330:2'], NOW, title='尚未核准')
     audio.save('daily', approved['id'], 1, '已核准的稿。', b'ID3' + b'x' * 97, 'audio/mpeg', 'voice')
+    if bilingual:
+        audio.save('daily-ja', approved['id'], 1, '台湾市場の動き\n\n今日は台湾市場についてお話しします。',
+                   b'ID3-ja', 'audio/mpeg', 'ja-JP-NanamiNeural')
     audio.save('daily', pending['id'], 1, '尚未核准的稿。', b'ID3-unapproved', 'audio/mpeg', 'voice')
     audio.save('stock', '2330', 1, '個股全文', b'ID3-stock', 'audio/mpeg', 'voice')
     app = FastAPI()
     app.include_router(make_podcast_router(audio, daily, CONFIG))
     app.include_router(make_audio_router(audio, daily))
     return TestClient(app), approved
+
+
+def test_pair_has_distinct_guids_enclosures_and_shared_publication_time():
+    client, approved = build(bilingual=True)
+    items = ET.fromstring(client.get('/market/podcast.xml').content).findall('channel/item')
+    by_guid = {item.findtext('guid'): item for item in items}
+    zh, ja = by_guid[approved['id']], by_guid[approved['id'] + ':ja']
+    assert ja.findtext('title') == '【日本語】台湾市場の動き'
+    assert ja.findtext('pubDate') == zh.findtext('pubDate')
+    assert ja.findtext('{http://purl.org/dc/elements/1.1/}language') == 'ja-JP'
+    assert '今日は台湾市場についてお話しします。' in ja.findtext('description')
+    path = f'/daily-ja/{approved["id"]}/1'
+    assert ja.find('enclosure').get('url').endswith(path)
+    assert client.get('/market/audio' + path).content == b'ID3-ja'
+    assert all(item['productType'] != 'daily-ja' for item in client.get('/market/audio').json()['items'])
 
 
 def test_feed_lists_only_approved_daily_episodes_that_have_audio():

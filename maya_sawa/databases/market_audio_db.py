@@ -70,21 +70,33 @@ class MarketAudioDatabase:
             connection.close()
 
     def save(self, product_type, code, revision, text, audio, content_type, voice):
-        if not text or not audio or revision < 1:
-            raise ValueError('Complete text and nonempty audio are required')
+        self.save_many([(product_type, code, revision, text, audio, content_type, voice)])
+
+    def save_many(self, recordings):
         if not self.sessions:
             raise RuntimeError('Audio database unavailable')
+        created_at = datetime.now(timezone.utc)
         with self.sessions.begin() as session:
-            existing = session.get(MarketAudio, (product_type, code, revision))
-            digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
-            if existing:
-                if existing.source_sha256 != digest:
-                    raise ValueError('Revision already exists with different source')
-                return
-            session.add(MarketAudio(product_type=product_type, code=code, revision=revision,
-                                    source_text=text, source_sha256=digest, audio_data=audio,
-                                    content_type=content_type, voice=voice,
-                                    created_at=datetime.now(timezone.utc)))
+            for product_type, code, revision, source, audio, content_type, voice in recordings:
+                if not source or not audio or revision < 1:
+                    raise ValueError('Complete text and nonempty audio are required')
+                existing = session.get(MarketAudio, (product_type, code, revision))
+                digest = hashlib.sha256(source.encode('utf-8')).hexdigest()
+                if existing:
+                    if existing.source_sha256 != digest:
+                        raise ValueError('Revision already exists with different source')
+                    continue
+                session.add(MarketAudio(product_type=product_type, code=code, revision=revision,
+                                        source_text=source, source_sha256=digest, audio_data=audio,
+                                        content_type=content_type, voice=voice, created_at=created_at))
+
+    def japanese_podcast_scripts(self, codes):
+        if not codes:
+            return {}
+        with self.sessions() as session:
+            rows = session.execute(select(MarketAudio.code, MarketAudio.revision, MarketAudio.source_text)
+                                   .where(MarketAudio.product_type == 'daily-ja', MarketAudio.code.in_(codes)))
+            return {(code, revision): source for code, revision, source in rows}
 
     def enqueue(self, product_type, code, revision, source_text):
         if product_type not in {'macro', 'stock', 'daily'} or not code or len(code) > 64 or revision < 1 or not source_text.strip():

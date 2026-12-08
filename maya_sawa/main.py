@@ -219,6 +219,21 @@ def _daily_brief_day(proposal_id):
     row = daily_maya_db.get(proposal_id)
     return datetime.fromisoformat(row['day']).date() if row else None
 
+
+def _translate_daily_audio_to_japanese(proposal_id, spoken_text):
+    import httpx
+
+    from .services.daily_maya_japanese import translate_daily_script
+    from .services.news_digest import gemini_summary
+
+    row = daily_maya_db.get(proposal_id)
+    key = os.getenv('GEMINI_API_KEY', '').strip()
+    if not key or not row or row['status'] != 'approved':
+        raise RuntimeError('Japanese narration requires the approved source and translation credential')
+    with httpx.Client(timeout=35) as client:
+        return translate_daily_script(row.get('title') or '每日市場精讀', spoken_text,
+                                      lambda prompt: gemini_summary(prompt, key, client))
+
 def _enqueue_analysis_audio(product_type, code, revision):
     if product_type not in {'stock', 'macro'}:
         return
@@ -264,7 +279,9 @@ async def _start_market_audio_worker_if_configured():
                                daily_only=True,
                                eligible_daily_codes=_today_approved_daily_audio_ids,
                                daily_brief_day=_daily_brief_day,
-                               tone_provider=voice_tone.current_tone)
+                               tone_provider=voice_tone.current_tone,
+                               japanese_translator=_translate_daily_audio_to_japanese
+                               if os.getenv('MARKET_AUDIO_JAPANESE_ENABLED') == 'true' else None)
     _market_audio_worker_task = asyncio.create_task(_market_audio_worker_loop(worker))
     logger.warning('Market audio autogeneration is enabled with the configured local character cap')
 

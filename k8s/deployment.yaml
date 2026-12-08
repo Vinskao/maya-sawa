@@ -88,10 +88,12 @@ spec:
           value: "true"
         - name: MARKET_AUDIO_AUTOGEN_ENABLED
           value: "true"
+        - name: MARKET_AUDIO_JAPANESE_ENABLED
+          value: "true"
         - name: NEWS_DIGEST_PODCAST_ENABLED
           value: "true"
         - name: MARKET_AUDIO_MONTHLY_CHARACTER_LIMIT
-          value: "100000"
+          value: "200000"
         - name: OPENAI_API_BASE
           value: "https://api.openai.com/v1"
         - name: DB_HOST

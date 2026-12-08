@@ -3,13 +3,15 @@
     "id": "maya",
     "name": "Maya",
     "videoFile": "reporterMaya.mp4",
-    "voice": "zh-CN-Xiaoqi:DragonHDFlashLatestNeural"
+    "voice": "zh-CN-Xiaoqi:DragonHDFlashLatestNeural",
+    "japaneseVoice": "ja-JP-NanamiNeural"
   },
   "uiobbeci": {
     "id": "uiobbeci",
     "name": "Uiobbeci",
     "videoFile": "reporterUiobbeci.mp4",
-    "voice": "zh-CN-XiaoyiNeural"
+    "voice": "zh-CN-XiaoyiNeural",
+    "japaneseVoice": "ja-JP-AoiNeural"
   },
   "duo": {
     "id": "duo",

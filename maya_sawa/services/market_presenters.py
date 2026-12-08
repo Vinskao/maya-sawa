@@ -18,12 +18,17 @@ WEEKLY_PRESENTER_IDS = tuple(_SETTINGS['weeklyPresenterIds'])
 
 def presenter_for_day(day: date):
     presenter = PRESENTERS[WEEKLY_PRESENTER_IDS[day.weekday()]]
-    return {**presenter, 'voice': PRESENTERS[presenter['speaker']]['voice']} if presenter.get('speaker') else presenter
+    if not presenter.get('speaker'):
+        return presenter
+    speaker = PRESENTERS[presenter['speaker']]
+    return {**presenter, 'voice': speaker['voice'], 'japaneseVoice': speaker['japaneseVoice']}
 
 
-def presenter_greeting(presenter):
+def presenter_greeting(presenter, language='zh'):
     """Opening line read before the script. Duo days are read by the speaker until Maya's part exists."""
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
+    if language == 'ja':
+        return f"おはようございます。キャスターの{speaker['name']}です。"
     return f"早安，我是主播{speaker['name']}。"
 
 
