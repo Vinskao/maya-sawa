@@ -156,14 +156,15 @@ class MarketAudioWorker:
                 raise ValueError('Provider returned incomplete audio')
             if presenter and presenter['id'] == 'duo':
                 voice = 'duo:uiobbeci:maya-pending'
-            chinese_recording = (*identifier, source_text, audio, content_type, voice, spoken_text)
+            chinese_recording = (*identifier, source_text, audio, content_type, voice, spoken_text,
+                                 presenter['id'] if presenter else None)
             if japanese:
                 ja_audio, ja_type, ja_voice = self.provider.synthesize(japanese[1], voice=presenter['japaneseVoice'])
                 if not ja_audio or ja_type != 'audio/mpeg' or not ja_voice:
                     raise ValueError('Provider returned incomplete Japanese audio')
                 self.database.save_many([
                     chinese_recording,
-                    ('daily-ja', job['code'], job['revision'], japanese[0], ja_audio, ja_type, ja_voice, japanese[1]),
+                    ('daily-ja', job['code'], job['revision'], japanese[0], ja_audio, ja_type, ja_voice, japanese[1], 'maya'),
                 ])
             else:
                 self.database.save(*chinese_recording)

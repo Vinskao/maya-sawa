@@ -81,3 +81,28 @@ def test_worker_passes_the_default_opening_to_the_ai_writer():
     with db.engine.connect() as connection:
         spoken = connection.execute(sql("select spoken_text from maya_sawa_market_audio where product_type = 'daily'")).scalar()
     assert spoken.startswith('AIの開場です。')
+
+
+def test_recordings_store_who_read_them():
+    """2026-12-09: the Learn page showed 陳子晴 on old Maya episodes because it guessed from the voice."""
+    db = MarketAudioDatabase(create_engine('sqlite:///:memory:'))
+    db.enqueue('daily', '2026-12-09', 1, ('第一段' * 50 + '。') * 4)
+    db.enqueue('daily', '2026-12-07', 1, '今天市場的第一段內容。')
+
+    class Provider:
+        @staticmethod
+        def billable_characters(text): return len(text)
+        def synthesize(self, text, voice=None, style=None): return b'x' * 6000, 'audio/mpeg', voice
+        def merge_parts(self, parts): return b''.join(parts)
+
+    worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=100000,
+                               japanese_translator=lambda code, text: ('タイトル', '本文。'))
+    assert worker.process_one() == 'ready' and worker.process_one() == 'ready'
+    presenters = {(item['productType'], item['code']): item['presenter'] for item in db.list_ready()}
+    assert presenters == {('daily', '2026-12-09'): 'trio', ('daily', '2026-12-07'): 'chin',
+                          ('daily-ja', '2026-12-07'): 'maya'}
+
+
+def test_youtube_treats_trio_voice_as_trio():
+    from maya_sawa.services.youtube_daily import presenter_for_voice
+    assert presenter_for_voice('trio:maya@0.0,chin@7.4') == 'trio'

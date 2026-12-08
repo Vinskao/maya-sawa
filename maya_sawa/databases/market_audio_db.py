@@ -21,6 +21,7 @@ class MarketAudio(Base):
     created_at = Column(DateTime(timezone=True), nullable=False)
     # Exactly what was read aloud (greeting + presenter interjections); source_text stays the approved script.
     spoken_text = Column(Text)
+    presenter = Column(Text)  # who read it, fixed at recording time (chin, uiobbeci, duo, trio, maya); never derived from the voice
 
 
 class MarketAudioJob(Base):
@@ -51,6 +52,7 @@ class MarketAudioDatabase:
             if engine.dialect.name == 'postgresql':
                 with engine.begin() as connection:
                     connection.execute(text('ALTER TABLE maya_sawa_market_audio ADD COLUMN IF NOT EXISTS spoken_text TEXT'))
+                    connection.execute(text('ALTER TABLE maya_sawa_market_audio ADD COLUMN IF NOT EXISTS presenter TEXT'))
 
     def acquire_worker_lock(self):
         """Hold one PostgreSQL session advisory lock to prevent multi-pod F0 workers."""
@@ -74,8 +76,8 @@ class MarketAudioDatabase:
         finally:
             connection.close()
 
-    def save(self, product_type, code, revision, text, audio, content_type, voice, spoken_text=None):
-        self.save_many([(product_type, code, revision, text, audio, content_type, voice, spoken_text)])
+    def save(self, product_type, code, revision, text, audio, content_type, voice, spoken_text=None, presenter=None):
+        self.save_many([(product_type, code, revision, text, audio, content_type, voice, spoken_text, presenter)])
 
     def save_many(self, recordings):
         if not self.sessions:
@@ -85,6 +87,7 @@ class MarketAudioDatabase:
             for recording in recordings:
                 product_type, code, revision, source, audio, content_type, voice = recording[:7]
                 spoken = recording[7] if len(recording) > 7 else None
+                presenter = recording[8] if len(recording) > 8 else None
                 if not source or not audio or revision < 1:
                     raise ValueError('Complete text and nonempty audio are required')
                 existing = session.get(MarketAudio, (product_type, code, revision))
@@ -96,7 +99,7 @@ class MarketAudioDatabase:
                 session.add(MarketAudio(product_type=product_type, code=code, revision=revision,
                                         source_text=source, source_sha256=digest, audio_data=audio,
                                         content_type=content_type, voice=voice, created_at=created_at,
-                                        spoken_text=spoken))
+                                        spoken_text=spoken, presenter=presenter))
 
     def japanese_podcast_scripts(self, codes):
         if not codes:
@@ -201,12 +204,12 @@ class MarketAudioDatabase:
             raise RuntimeError('Audio database unavailable')
         with self.sessions() as session:
             rows = session.execute(select(MarketAudio.product_type, MarketAudio.code,
-                                          MarketAudio.revision, MarketAudio.voice,
+                                          MarketAudio.revision, MarketAudio.voice, MarketAudio.presenter,
                                           MarketAudio.created_at,
                                           func.length(MarketAudio.audio_data).label('size')
                                           ).order_by(MarketAudio.created_at.desc())).all()
             return [{'productType': row.product_type, 'code': row.code, 'revision': row.revision,
-                     'voice': row.voice, 'createdAt': row.created_at.isoformat(),
+                     'voice': row.voice, 'presenter': row.presenter, 'createdAt': row.created_at.isoformat(),
                      'size': row.size or 0} for row in rows]
 
     def voice(self, product_type, code, revision):

@@ -72,6 +72,8 @@ UIOBBECI_VOICES = ("zh-CN-XiaoyiNeural", "zh-CN-Xiaoxiao2:DragonHDFlashLatestNeu
 
 def presenter_for_voice(voice: str) -> str:
     """Who reads the episode, exactly as the Learn page decides it (presenterForAudio in presenterSchedule.ts): the stored voice."""
+    if voice.startswith("trio:"):
+        return "trio"
     if voice in DUO_VOICES:
         return "duo"
     if voice in UIOBBECI_VOICES:
@@ -170,6 +172,13 @@ def build_mp4(mp3: bytes, voice: str = "", fetch=fetch_clip, run=subprocess.run)
         total = probe_seconds(str(audio), run)
         if total <= 0:
             raise RuntimeError("could not read the narration length")
+        if presenter_for_voice(voice) == "trio":  # speaker switching is Learn-page only for now: the trio picture under the narration
+            image = Path(folder, "trio.png")
+            image.write_bytes(fetch("reporterTrio.png"))
+            result = run(still_command(str(audio), str(image), str(out)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
+            if result.returncode != 0 or not out.exists() or out.stat().st_size == 0:
+                raise RuntimeError("ffmpeg could not build the episode video")
+            return out.read_bytes()
         if presenter_for_voice(voice) == "chin":
             try:
                 fetch(clip_name(voice, 0))
