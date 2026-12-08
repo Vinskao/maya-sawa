@@ -14,6 +14,7 @@ def test_insertions_kept_and_prompt_has_sheet_personality_and_style():
 
     out = add_presenter_tone(SCRIPT, '陳子晴', '話不多、容易害羞', '輕聲說話', generate)
     assert out.startswith('嗯，')
+    assert '請加大約3處' in seen['p'] and '後面一定要接中文逗號' in seen['p']
     assert '話不多、容易害羞' in seen['p'] and '輕聲說話' in seen['p'] and SCRIPT in seen['p']
 
 
