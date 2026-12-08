@@ -277,7 +277,7 @@ def test_without_search_the_prompt_forbids_own_knowledge_and_lists_scheduled_eve
 
 
 def test_default_model_is_an_alias_that_survives_retirements():
-    assert news_digest.GEMINI_MODEL == "gemini-flash-latest"
+    assert news_digest.GEMINI_MODEL == "gemini-flash-lite-latest"  # Lite alias: cheapest and survives retirements
 
 
 def test_an_overloaded_model_falls_through_to_the_next_but_quota_stops():

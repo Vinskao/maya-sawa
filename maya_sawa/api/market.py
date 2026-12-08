@@ -264,7 +264,7 @@ _REVIEW_USAGE: dict[str, int] = {}
 def _take_review_slot() -> bool:
     """Daily cap (Taipei day) on review calls, so one busy shift cannot use up the Gemini key shared with the news digest,
     Telegram source search and AI visibility checks. Counted per pod; a restart starts the day again."""
-    limit = int(os.getenv("STOCK_REVIEW_DAILY_LIMIT", "40") or 40)
+    limit = int(os.getenv("STOCK_REVIEW_DAILY_LIMIT", "10") or 10)
     today = datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
     for day in [d for d in _REVIEW_USAGE if d != today]:
         del _REVIEW_USAGE[day]
