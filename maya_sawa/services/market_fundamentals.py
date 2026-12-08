@@ -138,7 +138,14 @@ class MarketFundamentalsService:
                 written += await asyncio.to_thread(collector.run_pass_detail, codes, today)
                 if codes:
                     await self._fire_recent_analysis_events(codes, today)
-                await asyncio.sleep(10 * 60 if written else 60 * 60)
+                try:  # material filings of watched names, and the evening catch-up (services/watchlist_disclosures.py)
+                    import httpx
+                    from . import watchlist_disclosures
+                    async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
+                        await watchlist_disclosures.run_pass(codes, client)
+                except Exception:
+                    logger.exception("Watchlist disclosure pass failed")
+                await asyncio.sleep(10 * 60 if written else 20 * 60)  # 20 min: filings and the 22:30 catch-up need it
             except asyncio.CancelledError:
                 raise
             except Exception:

@@ -114,3 +114,24 @@ flowchart LR
 - 門檻：`GROSS_MARGIN_DROP_PP = 2.0`（百分點）；只判斷最新一季。
 - 去重：每檔每個財報期間只通知一次（`AutomationStore`，日期 1970-01-02）；未設定 Telegram 或送失敗會釋放，下一輪重試。
 - 範例：`4979 聯亞 毛利率下滑（2026Q2）／毛利率 58.6% → 55.0%，比上一季降 3.6 點`。
+
+
+## 持股重大訊息與台股晚班保底（2026-12-08）
+
+2026-12-07 穩懋（3105，觀察名單）15:09 公布自結損益。當晚 21:15 台股班遇到 maya-sawa 502（換 OKE 節點）讀不到清單就放棄；隔天 08:00 盤前摘要有抓到這則上櫃公告，但「持股與觀察清單」交給 Gemini 摘要成族群題材，穩懋被吃掉。三道保護都在 `maya_sawa/services/watchlist_disclosures.py`：
+
+```mermaid
+flowchart TD
+  F[TWSE／TPEx 每日重大訊息] --> M{名單內且是重大類別？<br/>自結、財務、營收、注意交易、澄清、處置…}
+  M -->|是，新的一則| E[立刻觸發台股事件模式分析<br/>只更新該檔並發 Telegram]
+  M -->|是| P[08:00 盤前摘要最上方<br/>📌 持股公告（原文）不經 Gemini]
+  R[21:15 台股晚班] --> W{22:30 今晚有寫入？}
+  W -->|沒有| C[自動補跑一次]
+  C --> A{23:30 仍沒有？}
+  A -->|是| T[Telegram attention]
+```
+
+- 公告每則只觸發一次（`maya_sawa_market_routine_fire` 記 `disclosure:<hash>`）；觸發失敗會在下一輪（約 20 分鐘）重試。
+- 補跑與告警各記 `taiwan:catch-up`、`taiwan:catch-up-alert`，每晚各一次；午夜後重啟仍算前一晚。
+- 排程讀清單遇 502 改為每 60 秒重試、最多 15 分鐘。
+- 測試：`tests/market/test_watchlist_disclosures.py`。

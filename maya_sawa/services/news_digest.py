@@ -91,6 +91,7 @@ def _announcements(rows: list[dict], codes: set[str], since: datetime, code_keys
             continue
         items.append({"code": code, "name": _field(row, *name_keys).strip(), "kind": "公告",
                       "title": _clean(_field(row, "主旨")), "detail": _clean(_field(row, "說明"))[:300],
+                      "raw": _field(row, "說明"),  # with its spacing, so self-reported figure tables stay readable
                       "published": published, "link": "https://mops.twse.com.tw/mops/#/web/t05sr01_1"})
     return items
 
@@ -826,6 +827,12 @@ async def run_session(store, session: str, day: date, now: datetime, client) -> 
         body = f"{flow_section}\n\n{body}"
     market = "台股" if session == "tw" else "美股"
     body = f"📰 {market}市場重點（台北日期）\n{news}\n\n{body}"
+    # Material filings of watched names go first, verbatim: the Gemini summary once folded 穩懋's self-reported
+    # earnings (2026-12-07) into theme lines and it never reached the owner.
+    from .watchlist_disclosures import pinned_section
+    pinned = pinned_section(items, names if items else {}) if session == "tw" else None
+    if pinned:
+        body = f"{pinned}\n\n{body}"
     title = "美股週末新聞摘要" if session == "us" and day.weekday() >= 5 else SESSION_LABEL[session]
     if session == "tw" and items:
         title = digest_title(session, len(items))
