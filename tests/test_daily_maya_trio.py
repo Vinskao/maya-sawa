@@ -8,8 +8,10 @@ from maya_sawa.services.market_audio_worker import MarketAudioWorker
 from maya_sawa.services.market_presenters import presenter_for_day
 
 
-def test_wednesday_is_the_trio_day():
-    assert presenter_for_day(date(2026, 12, 9))['id'] == 'trio'
+def test_wednesday_is_the_trio_day_and_has_no_other_version():
+    wednesday = presenter_for_day(date(2026, 12, 9))
+    assert wednesday['id'] == 'trio' and not wednesday['japaneseVoice']
+    assert presenter_for_day(date(2026, 12, 7))['japaneseVoice']  # Chin days keep Maya's Japanese edition
 
 
 def test_turns_alternate_and_merge_short_paragraphs():
@@ -40,6 +42,7 @@ def test_trio_episode_opens_in_japanese_then_alternates_voices():
     worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=100000,
                                presenter_tone=lambda text, presenter: text)
     assert worker.process_one() == 'ready'
+    assert db.list_ready() and all(item['productType'] == 'daily' for item in db.list_ready())
     assert calls[0].startswith('ja-JP-')  # Maya's Japanese opening
     with db.engine.connect() as connection:
         voice, spoken = connection.execute(sql(

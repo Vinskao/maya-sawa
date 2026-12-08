@@ -22,10 +22,17 @@ def _japanese_speaker(presenter):
     return PRESENTERS[key] if key else None
 
 
+def _day_japanese(presenter, speaker):
+    """An explicit japaneseSpeaker (null on trio days: only the trio episode exists) wins over the speaker's own."""
+    if 'japaneseSpeaker' in presenter:
+        return _japanese_speaker(presenter)
+    return _japanese_speaker(speaker)
+
+
 def presenter_for_day(day: date):
     presenter = PRESENTERS[WEEKLY_PRESENTER_IDS[day.weekday()]]
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
-    japanese = _japanese_speaker(presenter) or _japanese_speaker(speaker)
+    japanese = _day_japanese(presenter, speaker)
     return {**presenter, 'voice': speaker['voice'], 'japaneseVoice': japanese['japaneseVoice'] if japanese else None}
 
 
@@ -42,7 +49,7 @@ def presenter_style(day: date):
     """Who reads day's episode and how the AI writer should make it sound (personality from the PeopleSystem sheet)."""
     presenter = PRESENTERS[WEEKLY_PRESENTER_IDS[day.weekday()]]
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
-    japanese = _japanese_speaker(presenter) or _japanese_speaker(speaker)
+    japanese = _day_japanese(presenter, speaker)
     return {
         'day': day.isoformat(),
         'presenterId': presenter['id'],
