@@ -130,7 +130,6 @@ class ProfileManager:
 - 部隊：{profile.get('armyName', 'N/A')}（編號{profile.get('armyId', 'N/A')}）
 - 部門：{profile.get('deptName', 'N/A')}（編號{profile.get('deptId', 'N/A')}）
 - 原部隊：{profile.get('originArmyName', 'N/A')}（編號{profile.get('originArmyId', 'N/A')}）
-- 已生育：{profile.get('gaveBirth', 'N/A')}
 - 電子郵件：{profile.get('email', 'N/A')}
 - 代理系統：{profile.get('proxy', 'N/A')}
 """

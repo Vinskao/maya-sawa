@@ -167,8 +167,6 @@ class PeopleWeaponManager:
             text_parts.append(f"Height: {person['heightCm']}cm")
         if person.get('weightKg'):
             text_parts.append(f"Weight: {person['weightKg']}kg")
-        if person.get('age'):
-            text_parts.append(f"Age: {person['age']}")
         
         # Power stats
         if person.get('physicPower'):
@@ -330,9 +328,7 @@ class PeopleWeaponManager:
                         'dept_name': person.get('deptName'),
                         'origin_army_id': person.get('originArmyId'),
                         'origin_army_name': person.get('originArmyName'),
-                        'gave_birth': person.get('gaveBirth'),
                         'email': person.get('email'),
-                        'age': person.get('age'),
                         'proxy': person.get('proxy'),
                         'embedding': embedding,
                         'updated_at': datetime.now()
@@ -345,15 +341,15 @@ class PeopleWeaponManager:
                         dob, race, attributes, gender, ass_size, boobs_size, height_cm, weight_kg,
                         profession, combat, favorite_foods, job, physics, known_as, personality,
                         interest, likes, dislikes, concubine, faction, army_id, army_name,
-                        dept_id, dept_name, origin_army_id, origin_army_name, gave_birth,
-                        email, age, proxy, embedding, updated_at
+                        dept_id, dept_name, origin_army_id, origin_army_name, 
+                        email, proxy, embedding, updated_at
                     ) VALUES (
                         %(first_name)s, %(last_name)s, %(code_first_name)s, %(code_last_name)s, %(title)s, %(name)s, %(physic_power)s, %(magic_power)s, %(utility_power)s,
                         %(dob)s, %(race)s, %(attributes)s, %(gender)s, %(ass_size)s, %(boobs_size)s, %(height_cm)s, %(weight_kg)s,
                         %(profession)s, %(combat)s, %(favorite_foods)s, %(job)s, %(physics)s, %(known_as)s, %(personality)s,
                         %(interest)s, %(likes)s, %(dislikes)s, %(concubine)s, %(faction)s, %(army_id)s, %(army_name)s,
-                        %(dept_id)s, %(dept_name)s, %(origin_army_id)s, %(origin_army_name)s, %(gave_birth)s,
-                        %(email)s, %(age)s, %(proxy)s, %(embedding)s, %(updated_at)s
+                        %(dept_id)s, %(dept_name)s, %(origin_army_id)s, %(origin_army_name)s, 
+                        %(email)s, %(proxy)s, %(embedding)s, %(updated_at)s
                     )
                     ON CONFLICT (name) DO UPDATE SET
                         first_name = EXCLUDED.first_name,
@@ -390,9 +386,7 @@ class PeopleWeaponManager:
                         dept_name = EXCLUDED.dept_name,
                         origin_army_id = EXCLUDED.origin_army_id,
                         origin_army_name = EXCLUDED.origin_army_name,
-                        gave_birth = EXCLUDED.gave_birth,
                         email = EXCLUDED.email,
-                        age = EXCLUDED.age,
                         proxy = EXCLUDED.proxy,
                         embedding = EXCLUDED.embedding,
                         updated_at = EXCLUDED.updated_at
