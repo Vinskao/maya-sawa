@@ -6,7 +6,7 @@ from datetime import date
 
 from ..databases.market_audio_db import AudioBudgetExceeded
 from .daily_maya_speech import InvalidSpokenTranscript, prepare_spoken_transcript
-from .market_presenters import presenter_for_day, presenter_greeting
+from .market_presenters import add_fillers, presenter_for_day, presenter_greeting
 
 logger = logging.getLogger(__name__)
 ESTIMATED_USD_PER_MILLION_CHARACTERS = 15.0
@@ -79,10 +79,12 @@ class MarketAudioWorker:
                     self.database.finish_job(*identifier, 'ready')
                     return 'ready'
                 title, transcript = self.japanese_translator(job['code'], spoken_text)
-                japanese = (f'{title}\n\n{transcript}', presenter_greeting(presenter, 'ja') + transcript)
+                japanese = (f'{title}\n\n{transcript}',
+                            presenter_greeting(presenter, 'ja') + add_fillers(transcript, presenter, 'ja'))
             if presenter:
                 # Added after the transcript check so the AI script never has to introduce the presenter.
-                spoken_text = presenter_greeting(presenter) + spoken_text
+                # Fillers go into the audio only; the stored text stays the clean script.
+                spoken_text = presenter_greeting(presenter) + add_fillers(spoken_text, presenter)
             character_counter = getattr(self.provider, 'billable_characters', None)
             if not callable(character_counter):
                 raise ValueError('Speech provider must supply a billable character counter')

@@ -1,6 +1,8 @@
 """Shared presenter schedule loaded from the checked-in JSON configuration."""
 from datetime import date
+import hashlib
 import json
+import re
 from pathlib import Path
 
 
@@ -36,6 +38,32 @@ def presenter_greeting(presenter, language='zh'):
         speaker = _japanese_speaker(presenter) or _japanese_speaker(speaker) or speaker
         return f"おはようございます。キャスターの{speaker['name']}です。"
     return f"早安，我是主播{speaker['name']}。"
+
+
+_SENTENCE = re.compile(r'[^。！？!?\n]+[。！？!?]*\n*|\n+')
+
+
+def add_fillers(text, presenter, language='zh'):
+    """Sprinkle the reader's own interjections into the spoken script (personality column of the PeopleSystem sheet).
+
+    Deterministic per sentence so a retried job sounds the same; only words are added, facts are never changed.
+    """
+    speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
+    if language == 'ja':
+        speaker = _japanese_speaker(presenter) or _japanese_speaker(speaker) or speaker
+    fillers = speaker.get('fillers')
+    if not fillers or not text:
+        return text
+    every, lead, tail = fillers.get('every', 3), fillers.get('lead', []), fillers.get('tail', [])
+    out = []
+    for index, sentence in enumerate(_SENTENCE.findall(text)):
+        pick = int(hashlib.sha256(sentence.encode('utf-8')).hexdigest(), 16)
+        if index % every == 1 and lead and sentence.strip():
+            sentence = lead[pick % len(lead)] + sentence.lstrip()
+        elif index % every == 2 and tail and sentence.endswith('。'):
+            sentence = sentence[:-1] + tail[pick % len(tail)] + '。'
+        out.append(sentence)
+    return ''.join(out)
 
 
 def presenter_for_voice(voice: str | None):

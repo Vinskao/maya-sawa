@@ -3,7 +3,9 @@
     "id": "maya",
     "name": "Maya",
     "videoFile": "reporterMaya.mp4",
-    "japaneseVoice": "ja-JP-NanamiNeural"
+    "japaneseVoice": "ja-JP-NanamiNeural",
+    "personality": "冷靜自律、高雅自持、話少：語助詞少而短",
+    "fillers": {"every": 5, "lead": ["ええ、", "さて、", "……ふむ。", "では、"], "tail": []}
   },
   "chin": {
     "id": "chin",
@@ -11,6 +13,8 @@
     "nameEn": "Chin",
     "videoFile": "reporter陳子晴.mp4",
     "imageFile": "reporter陳子晴.png",
+    "personality": "話不多、容易害羞、溫柔細心：開頭常遲疑，句尾放軟",
+    "fillers": {"every": 3, "lead": ["嗯……", "那個，", "呃，其實，", "嗯，就是，"], "tail": ["喔", "呢"]},
     "voice": "zh-CN-Xiaoqi:DragonHDFlashLatestNeural",
     "japaneseSpeaker": "maya"
   },
@@ -18,7 +22,9 @@
     "id": "uiobbeci",
     "name": "Uiobbeci",
     "videoFile": "reporterUiobbeci.mp4",
-    "voice": "zh-CN-XiaoyiNeural"
+    "voice": "zh-CN-XiaoyiNeural",
+    "personality": "內斂溫柔、內心熱烈、神秘魅力：低聲賣關子、帶點撩人的尾音",
+    "fillers": {"every": 3, "lead": ["嗯哼，", "呵呵，", "你知道嗎，", "欸～"], "tail": ["呢～", "喲"]}
   },
   "duo": {
     "id": "duo",
