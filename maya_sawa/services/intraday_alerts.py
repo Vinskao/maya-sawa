@@ -27,10 +27,10 @@ MARKETS = {  # timezone, session (open, close) in that market's local clock, lab
 LEVELS = (5, 7, 9)  # Taiwan stocks are limited to ±10% a day
 BIG_DAY = 5.0  # a day counts toward a streak / reversal when it moved at least this much
 SWING = 5.0  # points of change-percent from the day's high / low
+STOCK_PRICE_COOLDOWN_SECONDS = 30 * 60
 HISTORY_DAYS = 6
 JAPAN_POLL = timedelta(seconds=120)
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-PRICE_KINDS = ("rise", "fall", "pullback", "bounce")
 INDEX_LEVELS, INDEX_SWING, INDEX_BIG_DAY = (2, 3, 5), 2.0, 3.0  # a whole-market index moves far less than a single stock
 INDEX_POLL = timedelta(seconds=60)
 INDEX_CODE, INDEX_YAHOO, INDEX_NAME = "TAIEX", "^TWII", "加權指數"
@@ -141,14 +141,27 @@ def evaluate(state: dict, quote: dict, now: datetime) -> tuple[dict, list[dict]]
         alerts.append(_alert("update", "bounce", quote, f"自盤中低點反彈 {pct - own['low']:.1f} 點",
                              f"盤中最低 {_signed(own['low'])} → 現在 {_signed(pct)}，現價 {price:g}", low=own["low"], direction="up"))
         own["low"] = pct
+    if alerts and quote["productType"] == "stock":
+        price_alert_at = dict(own.get("price_alert_at", {}))
+        timestamp = now.timestamp()
+        eligible = []
+        for alert in alerts:
+            direction = alert["direction"]
+            previous = price_alert_at.get(direction)
+            if previous is not None and timestamp - previous < STOCK_PRICE_COOLDOWN_SECONDS:
+                continue
+            price_alert_at[direction] = timestamp
+            eligible.append(alert)
+        own["price_alert_at"] = price_alert_at
+        alerts = eligible
+
+    note = _volume_note(quote, local, pct) if alerts else None
+    if note:
+        for alert in alerts:
+            alert["body"] += f"\n{note}"
     volume = _volume_alerts(own, quote, today, local, pct)
     if volume:
         alerts.append(volume)
-    note = _volume_note(quote, local, pct)
-    if note:
-        for alert in alerts:
-            if alert["kind"] in PRICE_KINDS:
-                alert["body"] += f"\n{note}"
     return {**state, key: own}, alerts
 
 

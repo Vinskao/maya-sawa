@@ -3,7 +3,7 @@
 Fires on a ±5% move against the prior close, and on a 5-point pullback from the day's high (+10% -> +5% counts) or a
 5-point bounce from the day's low. Both directions are reported; each situation is reported once.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from maya_sawa.services import intraday_alerts as ia
@@ -16,11 +16,11 @@ def q(pct, symbol="2330", name="台積電", close=1000.0):
     return {"symbol": symbol, "name": name, "productType": "stock", "close": close, "changePercent": pct}
 
 
-def run(pcts, symbol="2330", state=None):
+def run(pcts, symbol="2330", state=None, *, minutes=0):
     """Feed a path of change-percents; return (all alert texts, final state)."""
     state, out = state or {}, []
-    for pct in pcts:
-        state, alerts = ia.evaluate(state, q(pct, symbol), MON_10AM)
+    for index, pct in enumerate(pcts):
+        state, alerts = ia.evaluate(state, q(pct, symbol), MON_10AM + timedelta(minutes=index * minutes))
         out += alerts
     return out, state
 
@@ -44,7 +44,7 @@ def test_a_fall_past_5_percent_alerts_once():
 
 
 def test_further_levels_alert_again():
-    alerts, _ = run([5.2, 7.1, 7.4, 9.0, 9.6])
+    alerts, _ = run([5.2, 7.1, 7.4, 9.0, 9.6], minutes=30)
     assert kinds(alerts) == ["rise", "rise", "rise"] and [a["level"] for a in alerts] == [5, 7, 9]
 
 
@@ -56,13 +56,25 @@ def test_falling_five_points_from_a_ten_percent_high_alerts():
 
 
 def test_pullback_is_reported_once_then_needs_another_five_points():
-    alerts, _ = run([10, 5, 4.5, 4, 0.0, -0.2])
+    alerts, _ = run([10, 5, 4.5, 4, 0.0, -0.2], minutes=10)
     assert [a["kind"] for a in alerts if a["kind"] == "pullback"] == ["pullback", "pullback"]
 
 
 def test_a_new_high_re_arms_the_pullback():
-    alerts, _ = run([10, 5, 9.9, 9.95, 4.9])
+    alerts, _ = run([10, 5, 9.9, 9.95, 4.9], minutes=10)
     assert kinds(alerts).count("pullback") == 2
+
+
+def test_7765_early_rise_and_bounce_share_one_alert():
+    alerts, state = run([1.4, 5.5, 7.5, 7.5], symbol="7765", minutes=2)
+    assert kinds(alerts) == ["rise"]
+    assert ia.evaluate(state, q(7.5, "7765"), MON_10AM + timedelta(minutes=31))[1] == []
+
+
+def test_first_opposite_direction_and_fresh_levels_after_cooldown_still_alert():
+    alerts, _ = run([5.5, 7.5, 2.4, 9.5], symbol="7765", minutes=10)
+    assert kinds(alerts) == ["rise", "pullback", "rise"]
+    assert alerts[-1]["level"] == 9
 
 
 def test_bouncing_five_points_from_a_ten_percent_low_alerts():
