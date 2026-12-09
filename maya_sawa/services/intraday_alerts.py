@@ -2,7 +2,8 @@
 
 Covers Taiwan stocks (Shioaji quotes the refresh loop already fetches) and Japanese stocks (Yahoo daily chart, polled here).
 Scope: holdings, custom and watch symbols, plus every stock held or traded since Monday of this week.
-Alerts: ±5% from the prior close (again at ±7%, ±9%), a 5-point pullback from the day's high (+10% -> +5% counts), a 5-point
+Stock alerts: ±5% from the prior close, with a 3-point advance required after a same-direction alert, a 5-point pullback
+from the day's high (+10% -> +5% counts), or a 5-point
 bounce from the day's low. Any ±5% alert that follows a ±5% day in the same direction (streak) or in the opposite
 direction (next-day reversal) says so. Pure rules in `evaluate`; `IntradayAlertMonitor` keeps per-day state and sends.
 """
@@ -24,10 +25,10 @@ MARKETS = {  # timezone, session (open, close) in that market's local clock, lab
     "TW": (TAIPEI, ((9, 0), (13, 30)), ""),
     "JP": (TOKYO, ((9, 0), (15, 30)), "日股"),
 }
-LEVELS = (5, 7, 9)  # Taiwan stocks are limited to ±10% a day
+LEVELS = (5,)  # first stock threshold against the previous close
 BIG_DAY = 5.0  # a day counts toward a streak / reversal when it moved at least this much
 SWING = 5.0  # points of change-percent from the day's high / low
-STOCK_PRICE_COOLDOWN_SECONDS = 30 * 60
+STOCK_ALERT_STEP = 3.0  # additional percentage points after the last same-direction stock alert
 HISTORY_DAYS = 6
 JAPAN_POLL = timedelta(seconds=120)
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
@@ -82,7 +83,7 @@ def _special(pct: float, history: list[float], big: float = BIG_DAY) -> dict:
     return {}
 
 
-def _move_alert(quote: dict, pct: float, level: int, history: list[float]) -> dict:
+def _move_alert(quote: dict, pct: float, level: float, history: list[float]) -> dict:
     up, price = pct > 0, float(quote["close"])
     verb = "上漲" if up else "下跌"
     big = float(quote.get("bigDay") or BIG_DAY)
@@ -95,8 +96,9 @@ def _move_alert(quote: dict, pct: float, level: int, history: list[float]) -> di
     elif special.get("reversal"):
         title = f"⚡ 隔日反向 {_signed(pct)}（前一日 {_signed(special['recent'][0])}）"
         note = f"\n⚡ 隔日反向：前一日 {_signed(special['recent'][0])}，今天 {_signed(pct)}，反向超過 {big:g}%"
+    threshold_verb = "超過" if quote["productType"] == "index" else "達"
     return _alert("attention" if special or not up else "update", "rise" if up else "fall", quote, title,
-                  f"{_signed(pct)}，現價 {price:g}（較前一日收盤{'漲' if up else '跌'}超過 {level}%）{note}",
+                  f"{_signed(pct)}，現價 {price:g}（較前一日收盤{'漲' if up else '跌'}{threshold_verb} {level:g}%）{note}",
                   direction="up" if up else "down", level=level, **{k: v for k, v in special.items() if k != "recent"})
 
 
@@ -123,14 +125,19 @@ def evaluate(state: dict, quote: dict, now: datetime) -> tuple[dict, list[dict]]
     alerts = []
 
     levels, swing = quote.get("levels") or LEVELS, float(quote.get("swing") or SWING)
-    crossed_up = [lv for lv in levels if pct >= lv - EPS and lv not in own["up"]]
-    if crossed_up:
-        own["up"] += crossed_up
-        alerts.append(_move_alert(quote, pct, crossed_up[-1], history))
-    crossed_down = [lv for lv in levels if pct <= -lv + EPS and lv not in own["down"]]
-    if crossed_down:
-        own["down"] += crossed_down
-        alerts.append(_move_alert(quote, pct, crossed_down[-1], history))
+    is_stock = quote["productType"] == "stock"
+    last_alert_pct = dict(own.get("last_alert_pct", {}))
+    for direction, sign in (("up", 1), ("down", -1)):
+        if is_stock:
+            previous = last_alert_pct.get(direction)
+            level = levels[0] if previous is None else max(levels[0], sign * previous + STOCK_ALERT_STEP)
+            if sign * pct >= level - EPS:
+                alerts.append(_move_alert(quote, pct, level, history))
+        else:
+            crossed = [lv for lv in levels if sign * pct >= lv - EPS and lv not in own[direction]]
+            if crossed:
+                own[direction] += crossed
+                alerts.append(_move_alert(quote, pct, crossed[-1], history))
 
     own["high"], own["low"] = max(own["high"], pct), min(own["low"], pct)
     if own["high"] - pct >= swing - EPS:
@@ -141,18 +148,17 @@ def evaluate(state: dict, quote: dict, now: datetime) -> tuple[dict, list[dict]]
         alerts.append(_alert("update", "bounce", quote, f"自盤中低點反彈 {pct - own['low']:.1f} 點",
                              f"盤中最低 {_signed(own['low'])} → 現在 {_signed(pct)}，現價 {price:g}", low=own["low"], direction="up"))
         own["low"] = pct
-    if alerts and quote["productType"] == "stock":
-        price_alert_at = dict(own.get("price_alert_at", {}))
-        timestamp = now.timestamp()
+    if alerts and is_stock:
         eligible = []
         for alert in alerts:
             direction = alert["direction"]
-            previous = price_alert_at.get(direction)
-            if previous is not None and timestamp - previous < STOCK_PRICE_COOLDOWN_SECONDS:
+            previous = last_alert_pct.get(direction)
+            sign = 1 if direction == "up" else -1
+            if previous is not None and sign * (pct - previous) < STOCK_ALERT_STEP - EPS:
                 continue
-            price_alert_at[direction] = timestamp
+            last_alert_pct[direction] = pct
             eligible.append(alert)
-        own["price_alert_at"] = price_alert_at
+        own["last_alert_pct"] = last_alert_pct
         alerts = eligible
 
     note = _volume_note(quote, local, pct) if alerts else None

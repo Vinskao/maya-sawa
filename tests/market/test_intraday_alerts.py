@@ -43,9 +43,10 @@ def test_a_fall_past_5_percent_alerts_once():
     assert kinds(alerts) == ["fall"] and alerts[0]["direction"] == "down"
 
 
-def test_further_levels_alert_again():
-    alerts, _ = run([5.2, 7.1, 7.4, 9.0, 9.6], minutes=30)
-    assert kinds(alerts) == ["rise", "rise", "rise"] and [a["level"] for a in alerts] == [5, 7, 9]
+def test_further_rises_require_three_points_even_when_they_happen_immediately():
+    alerts, _ = run([5.2, 7.1, 8.19, 8.2, 9.6])
+    assert kinds(alerts) == ["rise", "rise"]
+    assert [a["pct"] for a in alerts] == [5.2, 8.2]
 
 
 def test_falling_five_points_from_a_ten_percent_high_alerts():
@@ -60,9 +61,9 @@ def test_pullback_is_reported_once_then_needs_another_five_points():
     assert [a["kind"] for a in alerts if a["kind"] == "pullback"] == ["pullback", "pullback"]
 
 
-def test_a_new_high_re_arms_the_pullback():
-    alerts, _ = run([10, 5, 9.9, 9.95, 4.9], minutes=10)
-    assert kinds(alerts).count("pullback") == 2
+def test_a_new_high_re_arms_the_pullback_but_it_must_move_three_points_further():
+    alerts, _ = run([10, 5, 9.9, 9.95, 4.9, 9.4, 2.0])
+    assert [a["pct"] for a in alerts if a["kind"] == "pullback"] == [5.0, 2.0]
 
 
 def test_7765_early_rise_and_bounce_share_one_alert():
@@ -71,10 +72,20 @@ def test_7765_early_rise_and_bounce_share_one_alert():
     assert ia.evaluate(state, q(7.5, "7765"), MON_10AM + timedelta(minutes=31))[1] == []
 
 
-def test_first_opposite_direction_and_fresh_levels_after_cooldown_still_alert():
-    alerts, _ = run([5.5, 7.5, 2.4, 9.5], symbol="7765", minutes=10)
+def test_first_opposite_direction_and_fresh_amplitude_still_alert():
+    alerts, _ = run([5.5, 7.5, 2.4, 8.5], symbol="7765")
     assert kinds(alerts) == ["rise", "pullback", "rise"]
-    assert alerts[-1]["level"] == 9
+    assert alerts[-1]["pct"] == 8.5
+
+
+def test_four_percent_bounce_and_five_percent_rise_do_not_announce_same_move_twice():
+    alerts, _ = run([-1, 4, 5, 6.99, 7], symbol="7765", minutes=45)
+    assert [(a["kind"], a["pct"]) for a in alerts] == [("bounce", 4), ("rise", 7)]
+
+
+def test_further_falls_require_three_more_points_below_last_alert():
+    alerts, _ = run([-5.4, -7.99, -8.4, -9.9])
+    assert [(a["kind"], a["pct"]) for a in alerts] == [("fall", -5.4), ("fall", -8.4)]
 
 
 def test_bouncing_five_points_from_a_ten_percent_low_alerts():
