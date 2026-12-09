@@ -14,7 +14,7 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 Base = declarative_base()
 MARKET_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,47}$")
-RECORD_CODE = re.compile(r"^[A-Z0-9]{1,12}(-[A-Z]{2})?$")
+RECORD_CODE = re.compile(r"[A-Z0-9]{1,12}(?:-(?:[A-Z]{2}|CRYPTO))?")
 CURRENCIES = {"USD", "TWD", "JPY", "KRW", "EUR", "CNY"}
 UNITS = {"million": 1e6, "billion": 1e9, "trillion": 1e12}
 CURRENCY_ZH = {"USD": "美元", "TWD": "新台幣", "JPY": "日圓", "KRW": "韓元", "EUR": "歐元", "CNY": "人民幣"}
@@ -70,8 +70,8 @@ def validate_market(body: dict) -> dict:
     if not str(name.get("zh", "")).strip() or not str(name.get("en", "")).strip():
         raise ValueError("Market needs a zh and en name")
     codes = body.get("recordCodes")
-    if not isinstance(codes, list) or not codes or not all(RECORD_CODE.match(str(c)) for c in codes):
-        raise ValueError("recordCodes must list the stocks selling into this market, e.g. 2383 or MU-US")
+    if not isinstance(codes, list) or not codes or not all(RECORD_CODE.fullmatch(str(c)) for c in codes):
+        raise ValueError("recordCodes must list market instruments, e.g. 2383, MU-US or BTC-CRYPTO")
     if body.get("groupId") is not None and not MARKET_ID.match(str(body["groupId"])):
         raise ValueError("groupId must be a slug")
     e = body.get("estimate") or {}

@@ -70,3 +70,40 @@ def test_api_lists_markets_of_a_stock_with_their_lines(monkeypatch):
     result = asyncio.run(api.list_market_sizes(code="2383"))
     assert result["markets"][0]["id"] == "ccl"
     assert result["markets"][0]["line"].startswith("CCL 銅箔基板：2025 年約 180 億美元")
+
+
+def test_crypto_market_size_round_trips_through_the_api(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from maya_sawa.api import market as api
+    from maya_sawa.databases import market_size_db as module
+
+    monkeypatch.setattr(module, "market_size_db", _db())
+    app = FastAPI()
+    app.include_router(api.router)
+    app.dependency_overrides[api.analysis_editor] = lambda: "test-agent"
+    client = TestClient(app)
+    route = "/market/dashboard/market-sizes"
+    assert client.get(route, params={"code": "BTC-CRYPTO"}).json() == {"markets": []}
+    body = {
+        "id": "global-crypto-market-cap",
+        "name": {"zh": "全球加密貨幣總市值", "en": "Global crypto market capitalization"},
+        "recordCodes": ["BTC-CRYPTO"],
+        "estimate": {
+            "year": 2026,
+            "value": 2.96,
+            "currency": "USD",
+            "unit": "trillion",
+            "sourceName": "CoinGecko",
+            "sourceUrl": "https://www.coingecko.com/research/publications/2026-q3-crypto-industry-report",
+            "sourceDate": "2026-09-30",
+        },
+    }
+    assert client.put(f"{route}/{body['id']}", json=body).status_code == 200
+    result = client.get(route, params={"code": "BTC-CRYPTO"})
+    assert result.status_code == 200
+    assert result.json()["markets"][0]["recordCodes"] == ["BTC-CRYPTO"]
+    assert result.json()["markets"][0]["latest"]["sourceDate"] == "2026-09-30"
+    assert client.get(route, params={"code": "BTC-UNKNOWN"}).status_code == 422
+    assert client.put(f"{route}/{body['id']}", json={**body, "recordCodes": ["BTC-UNKNOWN"]}).status_code == 422

@@ -17,6 +17,14 @@
 
 本 Sonnet 班不得寫入年度格局（productType=outlook），只讀。
 
+## 1.1 加密貨幣市場規模（每輪先補）
+
+- GET https://tymultiverse.cc/maya-sawa/market/dashboard，從回應的 `automatic.positions` 篩出 `market=CRYPTO`、`productType=crypto` 的資產，以 `{CODE}-CRYPTO` 組成研究代碼，例如 `BTC-CRYPTO`。清單成功回傳且沒有加密資產才略過。查詢失敗須回報並留待下輪重試。此步獨立於美股休市、異動篩選及 AI 分析是否需要更新。
+- GET https://tymultiverse.cc/maya-sawa/market/dashboard/market-sizes 查共用市場 `global-crypto-market-cap`。若所有加密資產都已掛上，且距最新 `sourceDate` 未滿 90 天，本輪略過。新資產缺對照時可沿用已驗證的最新估計補掛。未成功讀取時回報 HTTP 狀態並留待下輪重試。
+- 需要查新值時，從 CoinGecko 季度 Crypto Industry Report 原文取得最新已完成季度的**全球加密貨幣總市值**。記錄季度末日期與原文網址。只採用明確對應季度末的美元數字，沿用來源精度。已有同日或更新快照時，保留既有估計，只有缺對照才寫入。來源讀不到且無既有估計時，回報「尚缺加密貨幣市場規模」，本輪繼續其餘分析。
+- 沿用第 4 節的代理驗證，以 PUT 寫入 https://tymultiverse.cc/maya-sawa/market/dashboard/market-sizes/global-crypto-market-cap。一筆共用市場即可，`id` 為 `global-crypto-market-cap`，`name` 為「全球加密貨幣總市值」／「Global crypto market capitalization」，`recordCodes` 為本輪加密資產的研究代碼。`estimate` 傳季度末年份、數值、`currency=USD`、與數值一致的 `unit`、`sourceName=CoinGecko`、`sourceUrl`、`sourceDate`（季度末），以及註明季度末總市值快照的 `note`。省略營收、市占、成長預估與 CAGR。
+- PUT 後逐一用 GET https://tymultiverse.cc/maya-sawa/market/dashboard/market-sizes?code={CODE}-CRYPTO 回讀。確認共用市場 ID、來源和日期後回報結果。失敗就回報 HTTP 狀態及未補代碼，讓下輪重試。
+
 ## 2. 總經評論（先做）
 - GET https://tymultiverse.cc/maya-sawa/market/dashboard/macro 與目前評論 GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/US?productType=macro。
 - 逐項比對各序列的參考期間與公布日；只有出現比評論更新的公布（不是只有 fetchedAt 變新）、修正值或新的相關研究報告主張時才更新。寫明本次檢查的期間、新公布的數據、對 AI 資本支出需求與利率評價的影響，以及下一個重要公布日。

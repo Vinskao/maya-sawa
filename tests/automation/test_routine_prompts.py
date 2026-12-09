@@ -67,6 +67,15 @@ def test_the_usage_report_step_is_kept_where_a_routine_had_one():
         assert "report_routine_usage.py" in (ROOT / "routines" / name).read_text(encoding="utf-8"), name
 
 
+def test_both_us_shifts_backfill_crypto_market_size_before_stock_selection():
+    for shift in ("sonnet", "opus"):
+        text = (ROOT / "routines" / f"market-us-macro-{shift}.md").read_text(encoding="utf-8")
+        step = text.split("## 1.1 加密貨幣市場規模")[1].split("\n## ")[0]
+        assert text.index("## 1.1 加密貨幣市場規模") < text.index("## 3. 美國持股")
+        for required in ("automatic.positions", "market=CRYPTO", "productType=crypto", "BTC-CRYPTO", "global-crypto-market-cap", "CoinGecko", "sourceDate", "回讀"):
+            assert required in step, (shift, required)
+
+
 def test_daily_fallback_routine_skips_when_today_is_already_approved_and_self_reviews_before_approving():
     text = (ROOT / "routines" / "maya-daily-fallback.md").read_text(encoding="utf-8")
     assert text.index("已有 day == D 的已核准稿") < text.index("POST /market/daily-maya/proposals")

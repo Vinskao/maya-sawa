@@ -786,7 +786,7 @@ async def list_market_sizes(code: str | None = None):
     """Markets with their latest and previous size estimate; with ?code= only the markets that stock sells into.
     `line` is the sentence analyses and posts use. docs/MARKET_SIZE.md"""
     from ..databases import market_size_db as sizes
-    if code is not None and not re.fullmatch(r"[A-Z0-9]{1,12}(-[A-Z]{2})?", code.strip().upper()):
+    if code is not None and not sizes.RECORD_CODE.fullmatch(code.strip().upper()):
         raise HTTPException(status_code=422, detail="Invalid record code")
     try:
         markets = await asyncio.to_thread(sizes.market_size_db.markets_for, code) if code else             await asyncio.to_thread(sizes.market_size_db.list_markets)
