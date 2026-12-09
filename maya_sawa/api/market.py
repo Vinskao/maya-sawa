@@ -1508,7 +1508,18 @@ async def _portfolio_history(limit: int) -> dict:
             status_code=503,
             detail={"code": "history_unavailable", "message": "Portfolio history unavailable"},
         ) from exc
-    return {"count": len(rows), "history": rows}
+    returns = None
+    try:
+        from ..services.schwab_account import add_schwab_to_daily_rows, combined_return_history, portfolio_usd_twd
+        schwab = await asyncio.to_thread(portfolio_history_db.broker_snapshots, "schwab", 1000)
+        latest = await asyncio.to_thread(portfolio_history_db.latest_snapshot) or {}
+        rate = portfolio_usd_twd(latest) or 32.0
+        returns = combined_return_history(rows, schwab, rate)
+        rows = add_schwab_to_daily_rows(rows, schwab, rate)
+    except Exception:
+        logger.exception("Combined return history unavailable")
+    # returnHistory: Taiwan + Schwab, deposit-adjusted; only percentages, safe for the public chart.
+    return {"count": len(rows), "history": rows, "returnHistory": returns}
 
 
 @router.get("/usage")
