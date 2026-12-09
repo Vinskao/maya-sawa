@@ -51,6 +51,38 @@ def test_trio_episode_opens_in_japanese_then_alternates_voices():
     assert spoken.startswith('おはようございます。キャスターのMayaです。')
 
 
+def test_each_chinese_presenter_introduces_themself_on_their_first_turn():
+    """2026-12-09: after Maya's Japanese opening the Chinese presenters started reading without saying who they are."""
+    db = MarketAudioDatabase(create_engine('sqlite:///:memory:'))
+    script = '\n\n'.join([('第一段' * 50 + '。') * 2, ('第二段' * 50 + '。') * 2, ('第三段' * 50 + '。') * 2])
+    db.enqueue('daily', '2026-12-09', 1, script)
+    texts = []
+
+    class Provider:
+        @staticmethod
+        def billable_characters(text): return len(text)
+        def synthesize(self, text, voice=None, style=None):
+            texts.append(text)
+            return b'x' * 6000, 'audio/mpeg', voice
+        def merge_parts(self, parts): return b''.join(parts)
+
+    worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=100000,
+                               presenter_tone=lambda text, presenter: text)
+    assert worker.process_one() == 'ready'
+    assert texts[1].startswith('早安，我是主播陳子晴。第一段')
+    assert texts[2].startswith('我是主播Uiobbeci。第二段')
+    assert texts[3].lstrip().startswith('第三段')  # only the first turn of each presenter
+
+
+def test_japanese_opening_says_chinese_names_with_their_chinese_sound():
+    """2026-12-09: Nanami read 陳子晴 with Japanese kanji readings; Maya says it in katakana close to Mandarin."""
+    from maya_sawa.services.daily_maya_trio import trio_opening
+    from maya_sawa.services.market_presenters import PRESENTERS, japanese_spoken_name
+    assert japanese_spoken_name(PRESENTERS['chin']) == 'チェン・ズーチン'
+    opening = trio_opening(PRESENTERS, presenter_for_day(date(2026, 12, 9)))
+    assert '陳子晴' not in opening and 'チェン・ズーチン' in opening
+
+
 def test_opening_uses_ai_text_only_when_it_names_all_three():
     from maya_sawa.services.daily_maya_trio import write_opening
     names = ('Maya', '陳子晴', 'Uiobbeci')

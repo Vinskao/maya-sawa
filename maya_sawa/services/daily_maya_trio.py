@@ -8,7 +8,9 @@ MIN_SEGMENT_CHARS = 300  # about a minute per turn
 
 
 def trio_opening(presenters, trio):
-    left, right = (presenters[trio['seats'][side]]['name'] for side in ('left', 'right'))
+    from .market_presenters import japanese_spoken_name
+    # Japanese voices read Chinese names with kanji readings (陳子晴 -> ちんししせい); say them in katakana instead.
+    left, right = (japanese_spoken_name(presenters[trio['seats'][side]]) for side in ('left', 'right'))
     return (f"おはようございます。キャスターの{presenters[trio['opener']]['name']}です。"
             f"向かって左は{left}さん、右は{right}さんです。"
             "ここからは中国語で、お二人が交代で解説します。")

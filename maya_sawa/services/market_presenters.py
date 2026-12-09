@@ -36,6 +36,11 @@ def presenter_for_day(day: date):
     return {**presenter, 'voice': speaker['voice'], 'japaneseVoice': japanese['japaneseVoice'] if japanese else None}
 
 
+def japanese_spoken_name(presenter):
+    """Name as the Japanese voice should say it: katakana close to the Mandarin sound (nameJa), else the name itself."""
+    return presenter.get('nameJa') or presenter['name']
+
+
 def presenter_greeting(presenter, language='zh'):
     """Opening line read before the script. Duo days are read by the speaker until Maya's part exists."""
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter

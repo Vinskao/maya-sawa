@@ -252,6 +252,8 @@ flowchart TD
 - 影片：`reporterTrioMaya.mp4`、`reporterTrio陳子晴.mp4`／`reporterTrio陳子晴2.mp4`（陳子晴每輪交替）、`reporterTrioUiobbeci.mp4`，封面 `reporterTrio.png`。設定在 `config/market-presenters.json` 的 `trio`。
 - 時間軸放在 `voice` 欄，不另加欄位；前端 `src/scripts/learn/trioPlayback.ts` 解析。
 - 三個人的個性都會讀：Maya 用在開場，陳子晴與 Uiobbeci 用在各自段落的語助詞。
+- 中文主播第一次輪到時先自我介紹（2026-12-09 使用者回報聽不到）：第一位「早安，我是主播陳子晴。」，第二位「我是主播Uiobbeci。」，之後的輪次不重複。問候在語氣改寫之後由程式加，不靠 AI 稿。
+- 日文聲音唸中文名會用日文漢字音（陳子晴聽不懂），所以 Maya 的日文開場用 `nameJa` 片假名（陳子晴 = `チェン・ズーチン`，接近中文發音）；預設開場和 Gemini 開場都用 `japanese_spoken_name()`。新增中文名主播要一起補 `nameJa`。
 - 星期三只有三人版，不再另出 Maya 日文完整版或其他版本（`trio.japaneseSpeaker: null`）。舊的星期三集數不回頭處理。
 - YouTube 影片尚未依說話者切換。
 - 開發方法：`tests/test_daily_maya_trio.py`（分段、時間軸、worker 整合）、前端 `tests/learn/trioPlayback.test.ts`。

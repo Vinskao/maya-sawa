@@ -255,14 +255,15 @@ def _trio_opening(trio, default):
     import httpx
 
     from .services.daily_maya_trio import write_opening
-    from .services.market_presenters import PRESENTERS
+    from .services.market_presenters import PRESENTERS, japanese_spoken_name
     from .services.news_digest import gemini_summary
 
     key = os.getenv('GEMINI_API_KEY', '').strip()
     if not key:
         return default
     maya = PRESENTERS[trio['opener']]
-    names = (maya['name'], PRESENTERS[trio['seats']['left']]['name'], PRESENTERS[trio['seats']['right']]['name'])
+    names = (maya['name'], japanese_spoken_name(PRESENTERS[trio['seats']['left']]),
+             japanese_spoken_name(PRESENTERS[trio['seats']['right']]))
     with httpx.Client(timeout=60) as client:
         return write_opening(default, names, _sheet_personality(maya), maya.get('speechStyleJa'),
                              lambda prompt: gemini_summary(prompt, key, client))
