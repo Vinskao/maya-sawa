@@ -110,10 +110,10 @@ def test_inventory_is_kept_as_a_balance_sheet_instant():
     assert normalize_sec_facts(raw)['balanceSheet'][0]['inventory'] == 512300000
 
 
-def test_sec_normalizer_retains_five_years_of_quarters_and_balance_sheets():
+def test_sec_normalizer_retains_ten_years_of_quarters_and_balance_sheets():
     import calendar
     quarterly, assets = [], []
-    for index in range(24):
+    for index in range(44):
         year, quarter = 2020 + index // 4, index % 4 + 1
         end_month = quarter * 3
         end = f"{year:04d}-{end_month:02d}-{calendar.monthrange(year, end_month)[1]:02d}"
@@ -124,5 +124,5 @@ def test_sec_normalizer_retains_five_years_of_quarters_and_balance_sheets():
     data = normalize_sec_facts({'facts': {'us-gaap': {
         'Revenues': fact(quarterly), 'Assets': fact(assets),
     }}})
-    assert len(data['quarterly']) == len(data['balanceSheet']) == 20
+    assert len(data['quarterly']) == len(data['balanceSheet']) == 40
     assert data['quarterly'][0]['end'] == data['balanceSheet'][0]['end'] == '2021-03-31'

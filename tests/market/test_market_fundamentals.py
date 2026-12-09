@@ -21,9 +21,9 @@ def test_official_feed_collector_rechecks_releases_within_fifteen_minutes(monkey
     assert delays == [900]
 
 
-def test_fundamental_backfill_starts_five_calendar_years_ago_including_leap_day():
-    assert fundamental_start_date(date(2026, 10, 29)) == "2021-10-29"
-    assert fundamental_start_date(date(2024, 2, 29)) == "2019-02-28"
+def test_fundamental_backfill_starts_ten_calendar_years_ago_including_leap_day():
+    assert fundamental_start_date(date(2026, 10, 29)) == "2016-10-29"
+    assert fundamental_start_date(date(2024, 2, 29)) == "2014-02-28"
 
 
 def test_only_recent_selected_taiwan_publications_trigger_analysis(monkeypatch):
@@ -57,13 +57,13 @@ def test_only_recent_selected_taiwan_publications_trigger_analysis(monkeypatch):
     ]
 
 
-def test_fundamental_metrics_keep_five_years_of_monthly_and_quarterly_history():
+def test_fundamental_metrics_keep_ten_years_of_monthly_and_quarterly_history():
     monthly = []
     income, balance, cash = [], [], []
-    for offset in range(72):
+    for offset in range(132):
         year, month = 2020 + offset // 12, (offset % 12) + 1
         monthly.append({"period": f"{year:04d}-{month:02d}", "item": "revenue", "value": 100 + offset})
-    for offset in range(24):
+    for offset in range(44):
         year, quarter = 2020 + offset // 4, offset % 4 + 1
         month = quarter * 3
         from calendar import monthrange
@@ -81,8 +81,8 @@ def test_fundamental_metrics_keep_five_years_of_monthly_and_quarterly_history():
         "TaiwanStockBalanceSheet": balance,
         "TaiwanStockCashFlowsStatement": cash,
     })
-    assert len(metrics["monthly"]) == 60 and metrics["monthly"][0]["period"] == "2021-01"
-    assert len(metrics["quarterly"]) == len(metrics["balance"]) == len(metrics["cashFlow"]) == 20
+    assert len(metrics["monthly"]) == 120 and metrics["monthly"][0]["period"] == "2021-01"
+    assert len(metrics["quarterly"]) == len(metrics["balance"]) == len(metrics["cashFlow"]) == 40
     assert metrics["quarterly"][0]["period"] == "2021Q1"
 
 
@@ -198,7 +198,7 @@ def test_inventory_days_fall_back_to_revenue_minus_gross_profit_and_skip_missing
     assert no_inventory["inventoryDays"] is None and no_inventory["inventoryYoY"] is None
 
 
-def test_latest_fundamental_rows_are_bounded_to_the_requested_five_year_window():
+def test_latest_fundamental_rows_are_bounded_to_the_requested_window():
     from maya_sawa.services.market_fundamentals import _latest_fundamental_rows
     months = [{"period": str(index)} for index in range(72)]
     quarters = [{"period": str(index)} for index in range(24)]

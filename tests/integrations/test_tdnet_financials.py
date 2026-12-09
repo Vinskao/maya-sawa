@@ -30,10 +30,10 @@ def test_daily_list_rows_carry_the_five_digit_code_title_and_absolute_xbrl_link(
     assert td.tdnet_code("6857") == "68570"
 
 
-def test_shared_sec_tdnet_dart_normalizer_keeps_five_years_of_quarterly_and_balance_data():
+def test_shared_sec_tdnet_dart_normalizer_keeps_ten_years_of_quarterly_and_balance_data():
     from calendar import monthrange
     releases = []
-    for index in range(24):
+    for index in range(44):
         year, quarter = 2020 + index // 4, index % 4 + 1
         start_month, end_month = (quarter - 1) * 3 + 1, quarter * 3
         start = f"{year:04d}-{start_month:02d}-01"
@@ -43,7 +43,7 @@ def test_shared_sec_tdnet_dart_normalizer_keeps_five_years_of_quarterly_and_bala
             "revenue": 100 + index, "grossProfit": 50 + index}],
             "instants": [{"end": end, "assets": 1000 + index, "equity": 500 + index}]})
     data = td.build_financials(releases)
-    assert len(data["quarterly"]) == len(data["balanceSheet"]) == 20
+    assert len(data["quarterly"]) == len(data["balanceSheet"]) == 40
     assert data["quarterly"][0]["end"] == data["balanceSheet"][0]["end"] == "2021-03-31"
 
 

@@ -7,7 +7,7 @@ quarters (year-to-date 10-Q figures differenced, as for the cloud providers). Fi
 from .csp_capex import calendar_quarter, quarterly_values
 
 COMPANIES = {"CRWV": "0001769628", "NVDA": "0001045810"}
-QUARTERS = 20
+QUARTERS = 40
 FORMS = ("10-Q", "10-K", "10-Q/A", "10-K/A")
 # code -> (company, us-gaap tag, "instant" balance or "flow" per quarter)
 SPECS = {

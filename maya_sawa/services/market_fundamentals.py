@@ -23,13 +23,13 @@ logger = logging.getLogger(__name__)
 TZ = ZoneInfo("Asia/Taipei")
 TWSE = "https://openapi.twse.com.tw/v1/opendata"
 TPEx_OTC_MONTHLY = "https://mopsfin.twse.com.tw/opendata/t187ap05_O.csv"
-FUNDAMENTAL_HISTORY_YEARS = 5
-MONTHLY_HISTORY_LIMIT = 60
-QUARTERLY_HISTORY_LIMIT = 20
+FUNDAMENTAL_HISTORY_YEARS = 10
+MONTHLY_HISTORY_LIMIT = 12 * FUNDAMENTAL_HISTORY_YEARS
+QUARTERLY_HISTORY_LIMIT = 4 * FUNDAMENTAL_HISTORY_YEARS
 
 
 def fundamental_start_date(today: date | None = None) -> str:
-    """Return the date five calendar years before today, clamping leap day to February 28."""
+    """Return the date ten calendar years before today, clamping leap day to February 28."""
     today = today or datetime.now(TZ).date()
     try:
         start = today.replace(year=today.year - FUNDAMENTAL_HISTORY_YEARS)
@@ -125,8 +125,7 @@ class MarketFundamentalsService:
                 await asyncio.sleep(60 * 60)
 
     async def _mops_loop(self) -> None:
-        """Whole-market five-year backfill from MOPS (services/mops_fundamentals.py): up to 60 pages per pass, a pass
-        every 10 minutes while the backlog lasts, then hourly to pick up new releases."""
+        """Whole-market ten-year backfill from MOPS with up to 60 summary jobs per pass."""
         from maya_sawa.services.mops_fundamentals import MopsCollector
         collector = MopsCollector(market_fundamentals_db)
         await asyncio.sleep(5 * 60)                 # let the pod finish starting before the first crawl

@@ -59,8 +59,9 @@ def test_series_are_registered_for_caching():
     assert fin.FINANCING_SERIES["CRWV_CASH_TO_DEBT_DUE_12M"][1] == "times"
 
 
-def test_only_the_latest_twenty_quarters_are_kept():
-    facts = {"CashAndCashEquivalentsAtCarryingValue": tag(*[instant(f"{2010 + n // 4}-{(n % 4 + 1) * 3:02d}-28", 1e9) for n in range(40)])}
+def test_only_the_latest_forty_quarters_are_kept():
+    facts = {"CashAndCashEquivalentsAtCarryingValue": tag(*[instant(f"{2009 + n // 4}-{(n % 4 + 1) * 3:02d}-28", 1e9) for n in range(44)])}
     rows = [r for r in fin.financing_rows({"CRWV": facts}) if r["code"] == "CRWV_CASH"]
-    assert len(rows) == 20
+    assert len(rows) == 40
+    assert rows[0]["period"] == "2010-03"
     assert rows[-1]["period"] == "2019-12"

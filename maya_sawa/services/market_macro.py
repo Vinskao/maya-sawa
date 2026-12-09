@@ -1464,7 +1464,7 @@ class MarketMacroService:
             raise
 
     def _fetch_yahoo_markets(self) -> int:
-        """Cache five years of daily closes per Yahoo symbol; one failing symbol does not drop the others.
+        """Cache ten years of daily closes per Yahoo symbol; one failing symbol does not drop the others.
 
         Symbols whose series was fetched within the last five hours are skipped, so a pod restarted by a deploy
         (which restores the cache, then refreshes) spends no budget; the six-hourly loop still refetches them."""
@@ -1475,8 +1475,8 @@ class MarketMacroService:
         saved, failures, status = 0, [], None
         for code, symbol in due.items():
             try:
-                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=5y&interval=1d"
-                status, raw = _request_free_cached(f"yahoo:{symbol}:5y", url, ttl_seconds=6 * 3600, extra_headers=BROWSER_AGENT)
+                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=10y&interval=1d"
+                status, raw = _request_free_cached(f"yahoo:{symbol}:10y", url, ttl_seconds=6 * 3600, extra_headers=BROWSER_AGENT)
                 result = (json.loads(raw).get("chart", {}).get("result") or [{}])[0]
                 zone = ZoneInfo(result.get("meta", {}).get("exchangeTimezoneName") or "America/New_York")
                 closes = ((result.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []

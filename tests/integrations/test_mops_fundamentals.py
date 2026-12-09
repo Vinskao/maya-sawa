@@ -79,11 +79,11 @@ def test_periods_and_urls():
 
 
 def test_backlog_is_newest_first_and_skips_finished_periods():
-    jobs = mops.backlog(year=2026, month=10, years=5, done={("income", "sii", "2026Q2"), ("revenue", "otc", "2026-08")})
+    jobs = mops.backlog(year=2026, month=10, done={("income", "sii", "2026Q2"), ("revenue", "otc", "2026-08")})
     assert jobs[0] == ("revenue", "sii", "2026-09")              # October revenue is not out yet; September first
     assert ("revenue", "otc", "2026-08") not in jobs and ("income", "sii", "2026Q2") not in jobs
     assert ("income", "otc", "2026Q2") in jobs and ("balance", "sii", "2021Q4") in jobs
-    assert ("revenue", "sii", "2021-10") in jobs and ("revenue", "sii", "2021-09") not in jobs
+    assert ("revenue", "sii", "2016-10") in jobs and ("revenue", "sii", "2016-09") not in jobs
 
 
 def test_a_throttled_page_is_detected():

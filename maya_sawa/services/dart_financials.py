@@ -42,12 +42,12 @@ BALANCE = {"assets": ["ifrs-full_Assets"], "liabilities": ["ifrs-full_Liabilitie
            "equity": ["ifrs-full_EquityAttributableToOwnersOfParent", "ifrs-full_Equity"],
            "inventory": ["ifrs-full_Inventories"], "cash": ["ifrs-full_CashAndCashEquivalents"],
            "currentAssets": ["ifrs-full_CurrentAssets"], "currentLiabilities": ["ifrs-full_CurrentLiabilities"]}
-HISTORY_YEARS = 5
+HISTORY_YEARS = 10
 SCAN_INTERVAL_SECONDS = 12 * 3600
 
 
 def history_start_date(today: date | None = None) -> str:
-    """OpenDART listing requests use a five-calendar-year window."""
+    """OpenDART listing requests use a ten-calendar-year window."""
     today = today or date.today()
     try:
         return today.replace(year=today.year - HISTORY_YEARS).strftime("%Y%m%d")

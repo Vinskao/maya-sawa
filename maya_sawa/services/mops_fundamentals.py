@@ -1,4 +1,4 @@
-"""Whole-market Taiwan fundamentals from MOPS summary tables (公開資訊觀測站彙總報表), five years, no API key.
+"""Whole-market Taiwan fundamentals from MOPS summary tables (公開資訊觀測站彙總報表), ten years, no API key.
 
 One request returns every listed (sii) or OTC (otc) company for one month or one quarter:
 
@@ -149,7 +149,7 @@ def throttled(document: str) -> bool:
     return "查詢過於頻繁" in document or "Overrun" in document
 
 
-def backlog(year: int, month: int, years: int = 5, done: set[tuple[str, str, str]] = frozenset()) -> list[tuple[str, str, str]]:
+def backlog(year: int, month: int, years: int = 10, done: set[tuple[str, str, str]] = frozenset()) -> list[tuple[str, str, str]]:
     """(kind, market, period) jobs newest first: 12*years months ending last month, 4*years quarters ending last
     quarter. Periods not yet published come back empty and are simply retried on a later pass."""
     jobs = []

@@ -38,6 +38,8 @@ def test_yahoo_markets_cache_gold_yen_and_dollar_index_daily_closes(monkeypatch)
 
     def fake_request(key, url, ttl_seconds=0, extra_headers=None):
         symbol = next(symbol for symbol in payloads if market_macro.urllib.parse.quote(symbol) in url)
+        assert "range=10y&interval=1d" in url
+        assert key == f"yahoo:{symbol}:10y"
         calls.append((symbol, extra_headers))
         return 200, json.dumps(payloads[symbol]).encode()
 

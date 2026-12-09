@@ -45,7 +45,7 @@ flowchart LR
 
 ## 開發方法
 
-1. 費半採用 Yahoo Finance 的 `^SOX` 指數日收盤，沿用 S&P 500 的資料來源與更新排程，無需新增憑證。採集最近五年的收盤價，每條乖離率會扣除前 `窗口 − 1` 個交易日。
+1. 費半採用 Yahoo Finance 的 `^SOX` 指數日收盤，沿用 S&P 500 的資料來源與更新排程，無需新增憑證。自 2026-12-09 採集最近十年的收盤價，每條乖離率會扣除前 `窗口 − 1` 個交易日。
 2. 沿用既有的移動平均算法，將四種百分比序列存入總經快取。測試先用 Yahoo 格式的固定回應驗證資料識別、均線計算與快取註冊。
 3. 部署後由下一次既有的總經資料更新回補。從總經 API 帶 `historyMonths=60` 檢查 `US_SOX_BIAS_20/60/120/240`，再核對圖表的均線選單和日期讀值。
 
@@ -57,7 +57,7 @@ flowchart LR
 - `BAMLC0A4CBBB`（BBB 級）、`BAMLH0A3HYC`（CCC 級以下）：ICE BofA 利差，走既有 FRED 流程。CCC 利差對高槓桿的新興雲端業者（如 CoreWeave）最敏感，但不等於其個別債券殖利率。
 - CoreWeave（SEC companyfacts，CIK 1769628）：`CRWV_DEBT`、`CRWV_CASH`、`CRWV_DEBT_DUE_12M`（12 個月內到期本金）、`CRWV_RPO`（合約積壓）、單季 `CRWV_OPERATING_CASH_FLOW`、`CRWV_CAPEX`、`CRWV_INTEREST_EXPENSE`，以及衍生的 `CRWV_CASH_TO_DEBT_DUE_12M`（現金 ÷ 12 個月內到期本金，倍）與 `CRWV_OCF_TO_CAPEX`（%）。現金倍數低於 1 代表要靠再融資或展延。2026-09 讀數約 0.38 倍（現金 41 億對 110 億到期）。
 - 輝達（CIK 1045810）：`NVDA_NON_MARKETABLE_EQUITY`（非上市股權投資）、`NVDA_GUARANTEE_EXPOSURE`（擔保最大曝險，2026-09 約 1,085 億）、`NVDA_OPERATING_CASH_FLOW`。輝達會計年度在 1、4、7、10 月底結束，按最近的曆年季度對齊。
-- 這些是申報數字，每季才更新，且每天最多抓一次（兩個請求）。只保留最近 20 季。CoreWeave 2025 年才上市，序列不足三年，輝達擔保曝險只有兩筆，都列在 ty-backend `KNOWN_SHORT` 避免每週誤報。
+- 這些是申報數字，每季才更新，且每天最多抓一次（兩個請求）。自 2026-12-09 最多保留最近 40 季。CoreWeave 2025 年才上市，序列不足三年，輝達擔保曝險只有兩筆，都列在 ty-backend `KNOWN_SHORT` 避免每週誤報。
 - 尚未涵蓋：輝達對個別客戶的投資明細與採購承諾（SEC 數值欄位不全）、CoreWeave 債券殖利率（無免費來源）、通電率。
 
 ```mermaid
