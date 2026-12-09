@@ -1293,6 +1293,15 @@ async def _portfolio_with_ibkr() -> dict:
     except Exception:
         logger.exception("Skipping Binance merge")
 
+    # Schwab: latest manual/API snapshot (USD) joins the overseas region.
+    try:
+        if portfolio_history_db.is_available():
+            from ..services.schwab_account import merge_schwab_into_portfolio
+            schwab = await asyncio.to_thread(portfolio_history_db.broker_snapshots, "schwab", 1)
+            merged = merge_schwab_into_portfolio(merged, schwab[0] if schwab else None)
+    except Exception:
+        logger.exception("Skipping Schwab merge")
+
     try:
         await asyncio.to_thread(market_dashboard_db.record_portfolio, merged,
                                  fixed_quote.get("symbol") if fixed_quote else None)

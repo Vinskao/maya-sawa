@@ -21,6 +21,10 @@ flowchart LR
 
 不放：可用於交易的資金、各種購買力（是額度不是資產）。此帳戶「融資餘額」為正值、等於現金轉存，代表貸方餘額，不是借款。
 
+## 併入總資產
+
+`merge_schwab_into_portfolio()`（`services/schwab_account.py`）在 IBKR、Binance 之後執行：最新一筆快照 × USD/TWD（取 IBKR 匯率，沒有就用 Binance 的）加進 `totalAssetsEstimated`、`cashBalance`、`regions.overseas` 與 `regions.total`，公式字串加上 `Schwab N`，原始數字放 `portfolio.schwab`。超過 30 天的快照或拿不到匯率時跳過。總覽在下一次投資組合刷新後才反映新的同步。
+
 ## 開發方法
 
 - 驗證在 `broker_snapshot_values()`：數字非負、現金不可大於總值、帳號只留末 4 碼；`BROKERS` 白名單決定幣別。
