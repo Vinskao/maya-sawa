@@ -25,9 +25,15 @@ flowchart LR
 
 `merge_schwab_into_portfolio()`（`services/schwab_account.py`）在 IBKR、Binance 之後執行：最新一筆快照 × USD/TWD（取 IBKR 匯率，沒有就用 Binance 的）加進 `totalAssetsEstimated`、`cashBalance`、`regions.overseas` 與 `regions.total`，公式字串加上 `Schwab N`，原始數字放 `portfolio.schwab`。超過 30 天的快照或拿不到匯率時跳過。總覽在下一次投資組合刷新後才反映新的同步。
 
-## 歷史圖表
+## 歷史圖表（每日總值＝台股＋IBKR＋嘉信）
 
-`_portfolio_history` 會把嘉信加進每日總值：每天用當天或之前最近一筆嘉信快照，以最新匯率換成新台幣（`taiwanAssets`＋`schwabAssets`＝`totalAssets`）。另外提供 `returnHistory`，是串接每日報酬算出的累積報酬率；嘉信第一次出現的那天視為入金，不算報酬。公開的報酬率圖只用這個欄位。
+`_portfolio_history` 的 `totalAssets` 是三者相加，`taiwanAssets`、`ibkrAssets`、`schwabAssets` 是各自的明細：
+- 台股：`maya_sawa_taiwan_portfolio_daily_history`。
+- IBKR：`ibkr_daily_twd()` 取 `maya_sawa_portfolio_history` 每個台北日最後一筆快照的 `snapshot.ibkr.twd.netLiquidation`，資料從開始記錄合併快照的那天起才有。
+- 嘉信：`schwab_daily_twd()` 用每筆快照乘上最新匯率換算。
+- 各帳戶在沒有新資料的日子沿用最近一筆。
+
+`returnHistory` 是串接每日報酬算出的累積報酬率。帳戶第一次出現的那天視為入金，不算報酬。公開的報酬率圖只用這個欄位。
 
 ## 開發方法
 

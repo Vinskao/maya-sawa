@@ -348,6 +348,21 @@ class PortfolioHistoryDatabase:
                     .order_by(BrokerAccountSnapshot.valued_at.desc()).limit(min(max(limit, 1), 1000)).all())
             return [broker_snapshot_json(r) for r in rows]
 
+    def ibkr_daily_twd(self) -> list[tuple[str, float]]:
+        """(Taipei date, NT$ net liquidation) from the last merged snapshot of each day that had IBKR."""
+        with self._engine.connect() as connection:
+            rows = connection.exec_driver_sql("""
+                SELECT d, v FROM (
+                    SELECT DISTINCT ON ((captured_at AT TIME ZONE 'Asia/Taipei')::date)
+                        (captured_at AT TIME ZONE 'Asia/Taipei')::date::text AS d,
+                        (snapshot::json->'ibkr'->'twd'->>'netLiquidation')::numeric AS v
+                    FROM public.maya_sawa_portfolio_history
+                    WHERE snapshot::json->'ibkr'->'twd'->>'netLiquidation' IS NOT NULL
+                    ORDER BY (captured_at AT TIME ZONE 'Asia/Taipei')::date, captured_at DESC
+                ) t ORDER BY d
+            """).fetchall()
+        return [(d, float(v)) for d, v in rows]
+
     def history(self, limit: int = 90) -> list[dict[str, Any]]:
         """Return one Taiwan portfolio total per calendar day, oldest first."""
         limit = min(max(limit, 1), 1830)

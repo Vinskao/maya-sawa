@@ -1510,15 +1510,17 @@ async def _portfolio_history(limit: int) -> dict:
         ) from exc
     returns = None
     try:
-        from ..services.schwab_account import add_schwab_to_daily_rows, combined_return_history, portfolio_usd_twd
+        from ..services.schwab_account import (add_accounts_to_daily_rows, combined_return_history,
+                                               portfolio_usd_twd, schwab_daily_twd)
         schwab = await asyncio.to_thread(portfolio_history_db.broker_snapshots, "schwab", 1000)
         latest = await asyncio.to_thread(portfolio_history_db.latest_snapshot) or {}
-        rate = portfolio_usd_twd(latest) or 32.0
-        returns = combined_return_history(rows, schwab, rate)
-        rows = add_schwab_to_daily_rows(rows, schwab, rate)
+        series = {"ibkr": await asyncio.to_thread(portfolio_history_db.ibkr_daily_twd),
+                  "schwab": schwab_daily_twd(schwab, portfolio_usd_twd(latest) or 32.0)}
+        returns = combined_return_history(rows, series)
+        rows = add_accounts_to_daily_rows(rows, series)
     except Exception:
         logger.exception("Combined return history unavailable")
-    # returnHistory: Taiwan + Schwab, deposit-adjusted; only percentages, safe for the public chart.
+    # returnHistory: Taiwan + IBKR + Schwab, deposit-adjusted; only percentages, safe for the public chart.
     return {"count": len(rows), "history": rows, "returnHistory": returns}
 
 

@@ -58,48 +58,52 @@ def merge_schwab_into_portfolio(portfolio: dict[str, Any], snapshot: Optional[di
     return portfolio
 
 
-def combined_return_history(taiwan_rows: list[dict[str, Any]], schwab_snapshots: list[dict[str, Any]],
-                            usd_twd: float) -> list[dict[str, Any]]:
-    """Chain-linked daily return of Taiwan + Schwab (NT$), oldest first.
 
-    Schwab is carried forward from its latest snapshot on or before each day.
-    The day Schwab first appears its value counts as a deposit, not a gain, so
-    adding the account never shows up as a jump in return. Deposits inside
-    either account are still unknown and look like returns (same as before).
-    """
+def schwab_daily_twd(schwab_snapshots: list[dict[str, Any]], usd_twd: float) -> list[tuple[str, float]]:
+    """(Taipei date, NT$) per Schwab snapshot, oldest first; later same-day snapshots win."""
     from zoneinfo import ZoneInfo
     tz = ZoneInfo("Asia/Taipei")
-    snaps = sorted(((datetime.fromisoformat(s["valuedAt"]).astimezone(tz).date().isoformat(), s["totalValue"])
-                    for s in schwab_snapshots), key=lambda x: x[0])
-    out: list[dict[str, Any]] = []
-    index, prev_total, prev_schwab, i, schwab_usd = 1.0, None, None, 0, None
-    for row in taiwan_rows:
-        while i < len(snaps) and snaps[i][0] <= row["date"]:
-            schwab_usd = snaps[i][1]
-            i += 1
-        schwab_twd = schwab_usd * usd_twd if schwab_usd is not None else None
-        total = row["totalAssets"] + (schwab_twd or 0.0)
-        if prev_total:
-            flow = schwab_twd if (schwab_twd is not None and prev_schwab is None) else 0.0
-            index *= (total - flow) / prev_total
-        prev_total, prev_schwab = total, schwab_twd
-        out.append({"date": row["date"], "returnPercent": round((index - 1) * 100, 4)})
+    return sorted((datetime.fromisoformat(s["valuedAt"]).astimezone(tz).date().isoformat(),
+                   round(s["totalValue"] * usd_twd, 2)) for s in schwab_snapshots)
+
+
+def _carry_forward(rows: list[dict[str, Any]], series: dict[str, list[tuple[str, float]]]):
+    """Yield (row, {account: NT$ or None}) with each account's latest value on or before the row's date."""
+    pos = {k: 0 for k in series}
+    current: dict[str, Optional[float]] = {k: None for k in series}
+    for row in rows:
+        for k, points in series.items():
+            while pos[k] < len(points) and points[pos[k]][0] <= row["date"]:
+                current[k] = points[pos[k]][1]
+                pos[k] += 1
+        yield row, dict(current)
+
+
+def add_accounts_to_daily_rows(taiwan_rows: list[dict[str, Any]],
+                               series: dict[str, list[tuple[str, float]]]) -> list[dict[str, Any]]:
+    """totalAssets = Taiwan + every extra account (carried forward, NT$); breakdown as `<name>Assets`."""
+    out = []
+    for row, values in _carry_forward(taiwan_rows, series):
+        extra = {f"{k}Assets": v for k, v in values.items()}
+        out.append({**row, "taiwanAssets": row["totalAssets"], **extra,
+                    "totalAssets": round(row["totalAssets"] + sum(v or 0.0 for v in values.values()), 2)})
     return out
 
 
-def add_schwab_to_daily_rows(taiwan_rows: list[dict[str, Any]], schwab_snapshots: list[dict[str, Any]],
-                             usd_twd: float) -> list[dict[str, Any]]:
-    """Copy of the daily rows where totalAssets = Taiwan + Schwab (carried forward, NT$)."""
-    from zoneinfo import ZoneInfo
-    tz = ZoneInfo("Asia/Taipei")
-    snaps = sorted((datetime.fromisoformat(s["valuedAt"]).astimezone(tz).date().isoformat(), s["totalValue"])
-                   for s in schwab_snapshots)
-    out, i, schwab_usd = [], 0, None
-    for row in taiwan_rows:
-        while i < len(snaps) and snaps[i][0] <= row["date"]:
-            schwab_usd = snaps[i][1]
-            i += 1
-        schwab_twd = round(schwab_usd * usd_twd, 2) if schwab_usd is not None else None
-        out.append({**row, "taiwanAssets": row["totalAssets"], "schwabAssets": schwab_twd,
-                    "totalAssets": round(row["totalAssets"] + (schwab_twd or 0.0), 2)})
+def combined_return_history(taiwan_rows: list[dict[str, Any]],
+                            series: dict[str, list[tuple[str, float]]]) -> list[dict[str, Any]]:
+    """Chain-linked daily return of Taiwan + extra accounts, oldest first.
+
+    The day an account first appears its value counts as a deposit, not a gain.
+    Deposits inside an account are still unknown and look like returns.
+    """
+    out: list[dict[str, Any]] = []
+    index, prev_total, prev = 1.0, None, {k: None for k in series}
+    for row, values in _carry_forward(taiwan_rows, series):
+        total = row["totalAssets"] + sum(v or 0.0 for v in values.values())
+        if prev_total:
+            flow = sum(v for k, v in values.items() if v is not None and prev[k] is None)
+            index *= (total - flow) / prev_total
+        prev_total, prev = total, values
+        out.append({"date": row["date"], "returnPercent": round((index - 1) * 100, 4)})
     return out
