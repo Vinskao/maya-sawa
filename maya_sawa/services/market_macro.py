@@ -284,6 +284,15 @@ POPULATION_COUNTRY = {"USA": "US_POPULATION", "JPN": "JP_POPULATION", "TWN": "TW
 POPULATION_URL = ("https://ourworldindata.org/grapher/population.csv?v=1&csvType=filtered&useColumnShortNames=true"
     "&country=USA~JPN~TWN~KOR&time=1990..latest")
 TIER_FORECAST_URL = "https://www.tier.org.tw/forecast/macro_trends_annual.aspx"
+# 2026-12-09 U.S. margin leverage (FINRA monthly margin statistics, one public xlsx back to 1997): the debit balance and the
+# "融資負債比" = debit balances / (free credit in cash accounts + free credit in margin accounts). Margin-account credit
+# starts 2010-02, so the ratio does too. Monthly, sent with its full history (FULL_HISTORY_CODES).
+FINRA_MARGIN_SERIES = {
+    "US_MARGIN_DEBT": ("FINRA debit balances in customers' securities margin accounts", "USD billion", "monthly"),
+    "US_MARGIN_DEBT_CREDIT_RATIO": ("FINRA margin debt / free credit balances (cash + margin accounts)", "times", "monthly"),
+}
+FINRA_MARGIN_URL = "https://www.finra.org/sites/default/files/2021-03/margin-statistics.xlsx"
+FINRA_MARGIN_PAGE = "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics"
 PMI_SERIES = {
     "TW_PMI": ("Taiwan manufacturing PMI", "index points", "monthly"),
     "TW_NMI": ("Taiwan non-manufacturing NMI", "index points", "monthly"),
@@ -343,7 +352,7 @@ DTS_TGA_ACCOUNT = "Treasury General Account (TGA) Closing Balance"
 FREE_CACHE_CODES = (set(CBC_SERIES) | set(TAIWAN_SERIES) | set(TPEX_SERIES) | set(YAHOO_SERIES) | set(DGBAS_SERIES)
     | set(DGBAS_COMMODITY_SERIES) | set(UMICH_SERIES) | set(PMI_SERIES) | (set(FRED_SERIES) - FRED_PERSISTED)
     | set(WORLD_MONEY_SERIES) | set(DERIVED_SERIES) | set(ASIA_CPI_SERIES) | set(TWSE_MARGIN_SERIES) | set(TWSE_TURNOVER_SERIES)
-    | set(TX_ROLL_SERIES) | set(POLICY_RATE_SERIES) | set(TREASURY_DTS_SERIES) | set(CBC_BORROWING_SERIES) | set(TIER_SERIES) | set(TW_VIX_SERIES) | set(VIX_FUTURES_SERIES) | set(POPULATION_SERIES) | set(TWSE_MARGIN_CALL_SERIES) | set(TWSE_MARKET_PE_SERIES) | set(CSP_SERIES) | set(FINANCING_SERIES) | set(TAIEX_BIAS_SERIES) | set(YAHOO_BIAS_SERIES))
+    | set(TX_ROLL_SERIES) | set(POLICY_RATE_SERIES) | set(TREASURY_DTS_SERIES) | set(CBC_BORROWING_SERIES) | set(TIER_SERIES) | set(TW_VIX_SERIES) | set(VIX_FUTURES_SERIES) | set(POPULATION_SERIES) | set(TWSE_MARGIN_CALL_SERIES) | set(TWSE_MARKET_PE_SERIES) | set(CSP_SERIES) | set(FINANCING_SERIES) | set(TAIEX_BIAS_SERIES) | set(YAHOO_BIAS_SERIES) | set(FINRA_MARGIN_SERIES))
 
 
 def parse_tier_forecast(html: str) -> tuple[list[dict], str | None]:
@@ -463,6 +472,44 @@ LONG_HISTORY_CODES = {"M2SL", "WALCL", "WTREGEN", "RRPONTSYD", "ECBASSETSW", "JP
     "US_NET_LIQUIDITY_DAILY", "TGA_DAILY"} | set(WORLD_MONEY_SERIES)
 
 
+FULL_HISTORY_CODES = set(FINRA_MARGIN_SERIES)   # long-cycle series: the whole stored history, not the usual window
+
+
+def parse_finra_margin_xlsx(raw: bytes) -> list[dict]:
+    """FINRA margin-statistics.xlsx (Year-Month, debit, cash free credit, margin free credit; USD millions) as rows of
+    US_MARGIN_DEBT (USD billions) and US_MARGIN_DEBT_CREDIT_RATIO (times, only when both credit columns are present).
+    Read with the standard library: the sheet is plain shared strings plus numbers."""
+    import zipfile
+    from xml.etree import ElementTree
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    book = zipfile.ZipFile(io.BytesIO(raw))
+    strings = ["".join(t.text or "" for t in si.iter(f"{{{ns['m']}}}t"))
+               for si in ElementTree.fromstring(book.read("xl/sharedStrings.xml")).findall("m:si", ns)]
+    sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+    rows = []
+    for row in sheet.iter(f"{{{ns['m']}}}row"):
+        cells = {}
+        for cell in row.findall("m:c", ns):
+            value = cell.find("m:v", ns)
+            if value is None or value.text is None: continue
+            column = re.match(r"[A-Z]+", cell.get("r", "")).group(0)
+            cells[column] = strings[int(value.text)] if cell.get("t") == "s" else value.text
+        period = str(cells.get("A", "")).strip()
+        if not re.fullmatch(r"\d{4}-\d{2}", period): continue
+        try:
+            debit = float(cells["B"])
+        except (KeyError, ValueError):
+            continue
+        rows.append({"code": "US_MARGIN_DEBT", "period": period, "value": round(debit / 1000, 2)})
+        try:
+            credit = float(cells["C"]) + float(cells["D"])
+        except (KeyError, ValueError):
+            continue
+        if credit > 0:
+            rows.append({"code": "US_MARGIN_DEBT_CREDIT_RATIO", "period": period, "value": round(debit / credit, 2)})
+    return rows
+
+
 def fred_fetch_order(codes, fetched_at: dict) -> list:
     """Series never stored come first, then the stalest; a budget that runs out mid-refresh then skips the freshest
     instead of always starving the series declared last (Korea/Japan trade on 2026-10-28)."""
@@ -481,6 +528,8 @@ def fred_observation_start(code: str, frequency: str, today: date) -> str:
 
 def snapshot_history(code: str, frequency: str, history: list[dict], months: int) -> list[dict]:
     """History sent to the dashboard: everything since 2019 for liquidity series, the usual window otherwise."""
+    if code in FULL_HISTORY_CODES:
+        return list(history)
     if code in LONG_HISTORY_CODES:
         return [row for row in history if row["period"] >= LONG_HISTORY_START]
     return history[-history_window(frequency, months):]
@@ -1001,7 +1050,7 @@ class MarketMacroService:
                 ("UMichInflation", self._fetch_umich_inflation_expectations),
                 ("PMI", self._fetch_pmi_series),
                 ("TIER", self._fetch_tier_forecast), ("TAIFEXVix", self._fetch_tw_vix), ("CboeVixFutures", self._fetch_vix_futures),
-                ("WorldMoney", self._fetch_world_money), ("BISCPI", self._fetch_asia_cpi), ("Population", self._fetch_population), ("TWSEMarginCalls", self._fetch_twse_margin_calls), ("TWSEMarketPE", self._fetch_twse_market_pe),
+                ("WorldMoney", self._fetch_world_money), ("BISCPI", self._fetch_asia_cpi), ("Population", self._fetch_population), ("FINRAMargin", self._fetch_finra_margin), ("TWSEMarginCalls", self._fetch_twse_margin_calls), ("TWSEMarketPE", self._fetch_twse_market_pe),
                 ("TreasuryDTS", self._fetch_treasury_dts)):
                 try: output["sources"][source_name] = fetch()
                 except Exception as exc:
@@ -1912,6 +1961,23 @@ class MarketMacroService:
             if {row["code"] for row in rows} != set(POPULATION_SERIES): raise RuntimeError("population_response_incomplete")
             saved = self._cache_free_series(rows, POPULATION_SERIES, "Our World in Data (UN World Population Prospects)",
                 "https://ourworldindata.org/grapher/population", fresh_for_seconds=14 * 24 * 3600)
+            market_macro_db.finish_source_call(run_id, "success", saved, http_status=status)
+            return saved
+        except Exception as exc:
+            market_macro_db.finish_source_call(run_id, "error", detail=str(exc)[:70])
+            raise
+
+    def _fetch_finra_margin(self) -> int:
+        """Cache FINRA's monthly margin statistics (published mid-month for the prior month) from one xlsx."""
+        if all(_fetched_within(code, 24 * 3600) for code in FINRA_MARGIN_SERIES): return 0
+        run_id = market_macro_db.reserve_source_call("FINRAMargin", daily_limit=4, minute_limit=1)
+        if run_id is None: raise RuntimeError("finra_margin_daily_budget_exhausted")
+        try:
+            status, raw = _request_free_cached("finra:margin", FINRA_MARGIN_URL, ttl_seconds=24 * 3600, extra_headers=BROWSER_AGENT)
+            rows = parse_finra_margin_xlsx(raw)
+            if {row["code"] for row in rows} != set(FINRA_MARGIN_SERIES): raise RuntimeError("finra_margin_response_incomplete")
+            saved = self._cache_free_series(rows, FINRA_MARGIN_SERIES, "FINRA margin statistics", FINRA_MARGIN_PAGE,
+                fresh_for_seconds=40 * 24 * 3600)
             market_macro_db.finish_source_call(run_id, "success", saved, http_status=status)
             return saved
         except Exception as exc:
