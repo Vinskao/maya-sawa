@@ -1462,6 +1462,29 @@ async def get_portfolio_history(
     return await _portfolio_history(limit)
 
 
+@router.get("/broker-accounts/{broker}")
+async def get_broker_snapshots(broker: str, limit: int = 60, _claims: dict = Depends(require_palais_reader)):
+    from ..databases.portfolio_history_db import BROKERS, portfolio_history_db
+    if broker not in BROKERS:
+        raise HTTPException(status_code=404, detail="Unknown broker")
+    if not portfolio_history_db.is_available():
+        raise HTTPException(status_code=503, detail="History database unavailable")
+    snapshots = await asyncio.to_thread(portfolio_history_db.broker_snapshots, broker, limit)
+    return {"broker": broker, "latest": snapshots[0] if snapshots else None, "snapshots": snapshots}
+
+
+@router.post("/broker-accounts/{broker}/snapshots", status_code=201)
+async def post_broker_snapshot(broker: str, body: dict, _claims: dict = Depends(require_manage_users_request)):
+    from ..databases.portfolio_history_db import broker_snapshot_values, portfolio_history_db
+    try:
+        values = broker_snapshot_values(broker, body, datetime.now(timezone.utc))
+    except ValueError as exc:
+        raise HTTPException(status_code=404 if str(exc) == "unknown broker" else 422, detail=str(exc)) from None
+    if not portfolio_history_db.is_available():
+        raise HTTPException(status_code=503, detail="History database unavailable")
+    return await asyncio.to_thread(portfolio_history_db.record_broker_snapshot, values)
+
+
 @router.get("/internal/portfolio/history")
 async def get_portfolio_history_internal(limit: int = 90, _=Depends(require_internal_secret)):
     return await _portfolio_history(limit)

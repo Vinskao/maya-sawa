@@ -96,6 +96,54 @@ class TaiwanPortfolioDailyHistory(Base):
     created_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class BrokerAccountSnapshot(Base):
+    """Owner-entered (later API-fed) balance snapshots of outside brokers, e.g. Schwab."""
+    __tablename__ = "maya_sawa_broker_account_snapshot"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    broker = Column(Text, nullable=False, index=True)
+    account_mask = Column(Text, nullable=False)
+    valued_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    total_value = Column(Numeric, nullable=False)
+    cash = Column(Numeric, nullable=True)
+    currency = Column(Text, nullable=False)
+    source = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+BROKERS = {"schwab": "USD"}
+
+
+def broker_snapshot_values(broker: str, body: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """Validate a snapshot body; raise ValueError with a short reason."""
+    if broker not in BROKERS:
+        raise ValueError("unknown broker")
+    try:
+        total = Decimal(str(body["totalValue"]))
+        cash = None if body.get("cash") in (None, "") else Decimal(str(body["cash"]))
+    except (KeyError, InvalidOperation):
+        raise ValueError("totalValue and cash must be numbers") from None
+    if not total.is_finite() or total < 0 or (cash is not None and (not cash.is_finite() or cash < 0)):
+        raise ValueError("values must be non-negative numbers")
+    if cash is not None and cash > total:
+        raise ValueError("cash cannot exceed total value")
+    mask = str(body.get("accountMask") or "").strip()[-4:]
+    if mask and not mask.isdigit():
+        raise ValueError("accountMask must be the last 4 digits")
+    return dict(broker=broker, account_mask=mask, valued_at=now, total_value=total, cash=cash,
+                currency=BROKERS[broker], source=str(body.get("source") or "manual")[:32], created_at=now)
+
+
+def broker_snapshot_json(row: "BrokerAccountSnapshot") -> dict[str, Any]:
+    total = float(row.total_value)
+    cash = float(row.cash) if row.cash is not None else None
+    return {
+        "broker": row.broker, "accountMask": row.account_mask, "valuedAt": row.valued_at.isoformat(),
+        "totalValue": total, "cash": cash, "holdings": None if cash is None else round(total - cash, 2),
+        "currency": row.currency, "source": row.source,
+    }
+
+
 def taiwan_history_values(portfolio: dict[str, Any]) -> Optional[dict[str, Any]]:
     # Only accept complete, unmerged source valuations. Never turn failed API
     # responses or replayed cache reads into apparent market movements.
@@ -285,6 +333,20 @@ class PortfolioHistoryDatabase:
             if row is None:
                 return None
             return json.loads(row.snapshot)
+
+    def record_broker_snapshot(self, values: dict[str, Any]) -> dict[str, Any]:
+        with self.get_session() as session:
+            row = BrokerAccountSnapshot(**values)
+            session.add(row)
+            session.flush()
+            return broker_snapshot_json(row)
+
+    def broker_snapshots(self, broker: str, limit: int = 60) -> list[dict[str, Any]]:
+        """Newest first."""
+        with self.get_session() as session:
+            rows = (session.query(BrokerAccountSnapshot).filter(BrokerAccountSnapshot.broker == broker)
+                    .order_by(BrokerAccountSnapshot.valued_at.desc()).limit(min(max(limit, 1), 1000)).all())
+            return [broker_snapshot_json(r) for r in rows]
 
     def history(self, limit: int = 90) -> list[dict[str, Any]]:
         """Return one Taiwan portfolio total per calendar day, oldest first."""
