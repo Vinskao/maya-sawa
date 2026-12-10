@@ -224,6 +224,15 @@ class Config:
     AI_RATE_LIMIT_STANDARD_PER_MINUTE = int(os.getenv("AI_RATE_LIMIT_STANDARD_PER_MINUTE", "1"))
     AI_RATE_LIMIT_ANONYMOUS_PER_MINUTE = int(os.getenv("AI_RATE_LIMIT_ANONYMOUS_PER_MINUTE", "1"))
     AI_RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("AI_RATE_LIMIT_WINDOW_SECONDS", "60"))
+    # Maya QA chat daily allowance (paid Gemini key): guests blocked, see core/services/qa_daily_quota.py
+    QA_DAILY_LIMIT_STANDARD = int(os.getenv("QA_DAILY_LIMIT_STANDARD", "3"))
+    QA_DAILY_LIMIT_PRIVILEGED = int(os.getenv("QA_DAILY_LIMIT_PRIVILEGED", "30"))
+    QA_PRIVILEGED_ROLES = os.getenv("QA_PRIVILEGED_ROLES", "manage-users,checker")
+    QA_UNLIMITED_USERNAMES = os.getenv("QA_UNLIMITED_USERNAMES", "chiaki")
+    # QA chat model: Gemini through its OpenAI-compatible endpoint when the key is set, else the OpenAI model in constants.json
+    QA_LLM_PROVIDER = os.getenv("QA_LLM_PROVIDER", "gemini")
+    QA_GEMINI_MODEL = os.getenv("QA_GEMINI_MODEL", "gemini-flash-lite-latest")
+    GEMINI_OPENAI_BASE_URL = os.getenv("GEMINI_OPENAI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
     GIT_COMMIT_REQUIRED_ROLE = os.getenv("GIT_COMMIT_REQUIRED_ROLE", "manage-users")
     # Every self-registered account gets this realm role (default role in Keycloak): it may upload reports (held for the owner's
     # review) and take /learn, nothing else. See docs/USER_PERMISSIONS.md.

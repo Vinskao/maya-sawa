@@ -279,7 +279,7 @@ spec:
               name: youtube-upload
               key: YOUTUBE_REFRESH_TOKEN
               optional: true
-        - name: GEMINI_API_KEY  # free Google AI Studio key for the AI visibility probe (docs/AI_VISIBILITY.md)
+        - name: GEMINI_API_KEY  # paid Google AI Studio key: AI visibility probe + Maya QA chat (docs/QA_DAILY_QUOTA.md)
           valueFrom:
             secretKeyRef:
               name: gemini-visibility

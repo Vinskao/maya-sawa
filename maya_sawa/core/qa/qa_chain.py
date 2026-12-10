@@ -34,6 +34,15 @@ def _is_off_topic(query: str) -> bool:
 
     return False
 
+def qa_llm_kwargs(llm_config: dict) -> dict:
+    """Gemini Flash (OpenAI-compatible endpoint) when chosen and its key is set; otherwise the OpenAI model."""
+    from ..config.config import Config
+    kwargs = {"model": llm_config["MODEL"], "temperature": llm_config["TEMPERATURE"], "max_tokens": llm_config["MAX_TOKENS"]}
+    if Config.QA_LLM_PROVIDER == "gemini" and Config.GEMINI_API_KEY:
+        kwargs.update(model=Config.QA_GEMINI_MODEL, api_key=Config.GEMINI_API_KEY, base_url=Config.GEMINI_OPENAI_BASE_URL)
+    return kwargs
+
+
 class QAChain:
     """
     問答鏈，整合了名稱檢測、個人資料管理和個性化提示構建功能
@@ -45,11 +54,7 @@ class QAChain:
         """
         # 從配置管理器獲取 LLM 配置
         llm_config = config_manager.get_constant("LLM_CONFIG")
-        self.llm = ChatOpenAI(
-            model=llm_config["MODEL"],
-            temperature=llm_config["TEMPERATURE"],
-            max_tokens=llm_config["MAX_TOKENS"]
-        )
+        self.llm = ChatOpenAI(**qa_llm_kwargs(llm_config))
         
         # 初始化組件
         self.self_name = "Maya"  # 預設系統主角名稱，可被外部覆寫

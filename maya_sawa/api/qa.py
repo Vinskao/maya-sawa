@@ -44,6 +44,7 @@ from ..core.qa.qa_chain import QAChain
 from ..core.services.chat_history import ChatHistoryManager
 from ..core.services.qa_rate_limiter import enforce_qa_rate_limit
 from ..core.services.ai_rate_limiter import enforce_ai_rate_limit
+from ..core.services.qa_daily_quota import check_daily_quota, refusal_answer
 from ..core.config.config import Config
 from ..people import PeopleWeaponManager
 from ..people import sync_data
@@ -531,7 +532,15 @@ async def query_document(request: QueryRequest, http_request: Request):
     Raises:
         HTTPException: 當查詢失敗時拋出 HTTP 異常
     """
-    enforce_qa_rate_limit(http_request)
+    claims = enforce_qa_rate_limit(http_request)
+    refusal = check_daily_quota(claims)
+    if refusal:
+        return {
+            "success": True,
+            "answer": refusal_answer(refusal["reason"], request.language, refusal["limit"]),
+            "data": [],
+            "quota": refusal,
+        }
 
     # ==================== 頁面分析請求專用 ====================
     from ..core.processing import PageAnalyzer

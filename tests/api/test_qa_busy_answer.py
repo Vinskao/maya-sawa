@@ -15,6 +15,7 @@ class BrokenChain:
 
 def client(monkeypatch):
     monkeypatch.setattr(qa, "enforce_qa_rate_limit", lambda request: None)
+    monkeypatch.setattr(qa, "check_daily_quota", lambda claims: None)
     monkeypatch.setattr(qa, "get_vector_store", lambda: Store())
     monkeypatch.setattr(qa, "get_qa_chain", lambda: BrokenChain())
     monkeypatch.setattr(qa, "get_chat_history", lambda: None)

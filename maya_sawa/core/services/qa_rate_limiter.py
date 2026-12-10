@@ -5,5 +5,5 @@ from fastapi import Request
 from .ai_rate_limiter import enforce_ai_rate_limit
 
 
-def enforce_qa_rate_limit(request: Request) -> None:
-    enforce_ai_rate_limit(request, allow_anonymous=True)
+def enforce_qa_rate_limit(request: Request):
+    return enforce_ai_rate_limit(request, allow_anonymous=True)
