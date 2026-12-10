@@ -9,6 +9,7 @@ bounce from the day's low. Any ±5% alert that follows a ±5% day in the same di
 direction (next-day reversal) says so. Pure rules in `evaluate`; `IntradayAlertMonitor` keeps per-day state and sends.
 """
 import asyncio
+import json
 import logging
 import re
 from datetime import date, datetime, timedelta
@@ -439,12 +440,38 @@ def notify(alerts: list[dict]) -> int:
     return sent
 
 
+STATE_TTL_SECONDS = 2 * 24 * 3600
+
+
+class RedisStateStore:
+    """Keeps each stock's intraday alert state across restarts (2026-12-11).
+
+    Without it a redeploy starts with empty memory and re-sends every stock that is already past +-5%, ignoring the
+    3-point step from what was sent before the restart. Redis down: the monitor falls back to memory only."""
+
+    def _client(self):
+        from ..core.database.connection_pool import get_pool_manager
+        return get_pool_manager().get_redis_connection()
+
+    def get(self, key: str):
+        client = self._client()
+        raw = client.get(key) if client else None
+        return json.loads(raw) if raw else None
+
+    def set(self, key: str, value: dict, ttl_seconds: int) -> None:
+        client = self._client()
+        if client:
+            client.set(key, json.dumps(value), ex=ttl_seconds)
+
+
 class IntradayAlertMonitor:
     """Called after each quote refresh. Intraday level state lives in memory (a restart mid-session may repeat a level once);
     the once-a-day after-close messages are also claimed in `store` (AutomationStore) so a redeploy never sends them again."""
 
-    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None, store=None, fetch_us=fetch_us_quotes):
+    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None, store=None, fetch_us=fetch_us_quotes, state_store="redis"):
         self._state: dict = {}
+        self._saved: dict = {}  # state key -> last JSON written, so only changes are written
+        self._state_store = RedisStateStore() if state_store == "redis" else state_store
         self._store = store
         self._fetch_index = fetch_index
         self._fetch_japan, self._history_taiwan, self._volume_history_taiwan = fetch_japan, history_taiwan, volume_history_taiwan
@@ -456,10 +483,49 @@ class IntradayAlertMonitor:
         self._status = status
         self._daily: dict = {}  # kind -> the day its message went out
 
+    @staticmethod
+    def _state_key(quote: dict, now: datetime) -> tuple[str, str] | None:
+        market = quote.get("market") or "TW"
+        symbol = str(quote.get("symbol", "")).upper()
+        if market not in MARKETS or not symbol:
+            return None
+        return f"{market}:{symbol}", f"intraday-alert-state:{market}:{symbol}:{now.astimezone(MARKETS[market][0]).date().isoformat()}"
+
+    def _restore(self, name: str, saved_key: str, today: str) -> None:
+        """First sight of a stock in this process: pick up what the previous process had already alerted today."""
+        if name in self._state or not self._state_store:
+            return
+        try:
+            restored = self._state_store.get(saved_key)
+        except Exception:
+            logger.warning("Intraday alert state could not be read for %s", name, exc_info=True)
+            return
+        if isinstance(restored, dict) and restored.get("day") == today:
+            self._state[name] = restored
+            self._saved[saved_key] = json.dumps(restored, sort_keys=True)
+
+    def _persist(self, name: str, saved_key: str) -> None:
+        own = self._state.get(name)
+        if own is None or not self._state_store:
+            return
+        encoded = json.dumps(own, sort_keys=True)
+        if self._saved.get(saved_key) == encoded:
+            return
+        try:
+            self._state_store.set(saved_key, own, STATE_TTL_SECONDS)
+            self._saved[saved_key] = encoded
+        except Exception:
+            logger.warning("Intraday alert state could not be saved for %s", name, exc_info=True)
+
     async def _run(self, quotes: list[dict], now: datetime) -> list[dict]:
         alerts = []
         for quote in quotes:
+            keys = self._state_key(quote, now)
+            if keys:
+                await asyncio.to_thread(self._restore, keys[0], keys[1], keys[1].rsplit(":", 1)[1])
             self._state, found = evaluate(self._state, quote, now)
+            if keys:
+                await asyncio.to_thread(self._persist, keys[0], keys[1])
             alerts += found
         if alerts:
             await asyncio.to_thread(notify, alerts)

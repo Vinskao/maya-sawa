@@ -44,7 +44,7 @@ flowchart TD
 
 - 規則寫成純函式 `evaluate(state, quote, now)`（`maya_sawa/services/intraday_alerts.py`），TDD：`tests/market/test_intraday_alerts.py` 先寫各情境的漲跌路徑。
 - `IntradayAlertMonitor` 在 `ShioajiMarketService.refresh_cache_now` 取得報價後呼叫，失敗只記 log，不影響行情更新。
-- 狀態存記憶體：服務重啟後同一交易日可能重複通知一次已達的層級。
+- 狀態（上次提醒到幾 %、當日高低點、成交量層級）每檔每天存一份到 Redis（`RedisStateStore`，key `intraday-alert-state:{市場}:{代號}:{當地日期}`，保留 2 天）。**服務重啟或重新部署後從 Redis 接續**，不會把已提醒過的層級再發一遍，之後仍要再走 3 個百分點才會通知。2026-12-11 前狀態只在記憶體，部署一次就讓 SKYD 在 +7.3% 通知後又以 +6.8% 重發。Redis 讀寫失敗時只記 log、退回記憶體，不擋警示。測試：`tests/market/test_intraday_alerts.py` 的「restart」系列。
 - 要調整門檻：改 `LEVELS`、`SWING`。
 - 2026-12-09 改以 `STOCK_ALERT_STEP` 計算幅度，門檻從上一次提醒的實際漲跌幅推進。用 +4% 已收到反彈提醒、接著 +5% 與 +7% 驗證只有 +7% 會再發。也覆蓋立即達標、長時間仍未達標及下跌方向。執行 `poetry run python -m pytest -q tests/market/test_intraday_alerts.py tests/market/test_volume_alerts.py tests/market/test_index_alerts.py`。
 

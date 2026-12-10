@@ -7,6 +7,14 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from maya_sawa.services import intraday_alerts as ia
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_real_redis(monkeypatch):
+    """Monitors built without a state_store would try the real Redis; these tests never want that."""
+    monkeypatch.setattr(ia.RedisStateStore, "get", lambda self, key: None)
+    monkeypatch.setattr(ia.RedisStateStore, "set", lambda self, key, value, ttl_seconds: None)
 
 TZ = ZoneInfo("Asia/Taipei")
 MON_10AM = datetime(2026, 11, 16, 10, 0, tzinfo=TZ)
@@ -454,3 +462,66 @@ def test_us_quotes_are_polled_at_most_every_two_minutes_and_only_in_session():
     asyncio.run(monitor.check_us(items, US_THU_1030 + timedelta(seconds=60)))
     asyncio.run(monitor.check_us(items, datetime(2026, 12, 10, 17, 0, tzinfo=NY)))
     assert calls == [date(2026, 12, 10)]
+
+
+# 2026-12-11: a redeploy (new pod, empty memory) re-sent SKYD at +6.8% a minute after +7.3% had already gone out.
+# The "last alerted at" levels now survive a restart, so the 3-point step still applies afterwards.
+class FakeStateStore:
+    def __init__(self):
+        self.data = {}
+
+    def get(self, key):
+        return self.data.get(key)
+
+    def set(self, key, value, ttl_seconds):
+        self.data[key] = value
+
+
+def _us_monitor(store, quotes):
+    return ia.IntradayAlertMonitor(fetch_us=lambda items, today: quotes, store=None, state_store=store)
+
+
+def test_a_restart_does_not_repeat_a_level_that_was_already_sent(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda kind, title, body="": sent.append(title) or {"sent": True})
+    store = FakeStateStore()
+    items = [{"code": "SKYD", "name": "Skydance", "market": "US"}]
+    first = _us_monitor(store, [uq(7.3, code="SKYD", name="Skydance")])
+    assert len(asyncio.run(first.check_us(items, US_THU_1030))) == 1
+    restarted = _us_monitor(store, [uq(6.8, code="SKYD", name="Skydance")])   # new process, empty memory
+    assert asyncio.run(restarted.check_us(items, US_THU_1030 + timedelta(minutes=47))) == []
+    assert len(sent) == 1
+
+
+def test_after_a_restart_the_next_alert_still_needs_three_more_points(monkeypatch):
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda *a, **k: {"sent": True})
+    store = FakeStateStore()
+    items = [{"code": "SKYD", "name": "Skydance", "market": "US"}]
+    asyncio.run(_us_monitor(store, [uq(7.3, code="SKYD")]).check_us(items, US_THU_1030))
+    again = _us_monitor(store, [uq(9.9, code="SKYD")])
+    assert asyncio.run(again.check_us(items, US_THU_1030 + timedelta(minutes=10))) == []
+    third = _us_monitor(store, [uq(10.4, code="SKYD")])
+    assert len(asyncio.run(third.check_us(items, US_THU_1030 + timedelta(minutes=20)))) == 1
+
+
+def test_saved_state_is_for_one_symbol_on_one_day(monkeypatch):
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda *a, **k: {"sent": True})
+    store = FakeStateStore()
+    items = [{"code": "SKYD", "name": "Skydance", "market": "US"}]
+    asyncio.run(_us_monitor(store, [uq(7.3, code="SKYD")]).check_us(items, US_THU_1030))
+    other = _us_monitor(store, [uq(6.8, code="CIEN", name="Ciena")])   # a different stock is not silenced
+    assert len(asyncio.run(other.check_us(items, US_THU_1030 + timedelta(minutes=5)))) == 1
+    next_day = datetime(2026, 12, 11, 10, 30, tzinfo=NY)
+    tomorrow = _us_monitor(store, [uq(6.8, code="SKYD", ts="2026-12-11T10:29:00-05:00")])
+    assert len(asyncio.run(tomorrow.check_us(items, next_day))) == 1
+
+
+def test_a_broken_state_store_never_blocks_alerts(monkeypatch):
+    monkeypatch.setattr(ia.telegram_notify, "send", lambda *a, **k: {"sent": True})
+
+    class Broken:
+        def get(self, key): raise RuntimeError("redis down")
+        def set(self, key, value, ttl_seconds): raise RuntimeError("redis down")
+
+    items = [{"code": "SKYD", "name": "Skydance", "market": "US"}]
+    assert len(asyncio.run(_us_monitor(Broken(), [uq(7.3, code="SKYD")]).check_us(items, US_THU_1030))) == 1
