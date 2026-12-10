@@ -15,7 +15,8 @@ import logging
 import os
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Any, Optional
 
 from sqlalchemy import (
@@ -114,6 +115,31 @@ class BrokerAccountSnapshot(Base):
 BROKERS = {"schwab": "USD"}
 
 
+BROKER_VALUED_AT_MAX_AGE_DAYS = 366
+BROKER_VALUED_AT_SKEW = timedelta(minutes=5)
+
+
+def _valued_at(raw: Any, now: datetime) -> datetime:
+    """When the numbers were true (e.g. the time on the app screenshot), not when someone pressed Sync.
+
+    Blank means now. No timezone means Taipei time, because the Palais card sends a datetime-local value.
+    """
+    if raw is None or not str(raw).strip():
+        return now
+    try:
+        value = datetime.fromisoformat(str(raw).strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError("valuedAt must be a date and time like 2026-12-10T23:59") from None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=ZoneInfo("Asia/Taipei"))
+    value = value.astimezone(timezone.utc)
+    if value > now + BROKER_VALUED_AT_SKEW:
+        raise ValueError("valuedAt cannot be in the future")
+    if value < now - timedelta(days=BROKER_VALUED_AT_MAX_AGE_DAYS):
+        raise ValueError("valuedAt is more than a year old")
+    return value
+
+
 def broker_snapshot_values(broker: str, body: dict[str, Any], now: datetime) -> dict[str, Any]:
     """Validate a snapshot body; raise ValueError with a short reason."""
     if broker not in BROKERS:
@@ -130,7 +156,7 @@ def broker_snapshot_values(broker: str, body: dict[str, Any], now: datetime) -> 
     mask = str(body.get("accountMask") or "").strip()[-4:]
     if mask and not mask.isdigit():
         raise ValueError("accountMask must be the last 4 digits")
-    return dict(broker=broker, account_mask=mask, valued_at=now, total_value=total, cash=cash,
+    return dict(broker=broker, account_mask=mask, valued_at=_valued_at(body.get("valuedAt"), now), total_value=total, cash=cash,
                 currency=BROKERS[broker], source=str(body.get("source") or "manual")[:32], created_at=now)
 
 
