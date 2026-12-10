@@ -394,3 +394,63 @@ def test_after_close_message_is_not_repeated_by_a_restarted_pod(monkeypatch):
     assert len(asyncio.run(first.check_strategy(after_close))) == 1
     assert asyncio.run(restarted.check_strategy(after_close.replace(minute=18))) == []
     assert len(sent) == 1
+
+
+# ---- 2026-12-10: US stocks on the rolling US watch list (docs/US_WATCH.md) ----
+from datetime import date
+
+NY = ZoneInfo("America/New_York")
+US_THU_1030 = datetime(2026, 12, 10, 10, 30, tzinfo=NY)
+
+
+def uq(pct, code="AVGO", name="Broadcom", ts="2026-12-10T10:29:00-05:00", **extra):
+    return {"symbol": code, "name": name, "productType": "stock", "market": "US", "close": 336.81, "changePercent": pct,
+            "timestamp": ts, "history": [], **extra}
+
+
+def test_us_trades_930_to_1600_new_york_time():
+    assert ia.in_trading_hours(US_THU_1030, "US")
+    assert ia.in_trading_hours(datetime(2026, 12, 10, 9, 30, tzinfo=NY), "US")
+    assert not ia.in_trading_hours(datetime(2026, 12, 10, 9, 29, tzinfo=NY), "US")
+    assert not ia.in_trading_hours(datetime(2026, 12, 10, 16, 1, tzinfo=NY), "US")
+    assert not ia.in_trading_hours(datetime(2026, 12, 12, 11, 0, tzinfo=NY), "US")
+
+
+def test_a_us_stock_alerts_with_its_market_named_and_why_it_is_followed():
+    _, alerts = ia.evaluate({}, uq(6.5, context="追蹤原因：財報 12/9 盤後"), US_THU_1030)
+    assert [a["kind"] for a in alerts] == ["rise"]
+    assert "AVGO Broadcom" in alerts[0]["title"] and "美股" in alerts[0]["title"]
+    assert "追蹤原因：財報 12/9 盤後" in alerts[0]["body"]
+
+
+def test_us_snapshot_date_is_checked_against_the_new_york_date():
+    # 21:00 Taipei on Thursday is still Thursday morning in New York
+    _, alerts = ia.evaluate({}, uq(6.5), datetime(2026, 12, 10, 23, 30, tzinfo=TZ))
+    assert len(alerts) == 1
+    _, stale = ia.evaluate({}, uq(6.5, ts="2026-12-09T15:59:00-05:00"), US_THU_1030)
+    assert stale == []
+
+
+def test_yahoo_daily_bars_of_a_us_stock_are_dated_in_new_york():
+    # 09:30 New York on 12/10 is 22:30 Taipei and 23:30 Tokyo: still 12/10, but 12/11 in no timezone a reader would use
+    stamps = [int(datetime(2026, 12, d, 9, 30, tzinfo=NY).timestamp()) for d in (8, 9, 10)]
+    chart = {"chart": {"result": [{"meta": {"regularMarketPrice": 336.81, "shortName": "Broadcom Inc."}, "timestamp": stamps,
+                                   "indicators": {"quote": [{"close": [310.0, 316.37, 330.0], "volume": [1, 2, 3]}]}}]}}
+    quote = ia.parse_yahoo_chart(chart, "AVGO", date(2026, 12, 10), market="US")
+    assert quote["market"] == "US" and quote["changePercent"] == round((336.81 / 316.37 - 1) * 100, 2)
+    assert quote["history"] == [2.05]
+
+
+def test_us_quotes_are_polled_at_most_every_two_minutes_and_only_in_session():
+    calls = []
+
+    def fetch(items, today):
+        calls.append(today)
+        return [uq(1.0)]
+
+    monitor = ia.IntradayAlertMonitor(fetch_us=fetch, store=None)
+    items = [{"code": "AVGO", "name": "Broadcom", "market": "US"}]
+    asyncio.run(monitor.check_us(items, US_THU_1030))
+    asyncio.run(monitor.check_us(items, US_THU_1030 + timedelta(seconds=60)))
+    asyncio.run(monitor.check_us(items, datetime(2026, 12, 10, 17, 0, tzinfo=NY)))
+    assert calls == [date(2026, 12, 10)]

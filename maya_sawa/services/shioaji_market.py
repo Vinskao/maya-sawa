@@ -277,6 +277,7 @@ class ShioajiMarketService:
             from ..databases.market_fundamentals_db import market_fundamentals_db
             selected = market_dashboard_db.latest_auto().get("positions", []) + market_dashboard_db.custom_symbols() + market_dashboard_db.watch_symbols() + self._traded_this_week()
             japan = [item for item in selected if item.get("productType") == "stock" and str(item.get("market") or "").upper() == "JP"]
+            us_holdings = [item for item in selected if item.get("productType") == "stock" and str(item.get("market") or "").upper() == "US"]
             selected = self.quote_selection(selected)  # Shioaji only knows Taiwan contracts; JP/US codes would match the wrong company
             if selected:
                 rows = await self._run_with_relogin(lambda api: self._fetch_dashboard_quotes(api, selected))
@@ -326,6 +327,16 @@ class ShioajiMarketService:
                 await intraday_alert_monitor.check_japan(list({item.get("code", "").upper(): item for item in japan}.values()))
             except Exception:
                 logger.exception("Japan intraday alert check failed (non-fatal)")
+            try:  # the rolling US watch list plus US holdings, from Yahoo (docs/US_WATCH.md)
+                from .us_watch import us_watch_monitor
+                await us_watch_monitor.refresh()
+                us_items = await us_watch_monitor.items()
+                followed = {item["code"] for item in us_items}
+                us_items += [{"code": str(item.get("code", "")).upper(), "name": item.get("name") or "", "market": "US", "context": "持股"}
+                             for item in us_holdings if str(item.get("code", "")).upper() not in followed]
+                await intraday_alert_monitor.check_us(list({item["code"]: item for item in us_items}.values()))
+            except Exception:
+                logger.exception("US watch / intraday check failed (non-fatal)")
             try:  # the TAIEX itself, from Yahoo
                 await intraday_alert_monitor.check_index()
             except Exception:

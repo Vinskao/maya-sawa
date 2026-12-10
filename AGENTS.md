@@ -2,6 +2,8 @@
 
 LinkedIn 職缺收信、核准及投遞：[流程與開發方法](docs/LINKEDIN_JOBS.md)。
 
+美股滾動追蹤清單（強勢股、財報前後自動入列、盤中即時 Telegram）：[規則與測試](docs/US_WATCH.md)。
+
 唯讀市場研究 MCP：[端點、權限與驗收](docs/RESEARCH_MCP.md)。
 
 Benchmark 年報強弱、持股定位與量化驗證：[方法、API 與測試](docs/BENCHMARK_MONITOR.md)。

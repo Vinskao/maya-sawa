@@ -1,6 +1,7 @@
 """Intraday move alerts to Telegram (docs/INTRADAY_ALERTS.md).
 
-Covers Taiwan stocks (Shioaji quotes the refresh loop already fetches) and Japanese stocks (Yahoo daily chart, polled here).
+Covers Taiwan stocks (Shioaji quotes the refresh loop already fetches), Japanese stocks (Yahoo daily chart, polled here) and
+the US stocks on the rolling US watch list (docs/US_WATCH.md; Yahoo daily chart, polled here).
 Scope: holdings, custom and watch symbols, plus every stock held or traded since Monday of this week.
 Stock alerts: ±5% from the prior close, with a 3-point advance required after a same-direction alert, a 5-point pullback
 from the day's high (+10% -> +5% counts), or a 5-point
@@ -21,9 +22,11 @@ logger = logging.getLogger(__name__)
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 TOKYO = ZoneInfo("Asia/Tokyo")
+NEW_YORK = ZoneInfo("America/New_York")
 MARKETS = {  # timezone, session (open, close) in that market's local clock, label for non-Taiwan stocks
     "TW": (TAIPEI, ((9, 0), (13, 30)), ""),
     "JP": (TOKYO, ((9, 0), (15, 30)), "日股"),
+    "US": (NEW_YORK, ((9, 30), (16, 0)), "美股"),
 }
 LEVELS = (5,)  # first stock threshold against the previous close
 BIG_DAY = 5.0  # a day counts toward a streak / reversal when it moved at least this much
@@ -31,6 +34,7 @@ SWING = 5.0  # points of change-percent from the day's high / low
 STOCK_ALERT_STEP = 3.0  # additional percentage points after the last same-direction stock alert
 HISTORY_DAYS = 6
 JAPAN_POLL = timedelta(seconds=120)
+US_POLL = timedelta(seconds=120)
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
 INDEX_LEVELS, INDEX_SWING, INDEX_BIG_DAY = (2, 3, 5), 2.0, 3.0  # a whole-market index moves far less than a single stock
 INDEX_POLL = timedelta(seconds=60)
@@ -168,6 +172,9 @@ def evaluate(state: dict, quote: dict, now: datetime) -> tuple[dict, list[dict]]
     volume = _volume_alerts(own, quote, today, local, pct)
     if volume:
         alerts.append(volume)
+    if quote.get("context"):  # why the stock is followed at all (the rolling US watch list)
+        for alert in alerts:
+            alert["body"] += f"\n{quote['context']}"
     return {**state, key: own}, alerts
 
 
@@ -235,8 +242,10 @@ def _pcts(closes: list[float]) -> list[float]:
     return [round((closes[i] / closes[i - 1] - 1) * 100, 2) for i in range(1, len(closes)) if closes[i - 1]]
 
 
-def parse_yahoo_chart(payload: dict, code: str, today: date, name: str = "") -> dict | None:
-    """Today's quote plus the completed days before it from a Yahoo daily chart; None when there is no session today."""
+def parse_yahoo_chart(payload: dict, code: str, today: date, name: str = "", market: str = "JP") -> dict | None:
+    """Today's quote plus the completed days before it from a Yahoo daily chart; None when there is no session today.
+    Candles are dated in the market's own timezone (a New York 09:30 candle is already the next day in Tokyo)."""
+    tz = MARKETS[market][0]
     try:
         result = payload["chart"]["result"][0]
         meta, stamps = result["meta"], result["timestamp"]
@@ -245,7 +254,7 @@ def parse_yahoo_chart(payload: dict, code: str, today: date, name: str = "") -> 
         return None
     volumes = (result["indicators"]["quote"][0].get("volume") or [])
     volumes += [None] * (len(stamps) - len(volumes))
-    daily = [(datetime.fromtimestamp(t, TOKYO).date(), float(c), v) for t, c, v in zip(stamps, closes, volumes)
+    daily = [(datetime.fromtimestamp(t, tz).date(), float(c), v) for t, c, v in zip(stamps, closes, volumes)
              if isinstance(c, (int, float)) and c > 0]
     rows = [(day, close) for day, close, _ in daily]
     if len(rows) < 2 or rows[-1][0] != today:
@@ -253,9 +262,9 @@ def parse_yahoo_chart(payload: dict, code: str, today: date, name: str = "") -> 
     price = float(meta.get("regularMarketPrice") or rows[-1][1])
     previous = rows[-2][1]
     stamp = meta.get("regularMarketTime")
-    return {"symbol": code.upper(), "name": name or meta.get("shortName") or "", "productType": "stock", "market": "JP",
+    return {"symbol": code.upper(), "name": name or meta.get("shortName") or "", "productType": "stock", "market": market,
             "close": price, "changePercent": round((price / previous - 1) * 100, 2),
-            "timestamp": (datetime.fromtimestamp(stamp, TOKYO) if stamp else datetime.combine(today, datetime.min.time(), TOKYO)).isoformat(),
+            "timestamp": (datetime.fromtimestamp(stamp, tz) if stamp else datetime.combine(today, datetime.min.time(), tz)).isoformat(),
             "history": _pcts([c for _, c in rows[:-1]])[-HISTORY_DAYS:],
             "volumeShares": int(daily[-1][2]) if daily[-1][2] else None,
             "volumeHistory": [[day.isoformat(), int(v)] for day, _, v in daily[:-1] if v]}
@@ -312,6 +321,28 @@ def fetch_japan_quotes(items: list[dict], today: date, client: httpx.Client | No
                     quotes.append(quote)
             except Exception as exc:
                 logger.warning("Japan quote for %s unavailable: %s", code, type(exc).__name__)
+    finally:
+        if own:
+            client.close()
+    return quotes
+
+
+def fetch_us_quotes(items: list[dict], today: date, client: httpx.Client | None = None) -> list[dict]:
+    """The rolling US watch list from Yahoo daily charts; a failing symbol is skipped and logged, never fatal."""
+    own = client is None
+    client = client or httpx.Client(timeout=10, headers={"User-Agent": USER_AGENT})
+    quotes = []
+    try:
+        for item in items:
+            code = str(item.get("code", "")).upper()
+            try:
+                response = client.get(CHART_URL.format(symbol=code.replace(".", "-")), params={"range": "1y", "interval": "1d"})
+                response.raise_for_status()
+                quote = parse_yahoo_chart(response.json(), code, today, item.get("name") or "", market="US")
+                if quote:
+                    quotes.append({**quote, "context": item.get("context") or ""})
+            except Exception as exc:
+                logger.warning("US quote for %s unavailable: %s", code, type(exc).__name__)
     finally:
         if own:
             client.close()
@@ -412,7 +443,7 @@ class IntradayAlertMonitor:
     """Called after each quote refresh. Intraday level state lives in memory (a restart mid-session may repeat a level once);
     the once-a-day after-close messages are also claimed in `store` (AutomationStore) so a redeploy never sends them again."""
 
-    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None, store=None):
+    def __init__(self, fetch_index=fetch_index_quote, fetch_japan=fetch_japan_quotes, history_taiwan=taiwan_history, volume_history_taiwan=volume_history_for, status=None, store=None, fetch_us=fetch_us_quotes):
         self._state: dict = {}
         self._store = store
         self._fetch_index = fetch_index
@@ -420,6 +451,7 @@ class IntradayAlertMonitor:
         self._history: dict = {}  # (code, day) -> completed days' percents, read once a day
         self._volumes: dict = {}  # (code, day) -> [[date, shares], ...] for the trailing year, read once a day
         self._last_japan: datetime | None = None
+        self._fetch_us, self._last_us = fetch_us, None
         self._last_index: datetime | None = None
         self._status = status
         self._daily: dict = {}  # kind -> the day its message went out
@@ -466,6 +498,17 @@ class IntradayAlertMonitor:
             return []
         self._last_japan = now
         quotes = await asyncio.to_thread(self._fetch_japan, items, now.astimezone(TOKYO).date())
+        return await self._run(quotes, now)
+
+    async def check_us(self, items: list[dict], now: datetime | None = None) -> list[dict]:
+        """The rolling US watch list (docs/US_WATCH.md): polled from Yahoo at most every two minutes, 09:30-16:00 New York."""
+        now = now or datetime.now(NEW_YORK)
+        if not items or not in_trading_hours(now, "US"):
+            return []
+        if self._last_us and now - self._last_us < US_POLL:
+            return []
+        self._last_us = now
+        quotes = await asyncio.to_thread(self._fetch_us, items, now.astimezone(NEW_YORK).date())
         return await self._run(quotes, now)
 
 
