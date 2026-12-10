@@ -42,6 +42,8 @@
 
 ## 3. 美國持股
 - GET https://tymultiverse.cc/maya-sawa/market/dashboard 重新列出所有美國持股，不要沿用舊清單。
+- **美股滾動追蹤清單（2026-12-10 使用者指示）**：GET https://tymultiverse.cc/maya-sawa/market/us-watch 讀 `watching`（強勢股、財報前後自動入列與固定追蹤的 AVGO），每檔都照美國持股同樣流程寫 AI 分析（代碼 `{symbol}-US`，公司定位註明入列原因與預計移出日）。本輪研究發現值得追蹤、但不在清單的美股（例如財報後連日強勢、對台股持股有供應鏈影響），用 curl POST 同網址送 {"symbol","name","reason"(10–300 字，寫證據)}，代理自動加 key；每輪最多 3 檔。清單由系統自動進出，不要為了湊數提名。
+- **固定追蹤非持股（2026-12-10 使用者指示）**：AVGO-US（博通）即使不在 dashboard 持股，也每輪照美國持股同樣流程更新 AI 分析（代碼 AVGO-US，行情用 overseas/AVGO?market=US；IB 無資料時用公司新聞稿與 SEC 8-K 取財報數字，價格標「本站無日線，待確認」，不得用媒體報價當收盤）。分析加一段「台股供應鏈對照」：博通 AI ASIC／網通營收與展望對 3443 創意、2454 聯發科、3081 聯亞、7717 萊德光電等同族群持股是印證還是挑戰，只寫方向與依據，不改那些台股的結論（台股由台股例程依三項規則判斷）。
 - 每檔：讀目前分析 GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/{CODE}-US?productType=stock、研究圖（同網址 productType=research，三項判斷的基準；已有研究圖時本例程不改寫，沒有研究圖時依第 3.3 節建立第一版）、市場資料 GET /maya-sawa/market/dashboard/overseas/{CODE}?market=US。財報用公司 SEC 申報等可驗證來源。
 - 讀年度 AI 長線格局：GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/AI?productType=outlook（由 benchmark 股東年報定調的當年度主軸 T1、T2…，每條附依據、環節、短線印證指標與反證）。每份分析加一段「長線格局對照」：這檔在 benchmark 圖的哪個環節、對應哪幾條主軸（寫 T 編號），本輪的新資料（月營收、財報、報告主張、價格籌碼）是印證、挑戰還是無關，並寫出依據；觸及某條主軸的「反證」時要明寫。長線格局是背景，不推翻三項判斷規則；分析不得寫入年度格局（只有美股與總經 Opus 班可以寫）。年度格局不存在或讀取失敗時略過這一段，並在最後回報註明。
 - 只有新的交易日、財報、重大訊息或相關研究報告主張比現有分析新時才更新；沿用現有段落結構，數字一律附日期，不編造；引用本輪存完的總經評論版本號。美國休市或沒有新資料就跳過並記錄原因。

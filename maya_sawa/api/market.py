@@ -622,6 +622,46 @@ async def dismiss_watch(code: str, _claims: dict = Depends(require_manage_users_
     return {"code": code, "status": "dismissed"}
 
 
+class UsWatchNomination(BaseModel):
+    symbol: str = Field(pattern=r"^[A-Za-z][A-Za-z.]{0,5}$")
+    name: str | None = Field(default=None, max_length=60)
+    reason: str = Field(min_length=10, max_length=300)
+
+
+@router.get("/us-watch", **public_data("美股滾動追蹤清單：強勢股、財報前後與分析師提名", "美股追蹤清單"))
+async def get_us_watch():
+    """Public: the rolling US watch list (docs/US_WATCH.md) with why each stock is there and when it would leave."""
+    from ..databases.us_watch_db import us_watch_db
+    from ..services import us_watch
+    try:
+        rows = await asyncio.to_thread(us_watch_db.load)
+    except Exception as exc:
+        logger.exception("US watch list read failed")
+        raise HTTPException(status_code=503, detail="US watch list unavailable") from exc
+    return {"watching": us_watch.visible(rows), "rules": {"strongPct": us_watch.STRONG_PCT, "minMarketCap": us_watch.MIN_MARKET_CAP,
+            "earningsMinCap": us_watch.EARNINGS_MIN_CAP, "earningsLeadDays": us_watch.EARNINGS_LEAD_DAYS, "ttlDays": us_watch.TTL_DAYS}}
+
+
+@router.post("/us-watch")
+async def nominate_us_watch(body: UsWatchNomination, request: Request):
+    """Agent key: the US routine adds a stock it found (strong theme, read-through to holdings). Entering sends Telegram."""
+    _verify_agent_key(request)
+    from ..databases.us_watch_db import us_watch_db
+    from ..services import us_watch
+    now = datetime.now(ZoneInfo("America/New_York"))
+    try:
+        rows, entered = us_watch.nominate(await asyncio.to_thread(us_watch_db.load), body.symbol, body.name or "", body.reason, now)
+        await asyncio.to_thread(us_watch_db.save, rows)
+    except Exception as exc:
+        logger.exception("US watch list save failed")
+        raise HTTPException(status_code=503, detail="US watch list unavailable") from exc
+    for row in entered:
+        await asyncio.to_thread(telegram_notify.send, "attention", *us_watch.entry_message(row))
+    symbol = body.symbol.upper()
+    return {"symbol": symbol, "entered": any(row["symbol"] == symbol for row in entered),
+            "watching": [row["symbol"] for row in rows]}
+
+
 @router.get("/watch", **public_data("AI 觀察名單：觀察中與候選的標的", "AI 觀察名單"))
 async def get_watch():
     """Public: the stocks in the custom area because of the analyst's reading, and the candidates still waiting."""
