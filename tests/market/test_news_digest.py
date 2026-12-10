@@ -599,3 +599,18 @@ def test_taiwan_digest_carries_the_foreign_flow_section(monkeypatch):
     assert body.startswith("📰 台股市場重點")
     assert "🏦 外資動向\n外資現貨（12/4）大賣超 412 億元。" in body
     assert body.index("🏦 外資動向") < body.index("📈 大盤回顧")
+
+
+def test_released_section_reports_fomc_decided_overnight():
+    from datetime import datetime, timezone
+    from maya_sawa.services.news_digest import recent_events, released_section
+    now = datetime(2026, 12, 9, 22, 0, tzinfo=timezone.utc)            # 12/10 06:00 Taipei
+    fomc = {"groupId": "fed", "title": "FOMC", "scheduledAt": datetime(2026, 12, 9, 19, 0, tzinfo=timezone.utc),
+            "scheduledDate": None, "consensusValue": "3.50-3.75%", "actualValue": None}
+    cpi_later = {**fomc, "groupId": "cpi", "scheduledAt": datetime(2026, 12, 10, 13, 30, tzinfo=timezone.utc)}
+    text = released_section(recent_events([fomc, cpi_later], now))
+    assert "12/10 03:00 美國 FOMC 利率決策" in text and "CPI" not in text
+    assert "結果見下方大盤回顧" in text
+    fomc_done = {**fomc, "actualValue": "3.25-3.50%"}
+    assert "公布 3.25-3.50%（預期 3.50-3.75%）" in released_section(recent_events([fomc, fomc_done], now))
+    assert released_section(recent_events([cpi_later], now)) is None

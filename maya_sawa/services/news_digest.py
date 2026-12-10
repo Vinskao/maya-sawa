@@ -198,6 +198,36 @@ def upcoming_events(events: list[dict], now: datetime, hours: int = 24) -> list[
     return sorted(chosen.values(), key=lambda e: (e.get("scheduledAt") or datetime.combine(e["scheduledDate"], time(23, 59), NY)))
 
 
+def recent_events(events: list[dict], now: datetime, hours: int = 24) -> list[dict]:
+    """Timed calendar rows released in the past `hours` (e.g. an FOMC decision at 03:00 Taipei), oldest first."""
+    start = now - timedelta(hours=hours)
+    chosen: dict[tuple, dict] = {}
+    for event in events:
+        at = event.get("scheduledAt")
+        if at is None or not start <= at <= now:
+            continue
+        identity = (event["groupId"] if event["groupId"] != "other" else event["title"], at)
+        current = chosen.get(identity)
+        if current is None or (not current.get("actualValue") and event.get("actualValue")):
+            chosen[identity] = event
+    return sorted(chosen.values(), key=lambda e: e["scheduledAt"])
+
+
+def released_section(events: list[dict]) -> str | None:
+    if not events:
+        return None
+    lines = ["📣 過去 24 小時已公布（台北時間）："]
+    for event in events:
+        when = event["scheduledAt"].astimezone(TPE).strftime("%m/%d %H:%M")
+        label = EVENT_LABEL.get(event["groupId"]) or event["title"]
+        if event.get("actualValue"):
+            result = f"公布 {event['actualValue']}" + (f"（預期 {event['consensusValue']}）" if event.get("consensusValue") else "")
+        else:
+            result = "結果見下方大盤回顧（資料源尚未更新數值）"
+        lines.append(f"・{when} {label}：{result}")
+    return "\n".join(lines)
+
+
 def calendar_section(events: list[dict]) -> str:
     if not events:
         return "📅 未來 24 小時沒有排定的重大經濟數據。"
@@ -219,7 +249,8 @@ def load_events(now: datetime, days: int = 2) -> list[dict]:
         rows = session.query(MacroEvent).filter(MacroEvent.scheduled_date >= today - timedelta(days=1),
                                                 MacroEvent.scheduled_date <= today + timedelta(days=days)).all()
         return [{"groupId": r.group_id, "title": r.title, "scheduledDate": r.scheduled_date,
-                 "scheduledAt": r.scheduled_at, "consensusValue": r.consensus_value} for r in rows]
+                 "scheduledAt": r.scheduled_at, "consensusValue": r.consensus_value,
+                 "actualValue": r.actual_value} for r in rows]
 
 
 # ---------- summary ----------
@@ -270,12 +301,14 @@ def market_brief_prompt(session: str, now: datetime) -> str:
                 "1. 最近一個交易日收盤：道瓊、標普 500、那斯達克的收盤點位與漲跌（點數、百分比），本週累計，費城半導體指數；假期或提前收盤要註明。\n"
                 "2. 重點族群與個股：漲跌最大或消息最重要的 4–6 檔，附漲跌幅與原因（財報、法說、監管、併購）。\n"
                 "3. 今天盤前：三大期指方向與幅度、盤前大動的個股；週末休市就寫休市並跳過。\n"
-                "4. 接下來的觀察重點：今天到下週的經濟數據、Fed、重要財報與政策事件，附日期。\n" + rules)
+                "4. 過去 24 小時已公布的重要數據與 Fed 決策：寫出公布值或利率決策結果（區間、升降幾碼），與預期比較。\n"
+                "5. 接下來的觀察重點：今天到下週的經濟數據、Fed、重要財報與政策事件，附日期。\n" + rules)
     return (f"現在是台北時間 {taipei}。用 Google 搜尋整理台股開盤前要知道的事：\n"
             "1. 台股最近一個交易日：加權指數收盤點位與漲跌、成交量、外資／投信／自營商買賣超。\n"
             "2. 昨晚美股：三大指數與費城半導體漲跌、台積電 ADR 漲跌幅與溢價，以及報導提到的對台股影響。\n"
             "3. 重點個股與族群：前一交易日漲跌最大或消息最重要的 4–6 檔台股，附原因。\n"
-            "4. 今天與本週觀察重點：國內外數據、央行、法說會、除權息，附日期。\n" + rules)
+            "4. 過去 24 小時已公布的重要數據與央行決策（例如美國 FOMC 利率決定、CPI、非農）：寫出公布值或決策結果（利率區間、升降幾碼），與預期比較。\n"
+            "5. 今天與本週觀察重點：國內外數據、央行、法說會、除權息，附日期。\n" + rules)
 
 
 # Fallback when Google Search grounding is unavailable (its quota is separate and was exhausted on 2026-11-28):
@@ -818,7 +851,11 @@ async def run_session(store, session: str, day: date, now: datetime, client) -> 
             holdings = summary or ("（AI 摘要暫時無法使用，以下為標題）\n" + fallback_summary(items, names))
     body = f"📈 大盤回顧\n{brief or '（大盤回顧暫時無法產生）'}\n\n💼 持股與觀察清單\n{holdings}"
     try:
-        calendar = calendar_section(upcoming_events(await asyncio.to_thread(load_events, now), now))
+        loaded = await asyncio.to_thread(load_events, now)
+        calendar = calendar_section(upcoming_events(loaded, now))
+        released = released_section(recent_events(loaded, now))
+        if released:
+            calendar = f"{released}\n\n{calendar}"
     except Exception:
         logger.exception("Economic calendar preview unavailable")
         calendar = "📅 經濟數據行事曆暫時讀不到。"
