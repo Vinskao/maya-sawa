@@ -150,6 +150,8 @@ spec:
           value: "1"
         - name: AI_RATE_LIMIT_ANONYMOUS_PER_MINUTE
           value: "1"
+        - name: QA_UNLIMITED_USERNAMES  # Keycloak preferred_username is the sign-in email, not 'chiaki'; comma separated, matched case-insensitively
+          value: "chiaki,sackerchiaki@gmail.com"
         - name: AI_RATE_LIMIT_WINDOW_SECONDS
           value: "60"
         - name: GIT_COMMIT_REQUIRED_ROLE

@@ -82,3 +82,10 @@ def test_qa_uses_gemini_flash_when_key_set(monkeypatch):
     assert "flash" in kw["model"] and "generativelanguage" in kw["base_url"]
     monkeypatch.setattr(Config, "GEMINI_API_KEY", None)
     assert qa_llm_kwargs(base)["model"] == "gpt-4.1-nano"
+
+
+def test_unlimited_list_can_hold_the_sign_in_email(monkeypatch):
+    monkeypatch.setattr(qa_daily_quota.Config, "QA_UNLIMITED_USERNAMES", "chiaki,Owner@Example.com")
+    client = make_client(monkeypatch, {"sub": "s9", "preferred_username": "owner@example.com", "_roles": [], "_is_manage_users": False})
+    for _ in range(10):
+        assert ask(client)["answer"] == "ok"
