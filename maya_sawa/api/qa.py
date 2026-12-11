@@ -620,7 +620,9 @@ async def query_document(request: QueryRequest, http_request: Request):
     # 獲取答案和分析結果
     # 將前端傳入的 name 轉給 QAChain，若未提供則沿用預設 "Maya"
     try:
-        result = qa_chain.get_answer(request.text, documents, self_name=(request.name or "Maya"), user_id=request.user_id)
+        from ..people.relationship_context import user_character
+        result = qa_chain.get_answer(request.text, documents, self_name=(request.name or "Maya"), user_id=request.user_id,
+                                     user_character=user_character(claims))
     except Exception:
         # Provider out of credit / down: answer softly instead of showing an error; the conversation is not saved.
         logger.exception("QA chain failed; replying with the busy message")

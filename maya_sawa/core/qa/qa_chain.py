@@ -4,6 +4,7 @@ from typing import Dict, List, Optional
 from ..processing.langchain_shim import Document, PromptTemplate, ChatOpenAI
 from maya_sawa.people import NameDetector, ProfileManager, PersonalityPromptBuilder, PeopleWeaponManager, NameAdapter
 from ..config.config_manager import config_manager
+from maya_sawa.people.relationship_context import build_context, request_context, with_context
 
 logger = logging.getLogger(__name__)
 
@@ -320,7 +321,24 @@ class QAChain:
         logger.info(f"已移除 {self.self_name} 的圖片連結")
         return text
 
-    def get_answer(self, query: str, documents: List[Document], self_name: Optional[str] = None, user_id: str = "default") -> Dict:
+    def get_answer(self, query: str, documents: List[Document], self_name: Optional[str] = None, user_id: str = "default",
+                   user_character: Optional[str] = None) -> Dict:
+        token = request_context.set(self._request_context(query, self_name or self.self_name, user_character))
+        try:
+            return self._get_answer(query, documents, self_name=self_name, user_id=user_id)
+        finally:
+            request_context.reset(token)
+
+    def _request_context(self, query: str, self_name: str, user_character: Optional[str]) -> str:
+        """Who is talking and how the people involved relate; never fails the answer."""
+        try:
+            profile = self.profile_manager.get_other_profile_summary(user_character, include_images=False) if user_character else ""
+            return build_context(self_name, query, self._get_known_names(), user_character, profile)
+        except Exception:
+            logger.exception("request context unavailable")
+            return ""
+
+    def _get_answer(self, query: str, documents: List[Document], self_name: Optional[str] = None, user_id: str = "default") -> Dict:
         """
         獲取問題的答案
         
@@ -512,7 +530,7 @@ class QAChain:
                     
                     # 簡化LLM調用，移除複雜的錯誤處理
                     logger.info("調用LLM生成總結回答...")
-                    summary_response = self.llm.invoke(summary_prompt)
+                    summary_response = self.llm.invoke(with_context(summary_prompt))
                     
                     # 簡化響應處理
                     if hasattr(summary_response, 'content'):
@@ -555,7 +573,7 @@ class QAChain:
             identity_prompt = self.personality_builder.create_identity_prompt(query, self_summary)
             
             # 簡化身份問題處理
-            identity_answer = self.llm.invoke(identity_prompt)
+            identity_answer = self.llm.invoke(with_context(identity_prompt))
             if hasattr(identity_answer, 'content'):
                 identity_answer = identity_answer.content
             
@@ -632,7 +650,7 @@ class QAChain:
                         
                         # 簡化認識類問題處理
                         logger.info("Calling LLM for recognition answer...")
-                        recognition_answer = self.llm.invoke(recognition_prompt)
+                        recognition_answer = self.llm.invoke(with_context(recognition_prompt))
                         if hasattr(recognition_answer, 'content'):
                             recognition_answer = recognition_answer.content
 
@@ -688,7 +706,7 @@ class QAChain:
             identity_prompt = self.personality_builder.create_identity_prompt(query, self_summary)
             
             # 簡化個人資訊問題處理
-            identity_answer = self.llm.invoke(identity_prompt)
+            identity_answer = self.llm.invoke(with_context(identity_prompt))
             if hasattr(identity_answer, 'content'):
                 identity_answer = identity_answer.content
             
@@ -747,7 +765,7 @@ class QAChain:
                             search_prompt = self.personality_builder.create_people_search_prompt(query, found_people)
                             
                             # 簡化人員搜索處理
-                            search_answer = self.llm.invoke(search_prompt)
+                            search_answer = self.llm.invoke(with_context(search_prompt))
                             if hasattr(search_answer, 'content'):
                                 search_answer = search_answer.content
                             
@@ -782,7 +800,7 @@ class QAChain:
         
         # 使用 chat_chain 生成答案
         logger.debug("開始調用 chat_chain.invoke()")
-        response = self.chat_chain.invoke({"context": context, "question": query})
+        response = self.chat_chain.invoke({"context": with_context(context), "question": query})
         
         # 安全處理響應
         if hasattr(response, 'content'):

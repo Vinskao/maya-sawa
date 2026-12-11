@@ -27,5 +27,20 @@ flowchart TD
 - 被擋時回 HTTP 200 + `quota: {reason: login_required|daily_limit, limit}` 與中英文柔性文案，前端不用改就能顯示；不存對話。
 - 每次嘗試都計數（含模型後來失敗的），避免重試刷額度。
 
+## 使用者身分與角色關係（2026-12-11）
+- `QA_USER_CHARACTERS`（`登入:角色`，逗號分隔）：`tianyikao@gmail.com:Wavo`。這個帳號登入時，每個 AI 角色都把使用者當成 Wavo 本人，帶入 Wavo 的資料與彼此關係。帳號也列在 `QA_UNLIMITED_USERNAMES`，和 chiaki 一樣不限次數。
+- 每次提問把 AI 角色、使用者對應的角色、問題裡提到的角色（最多 6 人）兩兩查公開 `GET /tymb/people/relationships/{name}`（快取 5 分鐘），雙向寫進提示；查不到就略過，不影響回答。程式在 `maya_sawa/people/relationship_context.py`，用 contextvar 只套在這一次請求。
+- 角色資料加入稱號 `title`；拿掉 email（不再給模型，避免被問出來）。`trait`、`description` 沒有進：`trait` 在後端刻意 write-only，`description` 沒存進資料庫，兩者都是成人內容，要用需另開只限擁有者的內部端點。
+
+```mermaid
+flowchart LR
+  J[Keycloak token] --> U{QA_USER_CHARACTERS 有對應?}
+  U -- 是 --> W[使用者＝Wavo，帶 Wavo 資料]
+  U -- 否 --> N[一般訪客]
+  W --> R[查關係 API：AI 角色、Wavo、問題裡的角色]
+  N --> R
+  R --> P[前綴到每個模型提示]
+```
+
 ## 開發方法
 先寫 `tests/api/test_qa_daily_quota.py`（訪客、一般 3 次、特權較高、chiaki 無限、Gemini 設定）再實作。數值只改環境變數。

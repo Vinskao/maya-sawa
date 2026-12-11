@@ -109,6 +109,7 @@ class ProfileManager:
 - 編號：{profile.get('id', 'N/A')}
 - 原名：{full_name(profile) or 'N/A'}
 - 代號：{full_name(profile, 'codeFirstName', 'codeLastName') or 'N/A'}
+- 稱號：{profile.get('title', 'N/A')}
 - 戰鬥力：物理{profile.get('physicPower', 'N/A')}、魔法{profile.get('magicPower', 'N/A')}、武器{profile.get('utilityPower', 'N/A')}
 - 出生：{profile.get('dob', 'N/A')}
 - 種族：{profile.get('race', 'N/A')}
@@ -130,7 +131,6 @@ class ProfileManager:
 - 部隊：{profile.get('armyName', 'N/A')}（編號{profile.get('armyId', 'N/A')}）
 - 部門：{profile.get('deptName', 'N/A')}（編號{profile.get('deptId', 'N/A')}）
 - 原部隊：{profile.get('originArmyName', 'N/A')}（編號{profile.get('originArmyId', 'N/A')}）
-- 電子郵件：{profile.get('email', 'N/A')}
 - 代理系統：{profile.get('proxy', 'N/A')}
 """
 
