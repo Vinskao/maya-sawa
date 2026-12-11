@@ -5,7 +5,7 @@
 ## 模型
 - `QAChain` 透過 `qa_llm_kwargs()` 決定：`QA_LLM_PROVIDER=gemini`（預設）且有 `GEMINI_API_KEY` → `ChatOpenAI` 指向 Gemini 的 OpenAI 相容端點（`GEMINI_OPENAI_BASE_URL`），模型 `QA_GEMINI_MODEL`（預設 `gemini-flash-lite-latest`）。
 - 沒有 key 或設 `QA_LLM_PROVIDER=openai` → 回到 `constants.json` 的 OpenAI 模型。
-- 文章搜尋的 embedding 仍是 OpenAI。
+- 文章搜尋的 embedding 改用 Gemini `gemini-embedding-001`（最便宜的 Gemini embedding，截成 1536 維沿用 vector(1536) 欄位，`maya_sawa/services/embedding_service.py`）。舊的 OpenAI 向量在不同空間，部署後要重算一次文章、人物、報告的 embedding；重算前搜尋找不到文章，Maya 仍會回答。
 
 ## 每日額度（`core/services/qa_daily_quota.py`）
 ```mermaid
