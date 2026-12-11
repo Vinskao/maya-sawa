@@ -74,3 +74,13 @@ def test_every_signal_has_english_detail():
     r = tt.evaluate(_series(closes), _series([4000] * 257 + [4100, 4300, 4600]), _series([4000] * 200 + [2600] * 60),
                     [{"date": d, "foreign": 1e10} for d in _days(5)], [{"date": d, "oi": -5000} for d in _days(6)])
     assert len(r["signals"]) == 6 and all(s["detailEn"] for s in r["signals"])
+
+
+def test_alignment_per_market():
+    up = tt.alignment(_series([100 + i for i in range(260)]))
+    assert up["side"] == "bull" and up["order"] == "多頭排列" and up["averages"]["240"]["label"] == "年線"
+    down = tt.alignment(_series([400 - i for i in range(260)]))
+    assert down["side"] == "bear" and down["order"] == "空頭排列"
+    mixed = tt.alignment(_series([100 + i for i in range(250)] + [300] * 10))  # dropped below 20/60 but above 240
+    assert mixed["side"] == "neutral"
+    assert tt.alignment(_series([1] * 100)) is None

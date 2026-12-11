@@ -74,8 +74,8 @@ def test_yahoo_markets_keeps_other_symbols_when_one_fails(monkeypatch):
     service = market_macro.MarketMacroService()
     saved = []
     monkeypatch.setattr(service, "_cache_free_series", lambda rows, *args, **kwargs: saved.extend(rows) or len(rows))
-    assert service._fetch_yahoo_markets() == 8  # Gold failed; every other symbol still saved.
-    assert {row["code"] for row in saved} == {"USD_JPY", "US_DOLLAR_INDEX", "US_VIX", "EUR_USD", "WTI_CRUDE_USD", "USD_KRW", "US_SP500", "US_SOX"}
+    assert service._fetch_yahoo_markets() == 10  # Gold failed; every other symbol still saved.
+    assert {row["code"] for row in saved} == {"USD_JPY", "US_DOLLAR_INDEX", "US_VIX", "EUR_USD", "WTI_CRUDE_USD", "USD_KRW", "US_SP500", "US_SOX", "US_NASDAQ", "JP_NIKKEI"}
 
 
 def test_yahoo_markets_skips_series_restored_fresh_after_a_restart(monkeypatch):
@@ -100,16 +100,16 @@ def test_yahoo_markets_skips_series_restored_fresh_after_a_restart(monkeypatch):
     service = market_macro.MarketMacroService()
     saved = []
     monkeypatch.setattr(service, "_cache_free_series", lambda rows, *args, **kwargs: saved.extend(rows) or len(rows))
-    assert service._fetch_yahoo_markets() == 6  # The remaining series were never cached.
-    assert [row["code"] for row in saved] == ["US_VIX", "EUR_USD", "WTI_CRUDE_USD", "USD_KRW", "US_SP500", "US_SOX"]
-    assert len(urls) == 6 and "%5EVIX" in urls[0] and "EURUSD" in urls[1] and "CL%3DF" in urls[2] and "KRW%3DX" in urls[3]
+    assert service._fetch_yahoo_markets() == 8  # The remaining series were never cached.
+    assert [row["code"] for row in saved] == ["US_VIX", "EUR_USD", "WTI_CRUDE_USD", "USD_KRW", "US_SP500", "US_SOX", "US_NASDAQ", "JP_NIKKEI"]
+    assert len(urls) == 8 and "%5EVIX" in urls[0] and "EURUSD" in urls[1] and "CL%3DF" in urls[2] and "KRW%3DX" in urls[3]
     assert len(reservations) == 1
 
     # Once these are cached too, a further restart spends nothing.
-    for code in ("US_VIX", "EUR_USD", "WTI_CRUDE_USD", "USD_KRW", "US_SP500", "US_SOX"):
+    for code in ("US_VIX", "EUR_USD", "WTI_CRUDE_USD", "USD_KRW", "US_SP500", "US_SOX", "US_NASDAQ", "JP_NIKKEI"):
         cache.set(f"series:{code}", {"code": code, "fetchedAt": fresh, "history": []}, 3600)
     assert service._fetch_yahoo_markets() == 0
-    assert len(urls) == 6 and len(reservations) == 1
+    assert len(urls) == 8 and len(reservations) == 1
 
 
 def _sdmx(periods, values):

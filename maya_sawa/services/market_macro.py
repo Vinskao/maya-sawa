@@ -172,9 +172,13 @@ YAHOO_SERIES = {
     # 2026-11-20: S&P 500 closes feed the U.S. line of the bias chart (US_SP500_BIAS_*).
     "US_SP500": ("S&P 500 index, daily close", "index points", "daily"),
     "US_SOX": ("Philadelphia Semiconductor Index, daily close", "index points", "daily"),
+    # 2026-12-12: the trend-turn card judges the moving-average alignment of Nasdaq and the Nikkei too (docs/TREND_TURN.md).
+    "US_NASDAQ": ("Nasdaq Composite index, daily close", "index points", "daily"),
+    "JP_NIKKEI": ("Nikkei 225 index, daily close", "index points", "daily"),
 }
 YAHOO_SYMBOLS = {"COMEX_GOLD_USD": "GC=F", "USD_JPY": "JPY=X", "US_DOLLAR_INDEX": "DX-Y.NYB", "US_VIX": "^VIX", "EUR_USD": "EURUSD=X",
-                 "WTI_CRUDE_USD": "CL=F", "USD_KRW": "KRW=X", "US_SP500": "^GSPC", "US_SOX": "^SOX"}
+                 "WTI_CRUDE_USD": "CL=F", "USD_KRW": "KRW=X", "US_SP500": "^GSPC", "US_SOX": "^SOX",
+                 "US_NASDAQ": "^IXIC", "JP_NIKKEI": "^N225"}
 # TWSE publishes no market-wide margin maintenance ratio; it is estimated from two public tables (margin_maintenance).
 # 2026-11-17: TWSE 臺股儀表板 (launched 2026-09-23) publishes the accounts whose whole-account maintenance ratio is below 130%
 # (shown there as 追繳戶數). The trend endpoint returns the latest 60 trading days, so stored days are merged and history grows.

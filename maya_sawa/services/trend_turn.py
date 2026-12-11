@@ -45,6 +45,27 @@ def _levels(closes: list[tuple[str, float]]) -> dict:
             "high60": {"date": high[0], "level": high[1]}, "low60": {"date": low[0], "level": low[1]}}
 
 
+MARKETS = (("TW_TAIEX", "台股加權", "TAIEX"), ("US_NASDAQ", "那斯達克", "Nasdaq"),
+           ("US_SOX", "費城半導體", "SOX"), ("JP_NIKKEI", "日經 225", "Nikkei 225"))
+
+
+def alignment(closes: dict[str, float]) -> dict | None:
+    """Moving-average alignment of one index: bull above the 20/60/240-session lines, bear below all three,
+    neutral otherwise; with the levels. None with too little history."""
+    rows = _ordered(closes)
+    if len(rows) < 240:
+        return None
+    lv = _levels(rows)
+    avg = {int(k): v for k, v in lv["averages"].items()}
+    above = [w for w in (20, 60, 240) if avg[w]["above"]]
+    side = "bull" if len(above) == 3 else "bear" if not above else "neutral"
+    stacked = avg[20]["level"] > avg[60]["level"] > avg[240]["level"]
+    inverted = avg[20]["level"] < avg[60]["level"] < avg[240]["level"]
+    return {"side": side, "date": lv["date"], "close": lv["close"], "averages": lv["averages"],
+            "order": "多頭排列" if stacked else "空頭排列" if inverted else "糾結",
+            "orderEn": "stacked up" if stacked else "stacked down" if inverted else "tangled"}
+
+
 def evaluate(taiex: dict[str, float], turnover: dict[str, float], margin: dict[str, float],
              foreign_cash: list[dict], foreign_futures: list[dict]) -> dict:
     """{state, levels, signals[], counts}. Series are {period: value}; flow lists are oldest first."""
@@ -162,7 +183,13 @@ def load(today: date) -> dict:
         cached = _macro_local_cache.get(f"series:{code}") or {}
         return {row["period"]: row["value"] for row in cached.get("history") or []}
 
+    markets = []
+    for code, name, name_en in MARKETS:
+        found = alignment(series(code))
+        if found:
+            markets.append({"code": code, "name": name, "nameEn": name_en, **found})
     result = evaluate(series("TW_TAIEX"), series("TW_MARKET_TURNOVER"), series("TW_MARGIN_BALANCE"),
                       institutional_total.recent_points(today, 14), foreign_flow.recent_points(today, 21))
+    result["markets"] = markets
     result["missing"] = ["個股廣度（站上均線家數）", "K 線型態（跳空、上影線）"]
     return result
