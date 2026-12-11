@@ -67,3 +67,10 @@ def test_endpoint_returns_the_evaluation(monkeypatch):
     app = FastAPI(); app.include_router(market.router)
     body = TestClient(app).get("/market/dashboard/trend-turn").json()
     assert body["state"] == "bear"
+
+
+def test_every_signal_has_english_detail():
+    closes = [20000 + i * 20 for i in range(260)]
+    r = tt.evaluate(_series(closes), _series([4000] * 257 + [4100, 4300, 4600]), _series([4000] * 200 + [2600] * 60),
+                    [{"date": d, "foreign": 1e10} for d in _days(5)], [{"date": d, "oi": -5000} for d in _days(6)])
+    assert len(r["signals"]) == 6 and all(s["detailEn"] for s in r["signals"])
