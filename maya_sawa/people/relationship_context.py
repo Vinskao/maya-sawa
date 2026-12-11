@@ -77,11 +77,19 @@ def names_in(text: str, known: Iterable[str]) -> List[str]:
     return [n for n in known if n and len(n) >= 2 and n.lower() in lower]
 
 
+STYLE = (
+    "【說話方式】你是在跟人聊天，不是在寫文件。像真人一樣自然地回：先直接回答對方問的那件事，"
+    "通常 1–3 句話就夠，用口語、可以有情緒和停頓。問「我是誰」「你好嗎」這類簡單問題，就簡單回，"
+    "不要列清單、不要用標題或條列、不要加粗、不要補一堆沒人問的背景資料或使用說明、不要自我介紹功能。"
+    "不確定的事就用口語說不確定，不要編；對方想知道更多再慢慢說。"
+)
+
+
 def build_context(self_name: str, query: str, known_names: Iterable[str],
                   user_name: Optional[str], user_profile: str = "") -> str:
     """Prompt block: who is talking (if mapped) and the relationships among the people involved."""
     people = [self_name] + ([user_name] if user_name else []) + names_in(query, known_names)
-    parts = []
+    parts = [STYLE]
     if user_name and user_name != self_name:
         parts.append(
             f"【對話對象】正在跟你說話的使用者就是 {user_name} 本人。請以你（{self_name}）對 {user_name} 的認識、"

@@ -29,9 +29,10 @@ def test_context_names_the_user_and_both_relationship_directions():
     assert "Wavo → Maya" in text and "Maya → Kyu" in text
 
 
-def test_no_mapping_and_no_names_gives_no_user_block():
+def test_no_mapping_and_no_names_gives_only_the_conversational_style():
     with patch.object(rc, "fetch_relationships", return_value=[]):
-        assert rc.build_context("Maya", "hello", ["Maya", "Wavo"], None) == ""
+        text = rc.build_context("Maya", "hello", ["Maya", "Wavo"], None)
+    assert text == rc.STYLE and "不要列清單" in text and "對話對象" not in text
 
 
 def test_with_context_prefixes_only_inside_request():
