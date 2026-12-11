@@ -18,11 +18,14 @@ from .daily_maya import default_title
 from .market import analysis_target, get_market_macro_dashboard, list_macro_node_analyses
 from .mcp_core import McpServer, Tool
 from .tw_benchmark import benchmark_monitor_view
+from ..databases.shared_skills_db import get_shared_skills_db
 
 router = APIRouter(prefix='/market/research', tags=['research-mcp'])
 RESOURCE = Config.RESEARCH_MCP_RESOURCE_URL
 METADATA = RESOURCE.removesuffix('/mcp') + '/.well-known/oauth-protected-resource'
 SCOPE = 'research.read'
+# ty-research-mcp client role: only these users also see the shared skills tools (docs/SKILLS_MCP.md).
+SKILLS_ROLE = Config.SKILLS_MCP_ROLE
 TOOL = 'get_stock_analysis'
 MAX_BODY = 24000
 SERIES_GROUPS = {
@@ -52,6 +55,15 @@ class BenchmarkLookup(Lookup):
     code: str | None = Field(default=None, max_length=24, pattern=r'^[A-Za-z0-9][A-Za-z0-9.-]*$')
 
 
+class SkillList(Lookup):
+    pass
+
+
+class SkillLookup(Lookup):
+    name: str = Field(min_length=1, max_length=80, pattern=r'^[A-Za-z0-9][A-Za-z0-9_.-]*$')
+    file: str | None = Field(default=None, max_length=200, pattern=r'^[A-Za-z0-9_./-]+$')
+
+
 class DailyLookup(Lookup):
     date: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
 
@@ -77,6 +89,7 @@ async def research_user(request: Request):
         raise HTTPException(401, 'Research sign-in required', headers=challenge) from exc
     if SCOPE not in str(claims.get('scope', '')).split():
         raise HTTPException(403, 'Research scope required', headers=challenge)
+    return claims
 
 
 @router.get('/.well-known/oauth-protected-resource', include_in_schema=False)
@@ -134,6 +147,25 @@ def lookup_benchmark(arguments: BenchmarkLookup):
     }
 
 
+def list_skills(_arguments: SkillList):
+    skills = get_shared_skills_db().list()
+    return {'status': 'found' if skills else 'not_found', 'skills': skills}
+
+
+def get_skill(arguments: SkillLookup):
+    skill = get_shared_skills_db().get(arguments.name)
+    if skill is None:
+        return {'status': 'not_found', 'name': arguments.name}
+    if arguments.file:
+        text = skill['files'].get(arguments.file)
+        if text is None:
+            return {'status': 'not_found', 'name': arguments.name, 'file': arguments.file,
+                    'files': sorted(skill['files'])}
+        return {'status': 'found', 'name': arguments.name, 'file': arguments.file, 'content': text}
+    return {'status': 'found', 'name': skill['name'], 'description': skill['description'],
+            'content': skill['content'], 'files': sorted(skill['files']), 'updatedAt': skill['updatedAt']}
+
+
 def lookup_daily(arguments: DailyLookup):
     rows = get_daily_maya_db().published(day=arguments.date, limit=1)
     if not rows:
@@ -185,6 +217,29 @@ async def no_stream():
     return Response(status_code=405, headers={'Allow': 'POST'})
 
 
-@router.post('/mcp', include_in_schema=False, dependencies=[Depends(research_user)])
-async def mcp(request: Request):
+SKILL_TOOLS = [Tool(
+    name='list_skills',
+    description="List the owner's shared TY Multiverse skills (name, description, extra files).",
+    model=SkillList,
+    handler=list_skills,
+    usage='Call without arguments.',
+    unavailable='Shared skills are temporarily unavailable.',
+), Tool(
+    name='get_skill',
+    description="Read a shared skill's SKILL.md instructions, or one of its extra files with `file`.",
+    model=SkillLookup,
+    handler=get_skill,
+    usage='Use a skill name from list_skills, and optionally a file path it lists.',
+    unavailable='Shared skills are temporarily unavailable.',
+    narrow='Read the extra files one at a time with the file argument.',
+    max_output_bytes=120000,
+)]
+skills_server = McpServer(server.name, server.version, [*server.tools.values(), *SKILL_TOOLS], max_body=MAX_BODY)
+
+
+@router.post('/mcp', include_in_schema=False)
+async def mcp(request: Request, claims: dict = Depends(research_user)):
+    # Same endpoint and token; users holding the skills role also get the skills tools.
+    if SKILLS_ROLE in claims.get('_roles', []):
+        return await skills_server.handle(request)
     return await server.handle(request)

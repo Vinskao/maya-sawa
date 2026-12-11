@@ -231,6 +231,8 @@ class Config:
     QA_UNLIMITED_USERNAMES = os.getenv("QA_UNLIMITED_USERNAMES", "chiaki")
     # Sign-in -> character the AI treats the user as, "login:Name,login2:Name2" (people/relationship_context.py)
     QA_USER_CHARACTERS = os.getenv("QA_USER_CHARACTERS", "")
+    # ty-research-mcp client role that unlocks the shared skills tools on the research MCP (docs/SKILLS_MCP.md)
+    SKILLS_MCP_ROLE = os.getenv("SKILLS_MCP_ROLE", "skills-reader")
     # QA chat model: Gemini through its OpenAI-compatible endpoint when the key is set, else the OpenAI model in constants.json
     QA_LLM_PROVIDER = os.getenv("QA_LLM_PROVIDER", "gemini")
     QA_GEMINI_MODEL = os.getenv("QA_GEMINI_MODEL", "gemini-flash-lite-latest")
