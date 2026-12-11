@@ -860,6 +860,18 @@ def _today_taipei():
     return datetime.now(ZoneInfo("Asia/Taipei")).date()
 
 
+@router.get("/dashboard/trend-turn", **public_data("台股多空轉折：年線、均線、量價、外資、融資條件與關鍵點位", "行情與標的"))
+async def get_trend_turn():
+    """Bull/bear turning-point conditions for the TAIEX, each judged 偏空/偏多/中性, with the average levels that
+    decide them. docs/TREND_TURN.md"""
+    from ..services import trend_turn
+    try:
+        return await asyncio.to_thread(trend_turn.load, _today_taipei())
+    except Exception as exc:
+        logger.exception("Trend turn unavailable")
+        raise HTTPException(status_code=503, detail="Trend turn data unavailable") from exc
+
+
 @router.get("/dashboard/institutional-total", **public_data("三大法人現貨買賣超（全市場，證交所）", "行情與標的"))
 async def get_institutional_total(days: int = 30):
     """Market-wide net buying/selling of foreign, trust and dealer in the cash market (TWD), oldest first, with the
