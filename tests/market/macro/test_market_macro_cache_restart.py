@@ -98,3 +98,21 @@ def test_store_keeps_one_row_per_series_and_drops_entries_older_than_the_fallbac
     loaded = database.load_cached_series(max_age_days=30)
     assert [item["code"] for item in loaded] == ["TW_CPI"]
     assert loaded[0]["history"] == [{"period": "2026-10", "value": "2.0"}]
+def test_snapshot_cache_separates_history_windows_and_reuses_each(monkeypatch):
+    import asyncio
+    from maya_sawa.services import market_macro
+
+    calls = []
+
+    def snapshot(months):
+        calls.append(months)
+        return {"months": months}
+
+    monkeypatch.setattr(market_macro.market_macro_db, "snapshot", snapshot)
+    service = market_macro.MarketMacroService()
+
+    async def request_windows():
+        return [await service.get(months) for months in (12, 60, 12, 60)]
+
+    assert [payload["months"] for payload in asyncio.run(request_windows())] == [12, 60, 12, 60]
+    assert calls == [12, 60]

@@ -1,6 +1,5 @@
 import asyncio
 import json
-import hashlib
 import logging
 import os
 import platform
@@ -184,16 +183,18 @@ class ShioajiMarketService:
         """Never hits the broker (the background refresh owns that). Each instrument gets the best price on hand:
         live Redis cache -> last saved snapshot in PostgreSQL -> last stored daily close. `quoteSource` says which.
         """
-        cache_id = hashlib.sha256(json.dumps(instruments, sort_keys=True).encode()).hexdigest()[:20]
+        requested = {(item.get("productType"), str(item.get("code", "")).upper()) for item in instruments}
+        if not requested:
+            return []
         found: dict[tuple[str, str], dict[str, Any]] = {}
 
         def add(rows: list[dict[str, Any]] | None, source: str) -> None:
             for row in rows or []:
                 key = (str(row.get("productType")), str(row.get("symbol", "")).upper())
-                if key not in found and _has_price(row):
+                if key in requested and key not in found and _has_price(row):
                     found[key] = {**row, "quoteSource": source}
         try:
-            add(await asyncio.to_thread(self._read_cached_payload, f"DASHBOARD_QUOTES_V2_{cache_id}"), "live")
+            add(await asyncio.to_thread(self._read_cached_payload, "DASHBOARD_QUOTES_V3"), "live")
         except redis.RedisError:
             logger.warning("Market quote cache unavailable; serving last PostgreSQL snapshot")
 
@@ -310,18 +311,17 @@ class ShioajiMarketService:
                     if _has_price(row) and key[1]:
                         unique_rows[key] = row
                 valid_rows = list(unique_rows.values())
+                if valid_rows:
+                    try:
+                        await asyncio.to_thread(self._write_cached_payload, "DASHBOARD_QUOTES_V3", valid_rows, 300)
+                    except redis.RedisError:
+                        logger.warning("Market quote cache write unavailable; persisting PostgreSQL snapshot")
+                    await asyncio.to_thread(market_fundamentals_db.save_quote_snapshots, valid_rows)
                 try:  # intraday ±5% / pullback alerts to Telegram (docs/INTRADAY_ALERTS.md); never blocks the refresh
                     from .intraday_alerts import intraday_alert_monitor
                     await intraday_alert_monitor.check(valid_rows)
                 except Exception:
                     logger.exception("Intraday alert check failed (non-fatal)")
-                await asyncio.to_thread(market_fundamentals_db.save_quote_snapshots, valid_rows)
-                cache_id = hashlib.sha256(json.dumps(selected, sort_keys=True).encode()).hexdigest()[:20]
-                await asyncio.to_thread(self._write_cached_payload, f"DASHBOARD_QUOTES_V2_{cache_id}", rows, 300)
-                if stock_selection:
-                    stock_cache_id = hashlib.sha256(json.dumps(stock_selection, sort_keys=True).encode()).hexdigest()[:20]
-                    await asyncio.to_thread(self._write_cached_payload,
-                                            f"DASHBOARD_QUOTES_V2_{stock_cache_id}", stock_rows, 300)
             try:  # Japanese holdings and this week's trades: Yahoo quotes, polled by the alert monitor (docs/INTRADAY_ALERTS.md)
                 from .intraday_alerts import intraday_alert_monitor
                 await intraday_alert_monitor.check_japan(list({item.get("code", "").upper(): item for item in japan}.values()))

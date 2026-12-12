@@ -929,7 +929,8 @@ class MarketMacroService:
     def __init__(self):
         self._task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
-        self._cache: tuple[float, dict] | None = None
+        self._cache: dict[int, tuple[float, dict]] = {}
+        self._snapshot_locks = {months: asyncio.Lock() for months in (12, 24, 60)}
         self._sync_lock = threading.Lock()
 
     def _cache_free_series(self, rows: list[dict], definitions: dict, source: str, source_url: str,
@@ -956,7 +957,7 @@ class MarketMacroService:
             market_macro_db.save_cached_series(entries)
         except Exception:
             logger.warning("Unable to save the restart copy of %s macro series", source)
-        self._cache = None
+        self._cache = {}
         return sum(len(items) for items in grouped.values())
 
     def restore_free_series_cache(self) -> int:
@@ -974,7 +975,7 @@ class MarketMacroService:
             _macro_local_cache.set(f"series:{entry['code']}", entry, max(1, int(FREE_SERIES_FALLBACK_SECONDS - age)))
             restored += 1
         if restored:
-            self._cache = None
+            self._cache = {}
         return restored
 
     async def start(self):
@@ -1064,7 +1065,7 @@ class MarketMacroService:
             except Exception as exc:
                 logger.warning("Consensus calendar refresh failed: %s", str(exc)[:80]); _record_run("FinanceCalendar", "error", detail=str(exc))
             market_macro_db.cleanup_fetch_runs(90)
-            self._cache = None
+            self._cache = {}
             return output
         finally:
             market_macro_db.release_refresh_lock(database_lock)
@@ -2245,14 +2246,24 @@ class MarketMacroService:
         market_macro_db.finish_source_call(run_id, "success", saved, http_status=status)
         return saved
 
+    async def _database_snapshot(self, months: int) -> dict:
+        lock = self._snapshot_locks.get(months)
+        if lock is None:
+            return await asyncio.to_thread(market_macro_db.snapshot, months)
+        async with lock:
+            cache = self._cache  # an ingestion invalidation replaces this mapping during a pending read
+            cached = cache.get(months)
+            if cached and time.monotonic() - cached[0] < 300:
+                return deepcopy(cached[1])
+            result = await asyncio.to_thread(market_macro_db.snapshot, months)
+            cache[months] = (time.monotonic(), deepcopy(result))
+            return result
+
     async def get(self, history_months: int = 24) -> dict:
-        if self._cache and time.monotonic() - self._cache[0] < 300:
-            result = deepcopy(self._cache[1])
-        else:
-            result = await asyncio.to_thread(market_macro_db.snapshot, min(max(history_months, 12), 60))
-            result["enabled"] = MACRO_ENABLED
-            result["configuration"] = {"BLS": "configured" if BLS_KEY else "missing_key", "FRED": "configured" if FRED_KEY else "missing_key"}
-            self._cache = (time.monotonic(), deepcopy(result))
+        history_months = min(max(history_months, 12), 60)
+        result = await self._database_snapshot(history_months)
+        result["enabled"] = MACRO_ENABLED
+        result["configuration"] = {"BLS": "configured" if BLS_KEY else "missing_key", "FRED": "configured" if FRED_KEY else "missing_key"}
         local_indicators = []
         for code in FREE_CACHE_CODES:
             series = _macro_local_cache.get(f"series:{code}")

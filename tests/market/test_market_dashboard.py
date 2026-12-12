@@ -1,6 +1,27 @@
 from maya_sawa.databases.market_dashboard_db import MarketDashboardDatabase, public_selection_from_portfolio
 
 
+def test_live_quote_cache_serves_subsets_independently_of_row_metadata(monkeypatch):
+    import asyncio
+    from maya_sawa.databases.market_fundamentals_db import market_fundamentals_db
+    from maya_sawa.services.shioaji_market import ShioajiMarketService
+
+    service = ShioajiMarketService.__new__(ShioajiMarketService)
+    saved = [{"symbol": "2330", "productType": "stock", "close": 1450},
+             {"symbol": "2317", "productType": "stock", "close": 200}]
+    monkeypatch.setattr(service, "_read_cached_payload",
+                        lambda key: saved if key == "DASHBOARD_QUOTES_V3" else None)
+
+    def unexpected_fallback(_):
+        raise AssertionError("A matching live quote should not read PostgreSQL")
+
+    monkeypatch.setattr(market_fundamentals_db, "quote_snapshots", unexpected_fallback)
+    result = asyncio.run(service.get_dashboard_quotes([
+        {"code": "2330", "productType": "stock", "market": "TW", "name": "台積電"},
+    ]))
+    assert result == [{**saved[0], "quoteSource": "live"}]
+
+
 def test_selection_uses_stock_market_value_and_absolute_futures_exposure_without_private_fields():
     portfolio = {
         "balanceAvailable": True,
