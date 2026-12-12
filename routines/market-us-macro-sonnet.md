@@ -33,7 +33,11 @@
 - GET https://tymultiverse.cc/maya-sawa/market/dashboard 重新列出所有美國持股，不要沿用舊清單。
 - **美股滾動追蹤清單（2026-12-10 使用者指示）**：GET https://tymultiverse.cc/maya-sawa/market/us-watch 讀 `watching`（強勢股、財報前後自動入列與固定追蹤的 AVGO），每檔都照美國持股同樣流程寫 AI 分析（代碼 `{symbol}-US`，公司定位註明入列原因與預計移出日）。本輪研究發現值得追蹤、但不在清單的美股（例如財報後連日強勢、對台股持股有供應鏈影響），用 curl POST 同網址送 {"symbol","name","reason"(10–300 字，寫證據)}，代理自動加 key；每輪最多 3 檔。清單由系統自動進出，不要為了湊數提名。
 - **固定追蹤非持股（2026-12-10 使用者指示）**：AVGO-US（博通）即使不在 dashboard 持股，也每輪照美國持股同樣流程更新 AI 分析（代碼 AVGO-US，行情用 overseas/AVGO?market=US；IB 無資料時用公司新聞稿與 SEC 8-K 取財報數字，價格標「本站無日線，待確認」，不得用媒體報價當收盤）。分析加一段「台股供應鏈對照」：博通 AI ASIC／網通營收與展望對 3443 創意、2454 聯發科、3081 聯亞、7717 萊德光電等同族群持股是印證還是挑戰，只寫方向與依據，不改那些台股的結論（台股由台股例程依三項規則判斷）。
-- 每檔：讀目前分析 GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/{CODE}-US?productType=stock、研究圖（同網址 productType=research，三項判斷的基準；已有研究圖時本例程不改寫，沒有研究圖時依第 3.3 節建立第一版）、市場資料 GET /maya-sawa/market/dashboard/overseas/{CODE}?market=US。財報用公司 SEC 申報等可驗證來源。
+- **SEC 原文一律經本站讀（2026-12-12）**：雲端環境擋 sec.gov 與公司 IR 網域，不要直接 WebFetch 它們，也不要因此放棄。改用：
+  1. 申報清單 GET https://tymultiverse.cc/maya-sawa/market/dashboard/sec/{CODE}/filings?forms=8-K,10-Q,10-K,4&limit=20 （每筆有 form、filed、accession、items、url 原文、files 檔案清單）。8-K 的 items 含 2.02 就是財報。
+  2. 讀原文 GET https://tymultiverse.cc/maya-sawa/market/dashboard/sec/document?url=<urlencode 後的 url>：一般文件回純文字；url 是某筆的 files（…/index.json）時回檔案清單，從中找 ex99*.htm（新聞稿 Exhibit 99.1）再讀它。
+  3. 引用時附 SEC 原文連結（www.sec.gov/Archives/…）與申報日；這仍是可驗證的官方原文。兩個端點都回 503 才算「SEC 暫時讀不到」，寫明後略過該檔。
+- 每檔：讀目前分析 GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/{CODE}-US?productType=stock、研究圖（同網址 productType=research，三項判斷的基準；已有研究圖時本例程不改寫，沒有研究圖時依第 3.3 節建立第一版）、市場資料 GET /maya-sawa/market/dashboard/overseas/{CODE}?market=US。財報用公司 SEC 申報等可驗證來源（經本站 sec 端點讀，見上一條）。
 - 讀年度 AI 長線格局：GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/AI?productType=outlook（由 benchmark 股東年報定調的當年度主軸 T1、T2…，每條附依據、環節、短線印證指標與反證）。每份分析加一段「長線格局對照」：這檔在 benchmark 圖的哪個環節、對應哪幾條主軸（寫 T 編號），本輪的新資料（月營收、財報、報告主張、價格籌碼）是印證、挑戰還是無關，並寫出依據；觸及某條主軸的「反證」時要明寫。長線格局是背景，不推翻三項判斷規則；分析不得寫入年度格局（只有美股與總經 Opus 班可以寫）。年度格局不存在或讀取失敗時略過這一段，並在最後回報註明。
 - 只有新的交易日、財報、重大訊息或相關研究報告主張比現有分析新時才更新；沿用現有段落結構，數字一律附日期，不編造；引用本輪存完的總經評論版本號。美國休市或沒有新資料就跳過並記錄原因。
 
@@ -59,7 +63,7 @@
 
 消息反應／相對大盤／箱型｜沿用上文，補量比與爆量方向，逐日記到第三個交易日。缺資料時標待確認。
 
-內部人申報｜美股以 https://www.sec.gov/search-filings/edgar-application-programming-interfaces 查 EDGAR 申報並核對 Form 4 原文的普通股買進代碼 P 及附註。台股讀 https://openapi.twse.com.tw/v1/opendata/t187ap11_L 、櫃買 OpenAPI 或 https://mops.twse.com.tw/ 事後申報。只有持股餘額增加就標「持股增加，取得方式未確認」。事前轉讓、員工獎酬與選擇權行使不得標已買進。列身份、成交日、公開日、股數與原文。成交後較晚披露時，市場反應從公開日開始追蹤。查不到標資料不足。
+內部人申報｜美股以本站 sec/{CODE}/filings?forms=4 列出 Form 4，再用 sec/document 讀原文核對的普通股買進代碼 P 及附註。台股讀 https://openapi.twse.com.tw/v1/opendata/t187ap11_L 、櫃買 OpenAPI 或 https://mops.twse.com.tw/ 事後申報。只有持股餘額增加就標「持股增加，取得方式未確認」。事前轉讓、員工獎酬與選擇權行使不得標已買進。列身份、成交日、公開日、股數與原文。成交後較晚披露時，市場反應從公開日開始追蹤。查不到標資料不足。
 
 營收成長連續放緩｜每次分析營收才計算。月營收與季營收各用同頻率年增率，從最新公布期回溯，當期年增率低於前一期算一次，持平或回升歸零。缺期中斷，前一年基期非正或口徑改變標待確認。列最近各期年增率及日期，例如 20%、15%、10% 為連續放緩兩次，營收仍年增。修正值以最新官方數據重算。
 
@@ -88,7 +92,7 @@ body.json = {"model": "Claude Sonnet 5.5（排程：美股與總經）", "conten
 雲端 Default network secret 由代理自動加入，不要查看、輸出或自行設定 key。每份引用都標示出版者、《報告名稱》、發布日期、頁碼及證據截點。方向與目前三項判斷或評等相反時，必須明確寫「維持」或「改變」及理由，並比較報告觀點與最新硬資料。圖表數字未抽出時寫「圖表內容未擷取」，不得推算。報告觀點不可當成已驗證事實。
 
 ## 3.2 公司財報新聞稿（不等 10-Q）
-美國公司公布季報後，SEC 10-Q 常晚幾天到幾週才進本站財報庫（overseas 的 financials 最新季可能還是上一季）。所以每輪對每檔美國持股，用 WebSearch／WebFetch 查是否已發布新一季財報新聞稿：公司投資人關係網站，或 SEC EDGAR 的 8-K Exhibit 99.1。若發布日晚於現有分析的資料截點，就算新財報資料，必須更新該檔分析：營收、營業利益率、EPS、資本支出、下季／全年指引，每個數字附公布日期與原文連結，並標明「公司新聞稿，10-Q 尚未入庫」。數字只能取自公司新聞稿、8-K 或 SEC 申報原文；媒體報導只能用來找到原文，不能當數字來源。下一個財報日也只寫公司公告過的日期。
+美國公司公布季報後，SEC 10-Q 常晚幾天到幾週才進本站財報庫（overseas 的 financials 最新季可能還是上一季）。所以每輪對每檔美國持股，用本站 sec/{CODE}/filings?forms=8-K 找 items 含 2.02 的 8-K，讀它的 Exhibit 99.1 新聞稿（WebSearch 只用來知道有沒有發布）。若發布日晚於現有分析的資料截點，就算新財報資料，必須更新該檔分析：營收、營業利益率、EPS、資本支出、下季／全年指引，每個數字附公布日期與原文連結，並標明「公司新聞稿，10-Q 尚未入庫」。數字只能取自公司新聞稿、8-K 或 SEC 申報原文；媒體報導只能用來找到原文，不能當數字來源。下一個財報日也只寫公司公告過的日期。
 
 
 ## 3.3 沒有研究圖就建立（強制，2026-11-11）

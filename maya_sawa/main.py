@@ -379,6 +379,19 @@ async def _social_metrics_loop():
         await asyncio.sleep(6 * 3600)
 
 
+async def _sec_financials_loop():
+    """U.S. holdings' SEC financials, independent of the IBKR login (services/overseas_financials.py)."""
+    from .services.ibkr_research import ibkr_research_collector
+    from .services.overseas_financials import refresh_us_financials
+    await asyncio.sleep(120)                       # let the pod finish starting
+    while True:
+        try:
+            logger.info("SEC financials refreshed: %s", await refresh_us_financials(ibkr_research_collector))
+        except Exception:
+            logger.exception("SEC financials refresh failed")
+        await asyncio.sleep(6 * 3600)
+
+
 async def _insider_transfer_loop():
     """Insiders' pre-filed transfers: the OpenAPI lists one day at a time, so keep each day's filings (docs/INSIDER_TRANSFERS.md)."""
     if not market_dashboard_db.engine:
@@ -547,6 +560,7 @@ async def _startup_event():
         await _start_market_audio_worker_if_configured()
         asyncio.create_task(_youtube_daily_loop())
         asyncio.create_task(_insider_transfer_loop())
+        asyncio.create_task(_sec_financials_loop())
         asyncio.create_task(_social_metrics_loop())
         asyncio.create_task(linkedin_gmail_loop())
         global _brief_mail_task

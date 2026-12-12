@@ -860,6 +860,33 @@ def _today_taipei():
     return datetime.now(ZoneInfo("Asia/Taipei")).date()
 
 
+@router.get("/dashboard/sec/{code}/filings", **public_data("美股公司近期 SEC 申報清單（8-K、10-Q、10-K、Form 4 等，含原文連結）", "行情與標的"))
+async def get_sec_filings(code: str, forms: str | None = None, limit: int = 20):
+    """Recent EDGAR filings of a U.S. company, read through maya-sawa for clients that cannot reach sec.gov. docs/SEC_READER.md"""
+    from ..services import sec_reader
+    if not re.fullmatch(r"[A-Za-z0-9.\-]{1,10}", code):
+        raise HTTPException(status_code=422, detail="Invalid ticker")
+    wanted = {f.strip().upper() for f in forms.split(",")} & sec_reader.FORMS if forms else None
+    try:
+        return await asyncio.to_thread(sec_reader.recent_filings, code, wanted, limit)
+    except Exception as exc:
+        logger.warning("SEC filings unavailable for %s: %s", code, exc)
+        raise HTTPException(status_code=503, detail="SEC filings unavailable") from exc
+
+
+@router.get("/dashboard/sec/document", **public_data("SEC 申報原文轉純文字（只限 www.sec.gov/Archives/edgar/data）", "行情與標的"))
+async def get_sec_document(url: str):
+    """One SEC archive document as plain text, or a filing's file list for .../index.json. docs/SEC_READER.md"""
+    from ..services import sec_reader
+    if not sec_reader.allowed_document_url(url):
+        raise HTTPException(status_code=422, detail="Only www.sec.gov/Archives/edgar/data documents are allowed")
+    try:
+        return await asyncio.to_thread(sec_reader.document, url)
+    except Exception as exc:
+        logger.warning("SEC document unavailable: %s", exc)
+        raise HTTPException(status_code=503, detail="SEC document unavailable") from exc
+
+
 @router.get("/dashboard/trend-turn", **public_data("台股多空轉折：年線、均線、量價、外資、融資條件與關鍵點位", "行情與標的"))
 async def get_trend_turn():
     """Bull/bear turning-point conditions for the TAIEX, each judged 偏空/偏多/中性, with the average levels that

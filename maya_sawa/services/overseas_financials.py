@@ -173,3 +173,21 @@ async def collect_sec_financials(collector, code, market, conid):
     except Exception as exc:
         await asyncio.to_thread(collector.db.save, code, market, conid, 'financials',
             {'reason': type(exc).__name__, 'sourceUrl': url}, status='unavailable')
+
+
+async def refresh_us_financials(collector, pause: float = 2.0) -> int:
+    """SEC financials for every U.S. holding ever seen through IBKR, without needing IB to be logged in (2026-12-12:
+    the only trigger used to be the IBKR collection, so an IB logout froze every filing). collect_sec_financials still
+    skips holdings fetched within a day. Returns the holdings attempted without an error."""
+    done = 0
+    for code in await asyncio.to_thread(collector.db.market_codes, 'US'):
+        profile = await asyncio.to_thread(collector.db.latest, code, 'US', 'profile')
+        if not profile or not profile.get('conid'):
+            continue
+        try:
+            await collect_sec_financials(collector, code, 'US', profile['conid'])
+            done += 1
+        except Exception:
+            pass
+        await asyncio.sleep(pause)                 # SEC asks for at most 10 requests a second; stay far below
+    return done
