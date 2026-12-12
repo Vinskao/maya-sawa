@@ -13,8 +13,10 @@ CARD_SIZE = (1080, 1350)
 TAIPEI = ZoneInfo('Asia/Taipei')
 FONT_DIR = os.getenv('SOCIAL_CARD_FONT_DIR', '/usr/share/fonts/noto-tc')
 TOKEN = re.compile(r'[A-Za-z0-9.,%+\-/:]+ ?|.', re.S)
+CLOSING = set('，。、；：！？」』）》】,.;:!?)%')
 BG, WHITE, DIM, LINE = (10, 10, 11), (244, 244, 244), (150, 150, 155), (70, 70, 76)  # the black card of the owner's reference image
 MARGIN = 88
+LEADING = 1.45  # line height of wrapped text, as a multiple of the font size
 
 
 def wrap(text, width, measure):
@@ -24,8 +26,14 @@ def wrap(text, width, measure):
         line = ''
         for token in TOKEN.findall(paragraph):
             if line and measure(line + token.rstrip()) > width:
+                carry = ''
+                if token.strip()[:1] in CLOSING:  # take the preceding characters down with the punctuation
+                    cut = len(line) - 1
+                    while cut > 0 and line[cut] in CLOSING:
+                        cut -= 1
+                    line, carry = line[:cut], line[cut:]
                 lines.append(line)
-                line = token.lstrip() if token.strip() else ''
+                line = carry + token if carry else (token.lstrip() if token.strip() else '')
             else:
                 line += token
         lines.append(line)
@@ -75,7 +83,26 @@ def parse_card(source):
             'tags': tags, 'close': close}
 
 
-@lru_cache(maxsize=8)
+def fit_lines(text, max_size, min_size, width, height, measure):
+    """(size, lines) for text that must stay in a width × height box: one line when it fits, else wrapped at the
+    largest size whose lines fit the height; at min_size the overflow is cut with an ellipsis."""
+    if measure(text, max_size) <= width:
+        return max_size, [text]
+    size = max_size
+    while True:
+        lines = [line.rstrip() for line in wrap(text, width, lambda line: measure(line, size))]
+        room = max(1, int(height // (size * LEADING)))
+        if len(lines) <= room:
+            return size, lines
+        if size <= min_size:
+            last = lines[room - 1]
+            while last and measure(last + '…', size) > width:
+                last = last[:-1]
+            return size, lines[:room - 1] + [last + '…']
+        size -= 2
+
+
+@lru_cache(maxsize=32)
 def _font(weight, size):
     path = os.path.join(FONT_DIR, f'NotoSansTC-{weight}.otf')
     if os.path.exists(path):
@@ -108,8 +135,6 @@ def render_card(source):
     draw = ImageDraw.Draw(image)
     width = CARD_SIZE[0] - 2 * MARGIN
     sizes = card_font_sizes(card, lambda text, size: draw.textlength(text, font=_font('Bold', size)))
-    sizes['tags'] = fit_size(card['tags'].replace(' · ', '  ·  '), 38, 22, width,
-                             lambda text, size: draw.textlength(text, font=_font('Regular', size)))
     sizes['close'] = fit_size(card['close'], 48, 26, width,
                               lambda text, size: draw.textlength(text, font=_font('Regular', size)))
     draw.rounded_rectangle([40, 40, CARD_SIZE[0] - 40, CARD_SIZE[1] - 40], radius=28, outline=LINE, width=3)
@@ -120,11 +145,29 @@ def render_card(source):
     headline = f"{card['code']}    {card['name']}".rstrip()
     draw.text((left, 276), headline, font=_font('Bold', sizes['headline']), fill=WHITE)
     draw.text((left, 400), f"DATA AS OF {card['asOf']}", font=_font('Regular', 30), fill=DIM)
-    draw.text((left, 480), card['verdict'] or '—', font=_font('Bold', sizes['verdict']), fill=WHITE)
-    draw.text((left, 690), card['tags'].replace(' · ', '  ·  '), font=_font('Regular', sizes['tags']), fill=DIM)
-    draw.line([left, 790, left + width, 790], fill=LINE, width=2)
+    # A stock verdict is a few characters; a macro one is a whole sentence, so both blocks wrap and push what follows down.
+    verdict = card['verdict'] or '—'
+    if draw.textlength(verdict, font=_font('Bold', sizes['verdict'])) <= width:
+        draw.text((left, 480), verdict, font=_font('Bold', sizes['verdict']), fill=WHITE)
+        bottom = 480 + sizes['verdict'] * LEADING
+    else:
+        size, lines = fit_lines(verdict, 64, 38, width, 330,
+                                lambda text, size: draw.textlength(text, font=_font('Bold', size)))
+        for index, line in enumerate(lines):
+            draw.text((left, 480 + index * size * LEADING), line, font=_font('Bold', size), fill=WHITE)
+        bottom = 480 + len(lines) * size * LEADING
+    top = max(690, bottom + 24)
+    if card['tags']:
+        size, lines = fit_lines(card['tags'].replace(' · ', '  ·  '), 38, 28, width, 1050 - top,
+                                lambda text, size: draw.textlength(text, font=_font('Regular', size)))
+        for index, line in enumerate(lines):
+            draw.text((left, top + index * size * LEADING), line, font=_font('Regular', size), fill=DIM)
+        top += len(lines) * size * LEADING
+    rule = max(790, top + 24)
+    if card['close'] or rule <= 1050:
+        draw.line([left, min(rule, 1060), left + width, min(rule, 1060)], fill=LINE, width=2)
     if card['close']:
-        draw.text((left, 830), card['close'], font=_font('Regular', sizes['close']), fill=WHITE)
+        draw.text((left, min(rule, 960) + 40), card['close'], font=_font('Regular', sizes['close']), fill=WHITE)
     draw.text((left, 1090), '完整研究與資料來源', font=_font('Regular', 32), fill=DIM)
     draw.text((left, 1146), FOOTER_URL, font=_font('Regular', 38), fill=WHITE)
     draw.text((left, 1236), 'TY MARKET LAB · TY MULTIVERSE', font=_font('Regular', 26), fill=DIM)

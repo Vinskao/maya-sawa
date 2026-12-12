@@ -30,6 +30,8 @@ Metricool connector could only schedule posts and never return a verified post U
   reference image): ticker + name, `DATA AS OF`, verdict (e.g. 買（維持）), the three tags, the close, `tymultiverse.cc`.
   The fields are read from the analysis text by `card.parse_card` (`【結論】`/`結論：`, `資料截點：本站`, `M/D 收 X（±Y%）`);
   missing fields stay empty and the card still renders. Facebook gets a photo post (`/photos`, text as caption),
+  A macro verdict is a whole sentence: verdict and tags wrap inside the margins (`card.fit_lines`, no line starts with closing
+  punctuation) and push the rest down; text past the space left is cut with `…` (2026-12-12).
   Instagram a single image, Threads an `IMAGE` post. The card is served publicly at
   `/maya-sawa/market/publishing/cards/{stock|macro}/{code}/{revision}.png` (current revision only, else 404).
 - **Research diagrams as extra images (2026-11-02):** a stock's current `research` record holds Mermaid flowcharts (supply

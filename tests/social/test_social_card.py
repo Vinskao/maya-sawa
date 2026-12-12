@@ -83,3 +83,31 @@ def test_card_text_sizes_all_fit_inside_the_margins_for_the_longest_real_verdict
     assert cjk(f"{card['code']}    {card['name']}", sizes['headline']) <= width
     assert cjk(card['tags'].replace(' · ', '  ·  '), sizes['tags']) <= width
     assert cjk(card['close'], sizes['close']) <= width
+
+
+def test_long_macro_verdict_and_tags_wrap_inside_the_card(monkeypatch):
+    """2026-12-12 production: a sentence-long macro verdict and its follow-up ran off the right edge."""
+    from PIL import ImageDraw
+    from maya_sawa.services.social.card import MARGIN
+    drawn = []
+    original = ImageDraw.ImageDraw.text
+
+    def record(self, xy, text, *args, **kwargs):
+        drawn.append((text, self.textbbox(xy, text, font=kwargs.get('font'))))
+        return original(self, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, 'text', record)
+    content = ('結論：台股科技股總經環境維持「中性」，但風險端比上一版升高、利率評價逆風尚未解除。'
+               + '需求端：五大雲端業者 2026Q3 資本支出 230.42 億美元、營運現金流 198.6 億、' * 8)
+    render_card({'productType': 'macro', 'code': 'US', 'revision': 29,
+                 'updatedAt': '2026-12-12T10:00:00+00:00', 'content': content})
+    assert [(text, box[2]) for text, box in drawn if box[2] > CARD_SIZE[0] - MARGIN] == []
+    footer_top = next(box[1] for text, box in drawn if text == '完整研究與資料來源')
+    body = [box for text, box in drawn if '台股' in text or '需求端' in text or '資本支出' in text]
+    assert body and max(box[3] for box in body) < footer_top
+    assert ''.join(t for t, _ in drawn).count('解除') == 1  # the whole verdict sentence is on the card
+
+
+def test_wrap_never_starts_a_line_with_closing_punctuation():
+    assert wrap('維持「中性」，但', 6, len) == ['維持「中', '性」，但']
+    assert wrap('升高。', 2, len) == ['升', '高。']
