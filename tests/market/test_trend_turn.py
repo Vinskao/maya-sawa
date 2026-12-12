@@ -63,7 +63,7 @@ def test_endpoint_returns_the_evaluation(monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from maya_sawa.api import market
-    monkeypatch.setattr(tt, "load", lambda today: {"state": "bear", "signals": [], "levels": None})
+    monkeypatch.setattr(tt, "load", lambda today, night=None: {"state": "bear", "signals": [], "levels": None})
     app = FastAPI(); app.include_router(market.router)
     body = TestClient(app).get("/market/dashboard/trend-turn").json()
     assert body["state"] == "bear"
@@ -84,3 +84,14 @@ def test_alignment_per_market():
     mixed = tt.alignment(_series([100 + i for i in range(250)] + [300] * 10))  # dropped below 20/60 but above 240
     assert mixed["side"] == "neutral"
     assert tt.alignment(_series([1] * 100)) is None
+
+
+def test_night_session_is_shown_only_when_it_follows_the_last_close():
+    levels = {"date": "2026-12-11", "averages": {"5": {"label": "週線", "level": 38438},
+                                                  "60": {"label": "季線", "level": 36000}}}
+    quote = {"timestamp": "2026-12-12T04:59:55+08:00", "close": 37301.0, "changePercent": 2.13}
+    assert tt.night_session(quote, levels) == {"price": 37301.0, "pct": 2.13, "time": "2026-12-12T04:59",
+                                               "above": ["季線"], "below": ["週線"]}
+    assert tt.night_session(dict(quote, timestamp="2026-12-11T13:44:00+08:00"), levels) is None  # day session
+    assert tt.night_session(dict(quote, timestamp="2026-12-11T04:59:00+08:00"), levels) is None  # the night before
+    assert tt.night_session(None, levels) is None and tt.night_session(quote, None) is None

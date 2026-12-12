@@ -7,8 +7,10 @@ the count of stocks above their averages are not judged.
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
+TAIPEI = ZoneInfo("Asia/Taipei")
 AVERAGES = {5: "週線", 20: "月線", 60: "季線", 120: "半年線", 240: "年線"}
 FUTURES_SHORT_ALERT = 10_000      # foreign net short beyond this many TXF contracts is a bear condition
 FUTURES_COVER_RATIO = 0.2         # net short shrinking by this share over 5 sessions counts as short covering
@@ -174,7 +176,24 @@ def evaluate(taiex: dict[str, float], turnover: dict[str, float], margin: dict[s
             "verdictCount": VERDICT_COUNT}
 
 
-def load(today: date) -> dict:
+def night_session(quote: dict | None, levels: dict | None) -> dict | None:
+    """The TAIEX futures night session that followed the last index close, shown beside the card. It is a futures
+    price, so it is compared with the averages for reference only and never changes a condition."""
+    try:
+        stamp = datetime.fromisoformat(str(quote["timestamp"])).astimezone(TAIPEI)
+        price, pct = float(quote["close"]), float(quote["changePercent"])
+        close_day = date.fromisoformat(levels["date"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if 5 <= stamp.hour < 15 or stamp <= datetime(close_day.year, close_day.month, close_day.day, 15, tzinfo=TAIPEI):
+        return None
+    averages = levels["averages"].values()
+    return {"price": price, "pct": pct, "time": stamp.strftime("%Y-%m-%dT%H:%M"),
+            "above": [a["label"] for a in averages if price >= a["level"]],
+            "below": [a["label"] for a in averages if price < a["level"]]}
+
+
+def load(today: date, night_quote: dict | None = None) -> dict:
     """Read the stored series and flows, then evaluate."""
     from . import foreign_flow, institutional_total
     from .market_macro import _macro_local_cache
@@ -191,5 +210,6 @@ def load(today: date) -> dict:
     result = evaluate(series("TW_TAIEX"), series("TW_MARKET_TURNOVER"), series("TW_MARGIN_BALANCE"),
                       institutional_total.recent_points(today, 14), foreign_flow.recent_points(today, 21))
     result["markets"] = markets
+    result["night"] = night_session(night_quote, result.get("levels"))
     result["missing"] = ["個股廣度（站上均線家數）", "K 線型態（跳空、上影線）"]
     return result

@@ -893,7 +893,11 @@ async def get_trend_turn():
     decide them. docs/TREND_TURN.md"""
     from ..services import trend_turn
     try:
-        return await asyncio.to_thread(trend_turn.load, _today_taipei())
+        txf = await shioaji_market_service.get_taiex_futures_quote()
+    except Exception:
+        txf = None
+    try:
+        return await asyncio.to_thread(trend_turn.load, _today_taipei(), txf)
     except Exception as exc:
         logger.exception("Trend turn unavailable")
         raise HTTPException(status_code=503, detail="Trend turn data unavailable") from exc
