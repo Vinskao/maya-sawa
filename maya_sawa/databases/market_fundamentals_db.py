@@ -52,6 +52,17 @@ class MarketQuoteSnapshot(Base):
     observed_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class MarketQuoteObservation(Base):
+    __tablename__ = "maya_sawa_market_quote_observation"
+    __table_args__ = (UniqueConstraint("product_type", "code", "observed_at",
+                                      name="uq_market_quote_observation_identity"),)
+    id = Column(Id, primary_key=True, autoincrement=True)
+    product_type = Column(Text, nullable=False)
+    code = Column(Text, nullable=False)
+    observed_at = Column(DateTime(timezone=True), nullable=False)
+    payload = Column(Text, nullable=False)
+
+
 class FinMindCheckpoint(Base):
     __tablename__ = "maya_sawa_finmind_checkpoint"
     __table_args__ = (UniqueConstraint("dataset", "code", name="uq_finmind_checkpoint_identity"),)
@@ -93,11 +104,13 @@ class MarketFundamentalsDatabase:
     def __init__(self) -> None:
         self.engine = None
         self.sessions = None
+        self.quote_storage_ready = False
         if Config.DB_CONNECTION_STRING:
             self.engine = create_engine(Config.DB_CONNECTION_STRING, poolclass=pool.QueuePool, pool_size=1, max_overflow=2)
             self.sessions = sessionmaker(bind=self.engine)
             try:
                 Base.metadata.create_all(self.engine)
+                self.quote_storage_ready = True
             except Exception:
                 logger.exception("Market fundamentals schema initialization failed")
 
@@ -208,15 +221,35 @@ class MarketFundamentalsDatabase:
                     checkpoint.status = status
 
     def save_quote_snapshots(self, rows: list[dict]) -> None:
-        if not self.sessions or not rows:
+        if not rows:
             return
+        if not self.sessions:
+            raise RuntimeError("Quote storage unavailable")
         now = datetime.now(timezone.utc)
-        values = [{"product_type": str(row["productType"]), "code": str(row["symbol"]).upper(),
-                   "payload": json.dumps(row, ensure_ascii=False), "observed_at": now} for row in rows]
+        observations, latest = {}, {}
+        for row in rows:
+            payload = dict(row)
+            kind, code = str(payload["productType"]), str(payload["symbol"]).upper()
+            alias = payload.pop("snapshotKey", None)
+            try:
+                observed_at = datetime.fromisoformat(payload["fetchedAt"]).astimezone(timezone.utc)
+            except (KeyError, TypeError, ValueError):
+                observed_at = now
+            value = {"product_type": kind, "code": code, "payload": json.dumps(payload, ensure_ascii=False),
+                     "observed_at": observed_at}
+            observations[(kind, code, observed_at)] = value
+            for key in {code, alias} - {None}:
+                prior = latest.get((kind, key))
+                if prior is None or prior["observed_at"] <= observed_at:
+                    latest[(kind, key)] = {**value, "code": key}
         with self.sessions.begin() as session:
-            statement = insert(MarketQuoteSnapshot).values(values)
-            session.execute(statement.on_conflict_do_update(constraint="uq_market_quote_snapshot_identity",
-                set_={"payload": statement.excluded.payload, "observed_at": statement.excluded.observed_at}))
+            insert_quote = sqlite.insert if session.get_bind().dialect.name == "sqlite" else insert
+            history = insert_quote(MarketQuoteObservation).values(list(observations.values()))
+            session.execute(history.on_conflict_do_nothing(index_elements=["product_type", "code", "observed_at"]))
+            statement = insert_quote(MarketQuoteSnapshot).values(list(latest.values()))
+            session.execute(statement.on_conflict_do_update(index_elements=["product_type", "code"],
+                set_={"payload": statement.excluded.payload, "observed_at": statement.excluded.observed_at},
+                where=statement.excluded.observed_at >= MarketQuoteSnapshot.observed_at))
 
     def quote_snapshots(self, instruments: list[dict]) -> list[dict]:
         if not self.sessions or not instruments:

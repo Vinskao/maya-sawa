@@ -2,8 +2,11 @@
 
 ```mermaid
 flowchart LR
-  A[Shioaji 背景刷新] --> R[Redis 台股報價快照 300 秒]
-  A --> P[PostgreSQL 報價快照]
+  E{已啟用採集且資料庫就緒} -->|是，距上次至少 15 分鐘| A[Shioaji 一次批次取價]
+  A --> P[PostgreSQL 報價歷史與最新快照]
+  P -->|提交成功| R[Redis 台股報價快照]
+  P -->|暫時寫入失敗| S[保留批次重試入庫]
+  S --> P
   Q[首頁、事件、籌碼摘要] --> R
   R -->|依類型及代號找不到| P
   P -->|沒有可用快照| D[已入庫日線收盤]
@@ -17,3 +20,5 @@ flowchart LR
 1. 先用刷新端的台股快照及帶市場、名稱欄位的持股子集重現 Redis 未命中。舊鍵對完整清單雜湊，清單次序、欄位及成員都會影響命中。刷新端將去重後的有效行情整批存入新鍵，讀取端以交易類型和代號取交集。Redis 失敗時仍可讀 PostgreSQL。
 2. 用 12、60、12、60 月交錯讀取重現總經混用視窗。常用區間使用獨立快取和鎖，其他有效區間直接讀資料庫。匯入清除快取時使用新映射，避免進行中的舊查詢把結果寫回新快取。
 3. 既有背景刷新、PostgreSQL 與憑證沿用部署設定。滾動部署後第一輪刷新會填入新 Redis 鍵，舊鍵依原 TTL 到期。測試入口為 `poetry run python -m pytest tests/market/test_market_dashboard.py tests/market/macro tests/integrations/test_shioaji_search_ranking.py -q`。正式快取命中率與回應時間須在部署後量測。
+4. **Shioaji 配額與歷史入庫（2026-12-13）。** 部署預設 `SHIOAJI_QUOTE_POLL_ENABLED=false`。首頁繼續讀保存的報價。每小時同步帳戶及配額用量的流程仍獨立運作。確認配額允許後，可對單一採集副本啟用報價收集；`SHIOAJI_QUOTE_CACHE_SECONDS` 最低 900 秒。台指期、微型台積電期貨、台股選擇與期貨現股標的一次取價，失敗後不立即重打券商。每筆有效觀測依真實合約／股票代號與採集時間寫入 `maya_sawa_market_quote_observation`，並更新最新快照表。台指期常用別名繼續讀對應的真實合約。PostgreSQL 提交成功才更新 Redis。暫時寫入失敗會先重試同一批，程序重啟後只保留已提交的資料。
+5. 先測停用時零報價請求、同一批只取一次重複標的、歷史重送不重複以及冷讀不退回較舊觀測。測試也驗證 PostgreSQL 失敗時重試同一批且不消耗第二次報價。執行 `poetry run python -m pytest tests/integrations/test_shioaji_market.py tests/integrations/test_shioaji_search_ranking.py tests/market/test_market_dashboard.py tests/market/portfolio/test_taiwan_portfolio_history.py tests/market/test_volume_alerts.py -q`。既有資料只保存過最後快照，原本已被覆蓋的觀測無法事後從該表補回。

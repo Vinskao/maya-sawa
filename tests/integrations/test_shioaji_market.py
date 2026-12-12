@@ -1,12 +1,88 @@
 import asyncio
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 from maya_sawa.services.shioaji_market import (
     ReadOnlyShioajiClient,
     ShioajiCacheUnavailableError,
     ShioajiMarketService,
 )
+
+
+def test_quote_collection_is_opt_in(monkeypatch):
+    monkeypatch.delenv("SHIOAJI_QUOTE_POLL_ENABLED", raising=False)
+    service = ShioajiMarketService()
+    service._run_with_relogin = AsyncMock()
+    asyncio.run(service._refresh_quote_batch([]))
+    service._run_with_relogin.assert_not_called()
+
+
+def test_one_quote_request_includes_fixed_futures_and_cash_underlying_once(monkeypatch):
+    stock = SimpleNamespace(code="2330")
+    txf = SimpleNamespace(code="TXFA6", underlying_kind="I")
+    qff = SimpleNamespace(code="QFFA6", underlying_kind="S", underlying_code="2330")
+    snapshots = Mock(side_effect=lambda contracts: [
+        SimpleNamespace(close=100, open=100, high=100, low=100, total_volume=1, ts=None)
+        for _ in contracts
+    ])
+    api = SimpleNamespace(Contracts=SimpleNamespace(Stocks={"2330": stock}, Futures=[txf, qff]), snapshots=snapshots)
+    monkeypatch.setattr(ShioajiMarketService, "_nearest_txf_contract", lambda api: txf)
+    monkeypatch.setattr(ShioajiMarketService, "_mini_tsmc_contract", lambda api: qff)
+    rows = ShioajiMarketService._fetch_dashboard_quotes(api, [
+        {"code": "2330", "productType": "stock"}, {"code": "QFFA6", "productType": "futures"},
+    ])
+    snapshots.assert_called_once()
+    assert sorted(contract.code for contract in snapshots.call_args.args[0]) == ["2330", "QFFA6", "TXFA6"]
+    assert {row["symbol"] for row in rows} == {"2330", "QFFA6", "TXFA6"}
+    assert {row["snapshotKey"] for row in rows if "snapshotKey" in row} == {"TXF", "QFFR1"}
+
+
+def test_quote_history_keeps_each_observation_and_cold_reads_latest():
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import sessionmaker
+    from maya_sawa.databases import market_fundamentals_db as module
+
+    db = module.MarketFundamentalsDatabase.__new__(module.MarketFundamentalsDatabase)
+    engine = create_engine("sqlite://")
+    db.sessions = sessionmaker(bind=engine)
+    module.Base.metadata.create_all(engine)
+    first = {"productType": "futures", "symbol": "TXFA6", "snapshotKey": "TXF", "close": 100,
+             "fetchedAt": "2026-12-11T04:00:00+00:00"}
+    second = {**first, "close": 101, "fetchedAt": "2026-12-11T04:15:00+00:00"}
+    db.save_quote_snapshots([first])
+    db.save_quote_snapshots([second])
+    db.save_quote_snapshots([first])
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM maya_sawa_market_quote_observation")).scalar_one() == 2
+    latest = db.quote_snapshots([{"productType": "futures", "code": "TXF"}])[0]
+    assert latest["symbol"] == "TXFA6"
+    assert latest["close"] == 101
+
+
+def test_retries_db_write_without_spending_another_quote_request(monkeypatch):
+    import pytest
+    from maya_sawa.databases.market_fundamentals_db import market_fundamentals_db
+
+    monkeypatch.setenv("SHIOAJI_QUOTE_POLL_ENABLED", "true")
+    monkeypatch.setattr(market_fundamentals_db, "quote_storage_ready", True)
+    store = Mock(side_effect=[RuntimeError("database unavailable"), None])
+    monkeypatch.setattr(market_fundamentals_db, "save_quote_snapshots", store)
+    service = ShioajiMarketService()
+    row = {"productType": "stock", "symbol": "2330", "close": 1450}
+    service._run_with_relogin = AsyncMock(return_value=[row])
+    service._write_cached_payload = Mock()
+
+    async def collect():
+        with pytest.raises(RuntimeError, match="database unavailable"):
+            await service._refresh_quote_batch([])
+        service._write_cached_payload.assert_not_called()
+        assert await service._refresh_quote_batch([]) == [row]
+        assert await service._refresh_quote_batch([]) == []
+
+    asyncio.run(collect())
+    assert store.call_count == 2
+    service._run_with_relogin.assert_awaited_once()
 
 
 def test_nearest_txf_contract_ignores_expired_contracts():

@@ -149,7 +149,10 @@ class ShioajiMarketService:
         self._login_lock = asyncio.Lock()
         self._request_lock = asyncio.Lock()
         self._refresh_task: asyncio.Task[None] | None = None
-        self._cache_seconds = int(os.getenv("SHIOAJI_QUOTE_CACHE_SECONDS", "60"))
+        self._quote_interval_seconds = max(900, int(os.getenv("SHIOAJI_QUOTE_CACHE_SECONDS", "900")))
+        self._last_quote_attempt = float("-inf")
+        self._last_usage_attempt = float("-inf")
+        self._pending_quotes: list[dict] = []
         self._portfolio_cache_seconds = int(
             os.getenv("SHIOAJI_PORTFOLIO_CACHE_SECONDS", "3600")
         )
@@ -269,54 +272,45 @@ class ShioajiMarketService:
             logger.exception("This week's traded symbols unavailable")
             return []
 
+    async def _refresh_quote_batch(self, selected: list[dict[str, str]]) -> list[dict]:
+        from ..databases.market_fundamentals_db import market_fundamentals_db
+        if not self._pending_quotes:
+            now = time.monotonic()
+            if (os.getenv("SHIOAJI_QUOTE_POLL_ENABLED", "false").lower() != "true"
+                    or not market_fundamentals_db.quote_storage_ready
+                    or now - self._last_quote_attempt < self._quote_interval_seconds):
+                return []
+            self._last_quote_attempt = now
+            rows = await self._run_with_relogin(lambda api: self._fetch_dashboard_quotes(api, selected), retry=False)
+            self._pending_quotes = [row for row in rows if _has_price(row)]
+        valid = self._pending_quotes
+        if not valid:
+            return []
+        await asyncio.to_thread(market_fundamentals_db.save_quote_snapshots, valid)
+        self._pending_quotes = []
+        quotes = [{key: value for key, value in row.items() if key != "snapshotKey"} for row in valid]
+        try:
+            ttl = self._quote_interval_seconds + 60
+            for row, quote in zip(valid, quotes):
+                if alias := row.get("snapshotKey"):
+                    await asyncio.to_thread(self._write_cached_payload, alias, quote, ttl)
+            await asyncio.to_thread(self._write_cached_payload, "DASHBOARD_QUOTES_V3", quotes, ttl)
+        except redis.RedisError:
+            logger.warning("Market quote Redis write failed; PostgreSQL snapshots are available")
+        return quotes
+
     async def refresh_cache_now(self) -> None:
-        await self._refresh_payload("TXF", self._fetch_txf_quote)
-        await self._refresh_payload("QFFR1", self._fetch_qff_quote)
-        await self._refresh_payload("USAGE", self._fetch_usage_payload)
+        if time.monotonic() - self._last_usage_attempt >= 3600:
+            self._last_usage_attempt = time.monotonic()
+            await self._refresh_payload("USAGE", self._fetch_usage_payload)
         try:
             from ..databases.market_dashboard_db import market_dashboard_db
-            from ..databases.market_fundamentals_db import market_fundamentals_db
             selected = market_dashboard_db.latest_auto().get("positions", []) + market_dashboard_db.custom_symbols() + market_dashboard_db.watch_symbols() + self._traded_this_week()
             japan = [item for item in selected if item.get("productType") == "stock" and str(item.get("market") or "").upper() == "JP"]
             us_holdings = [item for item in selected if item.get("productType") == "stock" and str(item.get("market") or "").upper() == "US"]
             selected = self.quote_selection(selected)  # Shioaji only knows Taiwan contracts; JP/US codes would match the wrong company
-            if selected:
-                rows = await self._run_with_relogin(lambda api: self._fetch_dashboard_quotes(api, selected))
-                # When a holding is a stock future, also snapshot its underlying cash
-                # stock. The chip summary is about the company, so it must use the
-                # Shioaji stock quote rather than a stale TWSE close or futures price.
-                stock_instruments = {
-                    (item.get("productType"), str(item.get("code", "")).upper()): item
-                    for item in selected if item.get("productType") == "stock"
-                }
-                for row in rows:
-                    underlying = str(row.get("underlyingCode") or "").strip()
-                    if row.get("productType") == "futures" and underlying.isdigit() and len(underlying) == 4:
-                        stock_instruments[("stock", underlying)] = {
-                            "code": underlying, "productType": "stock"
-                        }
-                stock_selection = [
-                    {"code": code, "productType": product_type}
-                    for product_type, code in sorted(stock_instruments)
-                ]
-                stock_rows = await self._run_with_relogin(
-                    lambda api: self._fetch_dashboard_quotes(api, stock_selection)
-                ) if stock_selection else []
-                # A selected stock may also be the underlying of a held future.
-                # Collapse those duplicate identities before the PostgreSQL upsert;
-                # the later stock-only snapshot wins for duplicate stock symbols.
-                unique_rows: dict[tuple[str, str], dict[str, Any]] = {}
-                for row in [*rows, *stock_rows]:
-                    key = (str(row.get("productType", "")), str(row.get("symbol", "")).upper())
-                    if _has_price(row) and key[1]:
-                        unique_rows[key] = row
-                valid_rows = list(unique_rows.values())
-                if valid_rows:
-                    try:
-                        await asyncio.to_thread(self._write_cached_payload, "DASHBOARD_QUOTES_V3", valid_rows, 300)
-                    except redis.RedisError:
-                        logger.warning("Market quote cache write unavailable; persisting PostgreSQL snapshot")
-                    await asyncio.to_thread(market_fundamentals_db.save_quote_snapshots, valid_rows)
+            valid_rows = await self._refresh_quote_batch(selected)
+            if valid_rows:
                 try:  # intraday ±5% / pullback alerts to Telegram (docs/INTRADAY_ALERTS.md); never blocks the refresh
                     from .intraday_alerts import intraday_alert_monitor
                     await intraday_alert_monitor.check(valid_rows)
@@ -364,11 +358,11 @@ class ShioajiMarketService:
         while True:
             try:
                 await self.refresh_cache_now()
-                await asyncio.sleep(self._cache_seconds)
+                await asyncio.sleep(60)
             except asyncio.CancelledError:
                 raise
             except Exception:
-                await asyncio.sleep(self._cache_seconds)
+                await asyncio.sleep(60)
                 continue
 
     async def close(self) -> None:
@@ -406,13 +400,6 @@ class ShioajiMarketService:
                                         fixed_quote.get("symbol") if fixed_quote else None)
             except Exception:
                 logger.exception("Failed to record Taiwan portfolio/dashboard history (non-fatal)")
-        elif key in {"TXF", "QFFR1"}:
-            try:
-                from ..databases.market_fundamentals_db import market_fundamentals_db
-                await asyncio.to_thread(market_fundamentals_db.save_quote_snapshots,
-                    [{**payload, "productType": "futures", "symbol": key}])
-            except Exception:
-                logger.exception("Failed to persist fixed futures quote snapshot: %s", key)
         try:
             await asyncio.to_thread(self._write_cached_payload, key, payload)
         except redis.RedisError:
@@ -420,7 +407,7 @@ class ShioajiMarketService:
             return False
         return True
 
-    async def _run_with_relogin(self, operation: Any) -> Any:
+    async def _run_with_relogin(self, operation: Any, *, retry: bool = True) -> Any:
         async with self._request_lock:
             api = await self._get_api()
             try:
@@ -429,6 +416,8 @@ class ShioajiMarketService:
                 # Shioaji sessions can be invalidated by another login using the
                 # same key. Recreate the session once before surfacing the error.
                 await self._reset_api()
+                if not retry:
+                    raise
                 api = await self._get_api()
                 return await asyncio.to_thread(operation, api)
 
@@ -477,42 +466,9 @@ class ShioajiMarketService:
         return ReadOnlyShioajiClient(api, share_unit=sj.Unit.Share)
 
     @staticmethod
-    def _fetch_txf_quote(api: Any) -> dict[str, Any]:
-        contract = ShioajiMarketService._nearest_txf_contract(api)
-        return ShioajiMarketService._snapshot_payload(api, contract)
-
-    @staticmethod
-    def _fetch_qff_quote(api: Any) -> dict[str, Any]:
-        contract = ShioajiMarketService._mini_tsmc_contract(api)
-        return ShioajiMarketService._snapshot_payload(api, contract)
-
-    @staticmethod
-    def _snapshot_payload(api: Any, contract: Any) -> dict[str, Any]:
-        snapshot = api.snapshots([contract])[0]
-
-        close = float(snapshot.close or 0)
-        change = float(getattr(snapshot, "change_price", 0) or 0)
-        change_percent = float(getattr(snapshot, "change_rate", 0) or 0)
-
-        return {
-            "symbol": contract.code,
-            "name": getattr(contract, "name", "臺股期貨"),
-            "deliveryMonth": getattr(contract, "delivery_month", None),
-            "close": close,
-            "open": float(snapshot.open or 0),
-            "high": float(snapshot.high or 0),
-            "low": float(snapshot.low or 0),
-            "change": change,
-            "changePercent": change_percent,
-            "volume": int(snapshot.total_volume or snapshot.volume or 0),
-            "timestamp": ShioajiMarketService._format_timestamp(snapshot.ts),
-            "fetchedAt": datetime.now(timezone.utc).isoformat(),
-            "source": "Sinopac Shioaji",
-        }
-
-    @staticmethod
     def _fetch_dashboard_quotes(api: Any, instruments: list[dict[str, str]]) -> list[dict[str, Any]]:
-        found: list[tuple[dict[str, str], Any]] = []
+        found: dict[tuple[str, str], Any] = {}
+        aliases = {}
         futures = None
         for instrument in instruments:
             code, kind = instrument["code"], instrument["productType"]
@@ -527,14 +483,34 @@ class ShioajiMarketService:
                 contract = next((item for item in futures if str(getattr(item, "code", "")).upper() == code.upper()), None)
                 if contract is None:
                     continue
-            found.append((instrument, contract))
+            found[(kind, str(contract.code).upper())] = contract
+        for alias, resolve in (("TXF", ShioajiMarketService._nearest_txf_contract),
+                               ("QFFR1", ShioajiMarketService._mini_tsmc_contract)):
+            try:
+                contract = resolve(api)
+            except RuntimeError:
+                continue
+            identity = ("futures", str(contract.code).upper())
+            found[identity] = contract
+            aliases[identity] = alias
+        for (kind, _), contract in list(found.items()):
+            if kind != "futures":
+                continue
+            underlying = ShioajiMarketService._stock_underlying_code(contract)
+            if underlying and ("stock", underlying) not in found:
+                try:
+                    found[("stock", underlying)] = api.Contracts.Stocks[underlying]
+                except (KeyError, AttributeError):
+                    continue
         if not found:
             return []
-        snapshots = api.snapshots([contract for _, contract in found])
+        snapshots = api.snapshots(list(found.values()))
         results = []
-        for (instrument, contract), snapshot in zip(found, snapshots):
+        for (identity, contract), snapshot in zip(found.items(), snapshots):
             result = ShioajiMarketService._snapshot_payload_from_snapshot(contract, snapshot)
-            result["productType"] = instrument["productType"]
+            result["productType"] = identity[0]
+            if identity in aliases:
+                result["snapshotKey"] = aliases[identity]
             results.append(result)
         return results
 
