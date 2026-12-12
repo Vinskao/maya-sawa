@@ -111,3 +111,15 @@ def test_long_macro_verdict_and_tags_wrap_inside_the_card(monkeypatch):
 def test_wrap_never_starts_a_line_with_closing_punctuation():
     assert wrap('維持「中性」，但', 6, len) == ['維持「中', '性」，但']
     assert wrap('升高。', 2, len) == ['升', '高。']
+
+
+def test_huatong_card_uses_company_name_and_omits_internal_research_status():
+    source = {'productType': 'stock', 'code': '2313', 'revision': 1,
+              'updatedAt': '2026-11-30T10:00:00+00:00', 'name': '華通',
+              'content': '【結論】中立（維持）\n結論：中立（新建）。循環順風、技術力中性、交貨中性（研究圖 rev 1・本輪首建）'}
+    card = parse_card(source)
+    assert card['name'] == '華通'
+    assert card['verdict'] == '中立'
+    assert card['tags'] == '循環順風 · 技術力中性 · 交貨中性'
+    source['content'] = '【結論】中立 (新建)'
+    assert parse_card(source)['verdict'] == '中立'

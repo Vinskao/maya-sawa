@@ -1,9 +1,24 @@
 """The current public AI analyses that get posted: the same rows /dashboard/analysis serves. Never holdings or reports."""
 from datetime import datetime
+import json
 
 from ...databases.market_ai_analysis_db import market_ai_analysis_db
 
 SOURCE_LIMIT = 30
+
+
+def with_company_name(source):
+    if not source or source['productType'] != 'stock':
+        return source
+    research = market_ai_analysis_db.read('research', source['code']).get('analysis')
+    if not research:
+        return source
+    try:
+        content = json.loads(research['content'])
+    except (TypeError, ValueError):
+        return source
+    name = content.get('name') if isinstance(content, dict) else None
+    return {**source, 'name': name.strip()} if isinstance(name, str) and name.strip() else source
 
 
 def public_sources(since=None, limit=SOURCE_LIMIT):

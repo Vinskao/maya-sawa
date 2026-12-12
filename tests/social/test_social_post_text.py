@@ -15,6 +15,13 @@ def test_macro_post_uses_the_shared_title():
     assert build_post(source('結論：中性', 'macro', 'US'), 'facebook') == '總經評論｜所有個股分析共用\n\n結論：中性'
 
 
+def test_stock_caption_names_the_company_from_research_or_the_analysis_header():
+    current = dict(source('【結論】中立（維持）\n\n【給讀者】華通仍在等待新訂單。', code='2313'), name='華通')
+    legacy = source('【結論】買\n萬潤｜資料截點：本站 2026-10-28', code='6187')
+    assert build_post(current, 'instagram').startswith('2313 華通\n\n【結論】中立（維持）')
+    assert build_post(legacy, 'threads').startswith('6187 萬潤\n\n【結論】買')
+
+
 def test_threads_keeps_the_front_within_500_and_appends_the_site_line():
     content = '2330 分析\n' + '需求強勁，毛利改善。' * 80
     post = build_post(source(content), 'threads')

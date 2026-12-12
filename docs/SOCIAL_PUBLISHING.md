@@ -22,13 +22,15 @@ Metricool connector could only schedule posts and never return a verified post U
   as spam; never-tried backlog first, then retries of failed posts. The catch-up sweep runs every 10 minutes.
   `GET /social/status` returns `coverage` (per latest analysis, the state on each channel, `missing` if not queued yet)
   and `complete` (all published).
-- **Text** (`services/social/post_text.py`): the analysis verbatim. Macro gets the title
-  「總經評論｜所有個股分析共用」; a stock gets its code in front only if the first line lacks it. Over the limit
+- **Text** (`services/social/post_text.py`): the analysis's reader section. Macro gets the title
+  「總經評論｜所有個股分析共用」. Stock captions include the code and company name on the first line. Over the limit
   (Threads 500, Instagram 2,200, Facebook none) the front is kept, cut at a sentence or line end, and
   「更多請至我的網站：https://tymultiverse.cc/」 is appended unless the kept text already links the site.
 - **Image on every platform (2026-11-02):** every post carries the same summary card (1080×1350, black, as in the owner's
   reference image): ticker + name, `DATA AS OF`, verdict (e.g. 買（維持）), the three tags, the close, `tymultiverse.cc`.
   The fields are read from the analysis text by `card.parse_card` (`【結論】`/`結論：`, `資料截點：本站`, `M/D 收 X（±Y%）`);
+  the company name comes from the public research record, then falls back to the legacy analysis header.
+  Stock covers omit the 「（新建）」 verdict suffix and the research revision note.
   missing fields stay empty and the card still renders. Facebook gets a photo post (`/photos`, text as caption),
   A macro verdict is a whole sentence: verdict and tags wrap inside the margins (`card.fit_lines`, no line starts with closing
   punctuation) and push the rest down; text past the space left is cut with `…` (2026-12-12).
@@ -140,6 +142,7 @@ captures (no tokens) after the first real run.
 flowchart LR
     subgraph Source["資料來源（公開）"]
         A[("market_ai_analysis<br/>個股分析 + macro:US")]
+        N[("research<br/>公司名稱")]
     end
     subgraph Maya["maya-sawa（FastAPI，K8s）"]
         W["market_ai_analysis_db.save<br/>新 revision commit 後"] -->|"listener"| G["RunTrigger<br/>30 秒合併、不重疊"]
@@ -149,9 +152,12 @@ flowchart LR
         O -->|"claim（原子）"| P["post_text<br/>各平台字數規則"]
         P --> M["meta.py<br/>Graph / Threads client"]
         C["/cards/{kind}/{code}/{rev}.png<br/>公開文字卡"] -.IG 抓圖.-> M
+        F["補上公司名稱"] --> C
+        F --> P
         R -->|"授權失效 / 結果不明 / IG 未連結"| T["Telegram 通知（每情況一次）"]
     end
     A --> R
+    N --> F
     M --> FB["Facebook 粉專 /feed"]
     M --> IG["Instagram media → media_publish"]
     M --> TH["Threads threads → threads_publish"]
@@ -186,6 +192,7 @@ stateDiagram-v2
 9. **覆蓋率取代基準線（2026-11-02）。** 需求改為「每個標的與總經的最新一篇都要發過」，所以拿掉第一次只記基準線的設計，每輪以全部最新 revision 為準補齊；`coverage()` 先寫測試，再接到 status。
 10. **Token 類型不要假設。** 線上發現存的是 user token；先用真實錯誤回應（#100 nonexisting field）寫失敗測試，再讓 `discover_page` 兩種都吃。
 11. **文件與架構圖同一個 commit。** 見工作區 `AGENTS.md`「新流程／架構要畫圖並記錄方法」。
+12. **封面與貼文共用公開研究紀錄的公司名稱（2026-12-12）。** 兩條入口都透過 `sources.with_company_name` 讀取同代號的公開研究紀錄。沒有名稱時沿用舊版分析標頭，兩處都缺少名稱時顯示代號。以 2313 華通的版型重現問題，再測封面移除建檔註記、貼文標頭補上公司名稱及 PNG 路由取用研究紀錄。用 `poetry run python -m pytest tests/social -q` 驗證，測試不觸發外部發文。
 
 ## 2026-11-12：Meta 封鎖 API 與 Facebook 貼文位置
 

@@ -13,6 +13,7 @@ import json
 
 from ..services.social.card import render_card
 from ..services.social.diagram import diagram_pages, diagram_title, render_diagram_card
+from ..services.social.sources import with_company_name
 
 router = APIRouter(prefix='/market/publishing', tags=['publishing'])
 
@@ -25,7 +26,7 @@ async def card(kind: str, code: str, revision: int):
     current = (await asyncio.to_thread(market_ai_analysis_db.read, kind, code)).get('analysis')
     if not current or current['revision'] != revision:
         raise HTTPException(404, 'No such card')
-    image = await asyncio.to_thread(render_card, current)
+    image = await asyncio.to_thread(lambda: render_card(with_company_name(current)))
     return Response(image, media_type='image/png', headers={'Cache-Control': 'public, max-age=86400'})
 
 

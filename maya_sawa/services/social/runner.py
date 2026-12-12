@@ -345,14 +345,14 @@ def run_now():
     from ...databases.market_dashboard_db import market_dashboard_db
     from .outbox import SocialOutbox
     from .post_text import postable
-    from .sources import public_sources
+    from .sources import public_sources, with_company_name
     outbox = SocialOutbox(market_dashboard_db.engine)
 
     def current(kind, code):
         if kind == 'blog':
             found = [source for source in blog_sources() if source['code'] == code]
             return found[0] if found else None  # unpublished or deleted: the queued post is superseded
-        return market_ai_analysis_db.read(kind, code).get('analysis')
+        return with_company_name(market_ai_analysis_db.read(kind, code).get('analysis'))
 
     def sources(since):
         from ...databases.market_reports_db import market_reports_db

@@ -52,6 +52,22 @@ VERDICT = re.compile(r'結論[：:]\s*([^。\n]+)。?([^\n]*)')
 HEADER_VERDICT = re.compile(r'^【結論】\s*(\S+)')
 AS_OF = re.compile(r'資料截點[：:]\s*本站\s*(\d{4})-(\d{2})-(\d{2})')
 CLOSE = re.compile(r'(\d{1,2}/\d{1,2})\s*收\s*([\d,\.]+)\s*[（(]([+\-−]?[\d\.]+%)[）)]')
+NEW_STATUS = re.compile(r'\s*(?:（新建）|\(新建\))$')
+RESEARCH_NOTE = re.compile(r'\s*[（(]研究[圖图]\s*rev\b[^）)\n]*[）)]', re.I)
+
+
+def company_name(source):
+    if source['productType'] != 'stock':
+        return ''
+    if source.get('name'):
+        return source['name']
+    lines = [line.strip() for line in source['content'].splitlines() if line.strip()]
+    for line in lines[:3]:
+        name, separator, details = line.partition('｜')
+        name = name.removeprefix(source['code'] + ' ').strip()
+        if separator and not name.startswith('【') and details.lstrip().startswith(('資料截點：', '資料截點:')):
+            return name if name != source['code'] else ''
+    return ''
 
 
 def parse_card(source):
@@ -61,11 +77,11 @@ def parse_card(source):
     lines = [line.strip() for line in content.split('\n') if line.strip()]
     updated = datetime.fromisoformat(source['updatedAt']).astimezone(TAIPEI)
     macro = source['productType'] == 'macro'
-    verdict = tags = close = name = ''
+    verdict = tags = close = ''
     match = VERDICT.search(content)
     if match:
         verdict = match.group(1).strip()
-        rest = match.group(2)
+        rest = match.group(2) if macro else RESEARCH_NOTE.sub('', match.group(2))
         tags = ' · '.join(part.strip() for part in re.split(r'[、，,]', rest.split('時機')[0].strip(' 。')) if part.strip())
     elif lines and HEADER_VERDICT.match(lines[0]):
         verdict = HEADER_VERDICT.match(lines[0]).group(1)
@@ -73,13 +89,10 @@ def parse_card(source):
     if price:
         close = f'{price.group(1)} 收盤  {price.group(2)}  （{price.group(3)}）'
     if not macro:
-        for line in lines[:3]:
-            if '｜' in line and not line.startswith('【'):
-                name = line.split('｜', 1)[0].strip()
-                break
+        verdict = NEW_STATUS.sub('', verdict)
     as_of = AS_OF.search(content)
     date = '.'.join(as_of.groups()) if as_of else f'{updated:%Y.%m.%d}'
-    return {'code': '總經評論' if macro else source['code'], 'name': name, 'asOf': date, 'verdict': verdict,
+    return {'code': '總經評論' if macro else source['code'], 'name': company_name(source), 'asOf': date, 'verdict': verdict,
             'tags': tags, 'close': close}
 
 

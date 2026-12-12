@@ -46,6 +46,13 @@ def test_card_for_the_current_public_revision_is_a_cacheable_png(client):
     assert Image.open(io.BytesIO(response.content)).size == (1080, 1350)
 
 
+def test_current_card_uses_company_name_from_public_research(client, monkeypatch):
+    rendered = []
+    monkeypatch.setattr(api, 'render_card', lambda source: rendered.append(source.get('name')) or CARD_PNG)
+    assert client.get('/market/publishing/cards/stock/2330/5.png').status_code == 200
+    assert rendered == ['台積電']
+
+
 @pytest.mark.parametrize('path', ['/market/publishing/cards/stock/2330/4.png', '/market/publishing/cards/stock/9999/1.png',
                                   '/market/publishing/cards/research/2330/5.png', '/market/publishing/cards/macro/JP/1.png'])
 def test_card_refuses_old_revisions_unknown_codes_and_non_public_kinds(client, path):

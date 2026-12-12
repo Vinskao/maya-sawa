@@ -3,6 +3,8 @@ reader: what happened, why it matters, what to watch) after the 【結論】 lin
 conclusion and highlight lines, never the price/chip data dump below them. Text without a 【結論】 line is posted verbatim."""
 import re
 
+from .card import company_name
+
 SITE = 'tymultiverse.cc'
 SITE_LINE = '更多請至我的網站：https://tymultiverse.cc/'
 MACRO_TITLE = '總經評論｜所有個股分析共用'
@@ -28,7 +30,12 @@ def _with_identity(source):
     if source['productType'] == 'macro':
         return content if content.startswith(MACRO_TITLE) else f'{MACRO_TITLE}\n\n{content}'
     code = source['code']
-    return content if code in content.split('\n', 1)[0] else f'{code}\n\n{content}'
+    name = company_name(source)
+    first_line = content.split('\n', 1)[0]
+    if code in first_line and (not name or name in first_line):
+        return content
+    title = f'{code} {name}' if name else code
+    return f'{title}\n\n{content}'
 
 
 def _fit(text, limit):
