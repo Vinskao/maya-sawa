@@ -302,6 +302,7 @@ FINRA_MARGIN_URL = "https://www.finra.org/sites/default/files/2021-03/margin-sta
 FINRA_MARGIN_PAGE = "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics"
 PMI_SERIES = {
     "TW_PMI": ("Taiwan manufacturing PMI", "index points", "monthly"),
+    "TW_PMI_ELECTRONICS": ("Taiwan manufacturing PMI, electronics and optical industry", "index points", "monthly"),
     "TW_NMI": ("Taiwan non-manufacturing NMI", "index points", "monthly"),
     "US_ISM_MFG_PMI": ("U.S. ISM manufacturing PMI", "index points", "monthly"),
     "US_ISM_SERVICES_PMI": ("U.S. ISM services PMI", "index points", "monthly"),
@@ -1764,7 +1765,7 @@ class MarketMacroService:
             status, raw = _request_free_cached("cier:pmi-trend", "https://www.cier.edu.tw/pmi-trend/", ttl_seconds=12 * 3600)
             html = raw.decode("utf-8", errors="replace")
             tables = re.findall(r"<table\b[^>]*>(.*?)</table>", html, flags=re.I | re.S)
-            output: dict[str, list[dict]] = {"TW_PMI": [], "TW_NMI": []}
+            output: dict[str, list[dict]] = {"TW_PMI": [], "TW_PMI_ELECTRONICS": [], "TW_NMI": []}
             for table in tables:
                 text = unescape(re.sub(r"<[^>]+>", " ", table))
                 code = "TW_PMI" if "臺灣製造業PMI" in text else "TW_NMI" if "臺灣非製造業NMI" in text else None
@@ -1772,11 +1773,14 @@ class MarketMacroService:
                     continue
                 # Since 2026-10 the PMI table also carries industry sub-indices; read the headline column by its header.
                 column = 1
+                electronics = None
                 for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", table, flags=re.I | re.S):
                     cells = [unescape(re.sub(r"<[^>]+>", " ", cell)).strip() for cell in re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", row, flags=re.I | re.S)]
                     header = next((index for index, cell in enumerate(cells) if cell.replace(" ", "") in ("臺灣製造業PMI", "臺灣非製造業NMI")), None)
                     if header is not None:
                         column = header
+                        if code == "TW_PMI":
+                            electronics = next((index for index, cell in enumerate(cells) if cell.replace(" ", "") == "電子暨光學"), None)
                         continue
                     if len(cells) <= column:
                         continue
@@ -1784,10 +1788,14 @@ class MarketMacroService:
                     value_match = re.search(r"\d+(?:\.\d+)?", cells[column].replace(",", ""))
                     if period_match and value_match:
                         output[code].append({"code": code, "period": f"{period_match.group(1)}-{int(period_match.group(2)):02d}", "value": value_match.group(0)})
+                    industry = electronics is not None and len(cells) > electronics and re.search(r"\d+(?:\.\d+)?", cells[electronics])
+                    if period_match and industry:
+                        output["TW_PMI_ELECTRONICS"].append({"code": "TW_PMI_ELECTRONICS",
+                            "period": f"{period_match.group(1)}-{int(period_match.group(2)):02d}", "value": industry.group(0)})
             # CIER dropped the NMI table from this page in 2026-10 (nmi-trend is 404); PMI alone is still worth keeping.
             if not output["TW_PMI"]:
                 raise RuntimeError("cier_pmi_table_missing")
-            saved = self._cache_free_series(output["TW_PMI"] + output["TW_NMI"], PMI_SERIES, "CIER", "https://www.cier.edu.tw/pmi-trend/", fresh_for_seconds=12 * 3600)
+            saved = self._cache_free_series(output["TW_PMI"] + output["TW_PMI_ELECTRONICS"] + output["TW_NMI"], PMI_SERIES, "CIER", "https://www.cier.edu.tw/pmi-trend/", fresh_for_seconds=12 * 3600)
             market_macro_db.finish_source_call(run_id, "success", saved, http_status=status)
             return saved
         except Exception as exc:

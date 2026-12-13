@@ -32,11 +32,25 @@ def service(monkeypatch):
 def test_pmi_keeps_taiwan_manufacturing_pmi_when_the_nmi_table_is_gone(service, monkeypatch):
     html = (FIXTURES / "cier_pmi_trend_2026-10-29.html").read_bytes()
     monkeypatch.setattr(market_macro, "_request_free_cached", lambda key, url, **kwargs: (200, html))
-    assert service._fetch_pmi_series() == 12
+    assert service._fetch_pmi_series() == 24  # headline and electronics/optical, 12 months each
     pmi = {row["period"]: row["value"] for row in service.saved if row["code"] == "TW_PMI"}
     assert len(pmi) == 12 and pmi["2026-09"] == "63.4" and pmi["2025-10"] == "50.3"
     # The industry columns (化學暨生技醫療 56.2 …) are not the headline index.
-    assert {row["code"] for row in service.saved} == {"TW_PMI"}
+    assert {row["code"] for row in service.saved} == {"TW_PMI", "TW_PMI_ELECTRONICS"}
+    assert {row["period"]: row["value"] for row in service.saved if row["code"] == "TW_PMI_ELECTRONICS"}["2026-09"] == "62.6"
+
+
+def test_pmi_keeps_the_electronics_and_optical_industry_column(service, monkeypatch):
+    html = ("<table><tr><th>月份</th><th>臺灣製造業PMI</th><th>化學暨生技醫療</th><th>電子暨光學</th></tr>"
+            "<tr><td>2026/11</td><td>58.6％</td><td>48.2％</td><td>57.0％</td></tr></table>").encode()
+    saved = []
+    monkeypatch.setattr(market_macro, "_request_free_cached", lambda *args, **kwargs: (200, html))
+    monkeypatch.setattr(market_macro.market_macro_db, "reserve_source_call", lambda *args, **kwargs: 1)
+    monkeypatch.setattr(market_macro.market_macro_db, "finish_source_call", lambda *args, **kwargs: None)
+    monkeypatch.setattr(market_macro, "_macro_local_cache", market_macro.LocalTTLCache(max_entries=8))
+    monkeypatch.setattr(service, "_cache_free_series", lambda rows, *args, **kwargs: saved.extend(rows) or len(rows))
+    service._fetch_pmi_series()
+    assert {row["code"]: row["value"] for row in saved} == {"TW_PMI": "58.6", "TW_PMI_ELECTRONICS": "57.0"}
 
 
 def test_pmi_still_fails_loudly_when_the_manufacturing_table_disappears(service, monkeypatch):
