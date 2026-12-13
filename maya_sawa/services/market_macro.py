@@ -61,6 +61,9 @@ FRED_SERIES = {
     # Money supply and central-bank balance sheets (plan section 22). Units are after FRED_SCALE.
     "M2SL": ("U.S. M2 money stock, seasonally adjusted", "USD billion", "monthly"),
     "WALCL": ("Federal Reserve total assets (H.4.1, Wednesday level)", "USD billion", "weekly"),
+    # Long-bond holdings: the part of the balance sheet that shows actual bond buying (not bill reserve management).
+    "WSHONBNL": ("Federal Reserve holdings of Treasury notes and bonds, nominal (Wednesday level)", "USD billion", "weekly"),
+    "WSHOMCB": ("Federal Reserve holdings of mortgage-backed securities (Wednesday level)", "USD billion", "weekly"),
     "WTREGEN": ("U.S. Treasury General Account at the Fed (Wednesday level)", "USD billion", "weekly"),
     "RRPONTSYD": ("Fed overnight reverse repurchase agreements", "USD billion", "daily"),
     "ECBASSETSW": ("Eurosystem total assets", "EUR billion", "weekly"),
@@ -110,7 +113,7 @@ ASIA_CPI_SERIES = {
     'KR_CPI': ('Korea consumer price index (BIS long series)', 'index 2010=100', 'monthly'),
 }
 # Source units converted to the units declared above: millions -> billions, 100 million yen -> trillion yen.
-FRED_SCALE = {"WALCL": 1 / 1000, "WTREGEN": 1 / 1000, "ECBASSETSW": 1 / 1000, "JPNASSETS": 1 / 10000}
+FRED_SCALE = {"WALCL": 1 / 1000, "WSHONBNL": 1 / 1000, "WSHOMCB": 1 / 1000, "WTREGEN": 1 / 1000, "ECBASSETSW": 1 / 1000, "JPNASSETS": 1 / 10000}
 FRED_SOURCE_LABELS = {"GBRSLRTTO01GPSAM": "OECD (via FRED)", "GBRSLRTTO01GYSAM": "OECD (via FRED)",
     "IRSTCI01JPM156N": "OECD (via FRED)", "BAMLH0A0HYM2": "ICE BofA (via FRED)", "BAMLC0A0CM": "ICE BofA (via FRED)",
     "BAMLH0A3HYC": "ICE BofA (via FRED)", "BAMLC0A4CBBB": "ICE BofA (via FRED)"}

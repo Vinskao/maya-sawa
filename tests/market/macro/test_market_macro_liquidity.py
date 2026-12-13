@@ -115,6 +115,13 @@ def test_new_world_money_rate_and_credit_series_are_registered_and_cached_in_mem
     assert market_macro.FRED_SERIES["DRCCLACBS"][2] == "quarterly"
 
 
+def test_long_bond_holdings_are_collected_in_usd_billions():
+    for code in ("WSHONBNL", "WSHOMCB"):
+        assert market_macro.FRED_SERIES[code][1:] == ("USD billion", "weekly")
+        assert market_macro.FRED_SCALE[code] == 1 / 1000  # FRED publishes millions
+        assert code in market_macro.FREE_CACHE_CODES
+
+
 def test_low_frequency_fred_series_are_not_refetched_within_a_day(monkeypatch):
     calls = []
 
