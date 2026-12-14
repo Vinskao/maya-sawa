@@ -276,12 +276,17 @@ class ShioajiMarketService:
         from ..databases.market_fundamentals_db import market_fundamentals_db
         if not self._pending_quotes:
             now = time.monotonic()
-            if (os.getenv("SHIOAJI_QUOTE_POLL_ENABLED", "false").lower() != "true"
-                    or not market_fundamentals_db.quote_storage_ready
-                    or now - self._last_quote_attempt < self._quote_interval_seconds):
+            from . import twse_quotes
+            broker = os.getenv("SHIOAJI_QUOTE_POLL_ENABLED", "false").lower() == "true"
+            interval = self._quote_interval_seconds if broker else twse_quotes.INTERVAL_SECONDS
+            if (not market_fundamentals_db.quote_storage_ready or now - self._last_quote_attempt < interval
+                    or not (broker or twse_quotes.collecting(datetime.now(TAIPEI_TZ)))):
                 return []
             self._last_quote_attempt = now
-            rows = await self._run_with_relogin(lambda api: self._fetch_dashboard_quotes(api, selected), retry=False)
+            if broker:
+                rows = await self._run_with_relogin(lambda api: self._fetch_dashboard_quotes(api, selected), retry=False)
+            else:
+                rows = await asyncio.to_thread(twse_quotes.fetch_taiwan_quotes, selected)
             self._pending_quotes = [row for row in rows if _has_price(row)]
         valid = self._pending_quotes
         if not valid:
@@ -290,7 +295,7 @@ class ShioajiMarketService:
         self._pending_quotes = []
         quotes = [{key: value for key, value in row.items() if key != "snapshotKey"} for row in valid]
         try:
-            ttl = self._quote_interval_seconds + 60
+            ttl = self._quote_interval_seconds + 60  # covers the longer (broker) interval
             for row, quote in zip(valid, quotes):
                 if alias := row.get("snapshotKey"):
                     await asyncio.to_thread(self._write_cached_payload, alias, quote, ttl)
@@ -313,7 +318,7 @@ class ShioajiMarketService:
             if valid_rows:
                 try:  # intraday ±5% / pullback alerts to Telegram (docs/INTRADAY_ALERTS.md); never blocks the refresh
                     from .intraday_alerts import intraday_alert_monitor
-                    await intraday_alert_monitor.check(valid_rows)
+                    await intraday_alert_monitor.check([row for row in valid_rows if row.get("productType") != "index"])
                 except Exception:
                     logger.exception("Intraday alert check failed (non-fatal)")
             try:  # Japanese holdings and this week's trades: Yahoo quotes, polled by the alert monitor (docs/INTRADAY_ALERTS.md)

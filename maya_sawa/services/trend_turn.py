@@ -193,9 +193,26 @@ def night_session(quote: dict | None, levels: dict | None) -> dict | None:
             "below": [a["label"] for a in averages if price < a["level"]]}
 
 
+def intraday_session(quote: dict | None, levels: dict | None) -> dict | None:
+    """Today's index while the stored closes end earlier. Shown beside the card; conditions stay on closes."""
+    try:
+        stamp = datetime.fromisoformat(str(quote["timestamp"])).astimezone(TAIPEI)
+        price, pct = float(quote["close"]), float(quote["changePercent"])
+        close_day = date.fromisoformat(levels["date"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if stamp.date() <= close_day:
+        return None
+    averages = levels["averages"].values()
+    return {"price": price, "pct": pct, "time": stamp.strftime("%Y-%m-%dT%H:%M"),
+            "above": [a["label"] for a in averages if price >= a["level"]],
+            "below": [a["label"] for a in averages if price < a["level"]]}
+
+
 def load(today: date, night_quote: dict | None = None) -> dict:
     """Read the stored series and flows, then evaluate."""
     from . import foreign_flow, institutional_total
+    from ..databases.market_fundamentals_db import market_fundamentals_db
     from .market_macro import _macro_local_cache
 
     def series(code):
@@ -211,5 +228,7 @@ def load(today: date, night_quote: dict | None = None) -> dict:
                       institutional_total.recent_points(today, 14), foreign_flow.recent_points(today, 21))
     result["markets"] = markets
     result["night"] = night_session(night_quote, result.get("levels"))
+    stored = market_fundamentals_db.quote_snapshots([{"productType": "index", "code": "TAIEX"}])
+    result["intraday"] = intraday_session(stored[0] if stored else None, result.get("levels"))
     result["missing"] = ["個股廣度（站上均線家數）", "K 線型態（跳空、上影線）"]
     return result

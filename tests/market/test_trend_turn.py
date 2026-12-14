@@ -95,3 +95,13 @@ def test_night_session_is_shown_only_when_it_follows_the_last_close():
     assert tt.night_session(dict(quote, timestamp="2026-12-11T13:44:00+08:00"), levels) is None  # day session
     assert tt.night_session(dict(quote, timestamp="2026-12-11T04:59:00+08:00"), levels) is None  # the night before
     assert tt.night_session(None, levels) is None and tt.night_session(quote, None) is None
+
+
+def test_intraday_index_is_shown_while_the_last_stored_close_is_older():
+    levels = {"date": "2026-12-11", "averages": {"240": {"label": "年線", "level": 40146.17}}}
+    quote = {"close": 37108.0, "changePercent": 0.8, "timestamp": "2026-12-14T12:10:00+08:00"}
+    assert tt.intraday_session(quote, levels) == {"price": 37108.0, "pct": 0.8, "time": "2026-12-14T12:10",
+                                                  "above": [], "below": ["年線"]}
+    assert tt.intraday_session(dict(quote, timestamp="2026-12-11T13:30:00+08:00"), levels) is None  # already the close
+    assert tt.intraday_session(None, levels) is None and tt.intraday_session(quote, None) is None
+

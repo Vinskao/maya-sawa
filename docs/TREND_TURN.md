@@ -35,6 +35,13 @@ flowchart LR
   E --> API[/trend-turn] --> H[首頁卡片]
 ```
 
+**盤中指數（2026-12-14）**：回應的 `intraday` 讀資料庫裡的加權指數報價（`index`/`TAIEX`，比最後收盤日新才顯示）；首頁開著時每 5 分鐘重抓。只供對照，不改變判斷；有盤中值時卡片不顯示舊的夜盤。不用永豐配額（`SHIOAJI_QUOTE_POLL_ENABLED` 維持關閉）。
+
+```mermaid
+flowchart LR
+  Y[證交所 mis] -->|盤中每 10 分鐘| DB[(PostgreSQL 報價)] --> B[trend-turn intraday] --> H[首頁卡片，每 5 分鐘重抓]
+```
+
 ## 開發方法
 1. 先寫 `tests/market/test_trend_turn.py`：全偏空、全偏多、混合為轉折觀察、資料不足。
 2. 門檻集中在模組常數（`FUTURES_SHORT_ALERT`、`FUTURES_COVER_RATIO`、`MARGIN_WASHOUT_RATIO`、`VERDICT_COUNT`），改門檻只改常數與這份表。
