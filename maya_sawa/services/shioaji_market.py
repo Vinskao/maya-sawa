@@ -154,7 +154,7 @@ class ShioajiMarketService:
         self._last_usage_attempt = float("-inf")
         self._pending_quotes: list[dict] = []
         self._portfolio_cache_seconds = int(
-            os.getenv("SHIOAJI_PORTFOLIO_CACHE_SECONDS", "3600")
+            os.getenv("SHIOAJI_PORTFOLIO_CACHE_SECONDS", "1140")
         )
         self._last_portfolio_refresh = 0.0
         self._cache_prefix = os.getenv(

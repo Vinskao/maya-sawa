@@ -609,3 +609,14 @@ def test_read_only_client_exposes_settlements():
 
     assert client.settlements("stock") == ["row"]
     assert seen == ["stock"]
+
+
+def test_holdings_are_confirmed_within_twenty_minutes(monkeypatch):
+    import re
+    from pathlib import Path
+
+    monkeypatch.delenv("SHIOAJI_PORTFOLIO_CACHE_SECONDS", raising=False)
+    # the loop wakes once a minute, so the interval leaves a minute of room under the owner's 20
+    assert ShioajiMarketService()._portfolio_cache_seconds == 1140
+    deployment = Path(__file__).parents[2].joinpath("k8s/deployment.yaml").read_text(encoding="utf-8")
+    assert re.search(r'SHIOAJI_PORTFOLIO_CACHE_SECONDS\s*\n\s*value: "1140"', deployment)
