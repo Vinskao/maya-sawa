@@ -312,3 +312,15 @@ flowchart TD
 ```
 
 先以測試固定舊敘事認證需有前次出處，以及閱讀版小標會成為部落格標籤。歷史稿件與舊 API 呼叫可繼續使用。執行 `poetry run pytest tests/market/reports/test_narrative_classification.py tests/market/test_daily_reading_blog.py`。
+
+## 首頁更新自動進下一集（2026-12-14）
+
+```mermaid
+flowchart LR
+  A[首頁 AI 分析改版] --> R[(分析版次紀錄)]
+  R --> U[GET /market/daily-maya/updates<br/>上一集核准之後的版次]
+  U --> W[撰稿：ChatGPT／Claude 備援]
+  W --> V[審核：漏接就退回]
+```
+
+**開發方法：** 清單由既有的分析版次紀錄即時算出，不另存狀態；每項目只列最新版次。範圍是 AI 分析（總經、格局、個股等）；首頁由程式即時計算的訊號卡與原始總經數值不在清單內。測試 `tests/market/test_daily_maya_updates.py`。

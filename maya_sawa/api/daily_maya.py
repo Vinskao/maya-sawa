@@ -1,7 +1,7 @@
 """Isolated, bounded GPT drafts and keyed reviewer actions."""
 import asyncio
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..services.daily_maya_glossary import explain_message, missing_explanations
 from ..services.daily_maya_reading import FAREWELL, InvalidReading, validate_reading
-from ..services.daily_maya_sources import validate_sources
+from ..services.daily_maya_sources import _REFERENCE, validate_sources
 from ..services.daily_maya_speech import InvalidSpokenTranscript, validate_spoken_transcript
 
 # Plain one-line text only: no line breaks, Markdown markers or HTML brackets.
@@ -45,7 +45,7 @@ class Review(BaseModel):
     note: str = Field(min_length=1, max_length=1000)
 
 
-def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.utc), on_approved=None, conference_check=None, coverage_check=None):
+def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.utc), on_approved=None, conference_check=None, coverage_check=None, changes=None):
     router = APIRouter(prefix='/market/daily-maya', tags=['daily maya'])
 
     async def invented_conferences(content, day):
@@ -73,6 +73,33 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
         except ValueError as exc:
             raise HTTPException(422, 'day must be YYYY-MM-DD') from exc
         return presenter_style(target)
+
+    @router.get('/updates')
+    async def updates():
+        """Analyses the homepage gained since the last episode, so the writer builds on them."""
+        if changes is None:
+            raise HTTPException(503, 'Update list unavailable')
+        now = clock()
+        today = now.astimezone(ZoneInfo('Asia/Taipei')).date().isoformat()
+        previous = next((row for row in await asyncio.to_thread(db.published) if row['day'] < today), None)
+        since = now - timedelta(days=1)
+        if previous and previous['reviewedAt']:
+            since = datetime.fromisoformat(previous['reviewedAt'])
+            since = since if since.tzinfo else since.replace(tzinfo=timezone.utc)
+        latest = {}
+        for row in await asyncio.to_thread(changes, since, now):
+            key = (row['productType'], row['code'])
+            if key not in latest or row['revision'] > latest[key]['revision']:
+                latest[key] = row
+        # Macro and outlook set the frame of an episode, so they come first.
+        order = {'macro': 0, 'outlook': 1}
+        items = []
+        for row in sorted(latest.values(), key=lambda r: (order.get(r['productType'], 2), r['productType'], r['code'])):
+            ref = f"{row['productType']}:{row['code']}:{row['revision']}"
+            items.append({'productType': row['productType'], 'code': row['code'], 'revision': row['revision'],
+                          'updatedAt': row['updatedAt'], 'excerpt': row['content'][:300],
+                          'source': ref if _REFERENCE.fullmatch(ref) else None})
+        return {'since': since.isoformat(), 'updates': items}
 
     @router.post('/proposals')
     async def submit(body: Submission):

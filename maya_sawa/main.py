@@ -197,6 +197,7 @@ app.include_router(market_router)
 app.include_router(market_reports_router)
 app.include_router(benchmark_router)
 from .api.daily_maya import make_router as make_daily_maya_router
+from .databases.analysis_timestamp_db import analysis_timestamp_db
 from .api.market import _verify_agent_key
 from .databases.daily_maya_db import get_daily_maya_db
 from .databases.market_audio_db import MarketAudioDatabase
@@ -497,7 +498,8 @@ def _on_daily_approved(row):
 app.include_router(make_daily_maya_router(daily_maya_db,
                                          market_ai_analysis_db, _daily_maya_authorized,
                                          on_approved=_on_daily_approved,
-                                         conference_check=_daily_conference_check, coverage_check=_daily_coverage_check))
+                                         conference_check=_daily_conference_check, coverage_check=_daily_coverage_check,
+                                         changes=analysis_timestamp_db.revisions_between))
 app.include_router(make_market_audio_router(market_audio_db, daily_maya_db))
 
 # Daily reading by email: sign-ups are stored at once; mail goes out only once SMTP is configured.
