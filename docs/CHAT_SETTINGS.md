@@ -28,3 +28,20 @@ flowchart LR
 - 兩個端點都要 `manage-users` 權杖；沿用人物同步的 client credentials。
 - 新增可調項目：加進 JSON 檔，前綴要在 `core/config/chat_settings.py` 的 `EDITABLE`；測試 `tests/api/test_chat_settings.py`。
 - 打錯的值會被拒絕並列在 Apps Script 記錄，聊天沿用內建值。
+
+## 招呼語與閒置提醒（`greetings` 分頁）
+
+欄位 `name`／`kind`（`welcome` 招呼、`saucy` 閒置提醒）／`chinese`／`english`，一列一句，每次隨機挑一句。
+
+```mermaid
+flowchart LR
+  S[試算表 greetings] -->|GreetingSync.gs 每 10 分鐘，有改才送| P[PUT /qa/greetings]
+  P --> DB[(maya_sawa_greeting)]
+  W[網站聊天視窗] -->|GET /qa/greetings?name&language| DB
+  F[core/data/greetings.json] -.sheet 還沒送過時.-> W
+```
+
+- 啟用：Apps Script（people-statistics 專案）加入 `GreetingSync.gs`，執行一次 `installGreetingSync()`，空分頁會自動填入現有句子。
+- 沒有任何 `welcome` 的送出會被拒絕（422），避免清空分頁時一併清掉網站文字。
+- 閒置提醒：開著聊天且分頁可見、閒置 30 分鐘才出現一次（前端 `scripts/qabot/greetings.ts`）。
+- 測試：`tests/api/test_greetings.py`、前端 `tests/qabot/greetings.test.ts`。

@@ -47,6 +47,7 @@ load_dotenv(env_path, override=False)
 
 # 本地模組導入
 from .api.qa import router as qa_router
+from .api.greetings import router as greetings_router
 from .api.articles import router as articles_router
 from .api.blog import router as blog_router
 from .services.blog_worker import blog_worker
@@ -166,6 +167,7 @@ app.add_middleware(
 # ==================== 路由註冊 ====================
 # 註冊問答相關的 API 路由 (原有功能)
 app.include_router(qa_router)
+app.include_router(greetings_router, prefix="/qa", tags=["Greetings"])
 
 # 註冊 Paprika 文章 API 路由 (從 Laravel 移植)
 app.include_router(articles_router)
