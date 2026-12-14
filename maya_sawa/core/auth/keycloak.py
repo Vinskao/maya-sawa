@@ -68,7 +68,8 @@ def _public_key_from_jwk(jwk: Dict[str, Any]) -> rsa.RSAPublicKey:
     return rsa.RSAPublicNumbers(e, n).public_key()
 
 
-def _verify_rs256(token: str, required_audience: str | None = None) -> Dict[str, Any]:
+def _verify_rs256(token: str, required_audience: str | None = None,
+                  any_audience_for: str | None = None) -> Dict[str, Any]:
     try:
         header_part, payload_part, signature_part = token.split(".")
         header = _decode_json_part(header_part)
@@ -98,6 +99,8 @@ def _verify_rs256(token: str, required_audience: str | None = None) -> Dict[str,
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token issuer")
     audience = payload.get("aud", [])
     audiences = {audience} if isinstance(audience, str) else set(audience or [])
+    if any_audience_for and payload.get("azp") == any_audience_for:
+        return payload
     expected = required_audience or Config.KEYCLOAK_CLIENT_ID
     if expected not in audiences and (required_audience is not None or payload.get("azp") != expected):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token audience")
@@ -181,6 +184,20 @@ async def require_manage_users(authorization: Optional[str] = Header(default=Non
     if required_role not in roles:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Requires {required_role} role")
 
+    return payload
+
+
+SHEET_SYNC_CLIENT = "people-sheet-sync"
+
+
+async def require_sheet_editor(authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """The sheet's Apps Script service account (as the Spring backend allows), or an admin."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Bearer token required")
+
+    payload = _verify_rs256(authorization.split(" ", 1)[1].strip(), any_audience_for=SHEET_SYNC_CLIENT)
+    if payload.get("azp") != SHEET_SYNC_CLIENT and Config.GIT_COMMIT_REQUIRED_ROLE not in _extract_roles(payload):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Requires {Config.GIT_COMMIT_REQUIRED_ROLE} role")
     return payload
 
 

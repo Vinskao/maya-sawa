@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 from maya_sawa.api import greetings
-from maya_sawa.core.auth.keycloak import require_manage_users
+from maya_sawa.core.auth.keycloak import require_sheet_editor
 from maya_sawa.databases.greeting_db import GreetingDatabase
 
 
@@ -16,7 +16,7 @@ def client(monkeypatch):
     monkeypatch.setattr(greetings, "_database", lambda: db)
     app = FastAPI()
     app.include_router(greetings.router, prefix="/qa")
-    app.dependency_overrides[require_manage_users] = lambda: {}
+    app.dependency_overrides[require_sheet_editor] = lambda: {}
     return TestClient(app)
 
 

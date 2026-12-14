@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from ..core.auth.keycloak import require_manage_users
+from ..core.auth.keycloak import require_sheet_editor
 
 router = APIRouter()
 DEFAULTS = Path(__file__).parents[1] / "core" / "data" / "greetings.json"
@@ -45,7 +45,7 @@ def names() -> dict:
 
 
 @router.get("/greetings/all")
-def everything(claims: Dict[str, Any] = Depends(require_manage_users)) -> dict:
+def everything(claims: Dict[str, Any] = Depends(require_sheet_editor)) -> dict:
     """What the chat uses now, for filling an empty sheet tab."""
     return {"items": _database().read() or list(_file())}
 
@@ -58,7 +58,7 @@ def lines(name: str, language: Literal["chinese", "english"] = "chinese") -> dic
 
 
 @router.put("/greetings")
-def save(body: GreetingsBody, claims: Dict[str, Any] = Depends(require_manage_users)) -> dict:
+def save(body: GreetingsBody, claims: Dict[str, Any] = Depends(require_sheet_editor)) -> dict:
     """Replaces the stored lines with the sheet's rows."""
     accepted, rejected = [], []
     for number, item in enumerate(body.items, start=2):

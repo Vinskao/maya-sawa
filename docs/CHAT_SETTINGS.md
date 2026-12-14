@@ -42,6 +42,7 @@ flowchart LR
 ```
 
 - 啟用：Apps Script（people-statistics 專案）加入 `GreetingSync.gs`，執行一次 `installGreetingSync()`，空分頁會自動填入現有句子。
+- 權限：`/qa/greetings/all` 與 `PUT /qa/greetings` 接受管理員或試算表服務帳號 `people-sheet-sync`。
 - 沒有任何 `welcome` 的送出會被拒絕（422），避免清空分頁時一併清掉網站文字。
 - 閒置提醒：開著聊天且分頁可見、閒置 30 分鐘才出現一次（前端 `scripts/qabot/greetings.ts`）。
 - 測試：`tests/api/test_greetings.py`、前端 `tests/qabot/greetings.test.ts`。
