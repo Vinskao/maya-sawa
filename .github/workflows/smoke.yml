@@ -1,0 +1,18 @@
+name: Production smoke
+
+# Also covers frontend-only deploys; Jenkins runs the same script right after a maya-sawa rollout.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/smoke.py

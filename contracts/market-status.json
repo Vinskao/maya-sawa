@@ -1,0 +1,10 @@
+{
+  "items": [
+    {"id": "move", "href": "/stocks/", "level": "alert", "dir": "down", "group": "tw", "zh": "加權指數今日大跌 4.00%", "en": "TAIEX fell 4.00% today"},
+    {"id": "sox", "href": "/stocks/", "level": "warn", "dir": "up", "group": "us", "zh": "美股費城半導體指數（SOX）上漲 2.10%", "en": "Philadelphia Semiconductor Index (SOX) rose 2.10%"}
+  ],
+  "asOf": "2026-11-17",
+  "final": true,
+  "session": "day",
+  "checkedAt": "2026-11-17T14:00:00+08:00"
+}

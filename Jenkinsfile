@@ -658,7 +658,16 @@ TELEGRAM_CHAT_ID=%s
                 } // end container
             } // end steps
         } // end stage
+
+        stage('Smoke test production') {
+            steps {
+                container('python') {
+                    sh 'python scripts/smoke.py'
+                }
+            }
+        }
     }
+
     post {
         always {
             script {
