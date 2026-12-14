@@ -14,13 +14,14 @@ import os
 import httpx
 
 from ..services.ai_visibility import AUTO_PLATFORMS, pending_by_platform, KEYWORDS, PLATFORMS, gemini_result, summarize, validate_results, weekly_keywords
+from ..services import gemini_models
 from .market import _verify_agent_key
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/market", tags=["ai-visibility"])
 RUNS_PER_WEEK = 6  # one GPT run plus retries
 AUTO_PER_WEEK = 10  # Gemini probe + Claude routine, with retries
-GEMINI_MODEL = os.getenv("AI_VISIBILITY_GEMINI_MODEL", "gemini-flash-lite-latest")  # 2.5-flash retired for this key on 2026-11-28
+GEMINI_MODEL = os.getenv("AI_VISIBILITY_GEMINI_MODEL", gemini_models.MODEL)
 
 
 class VisibilityResult(BaseModel):
@@ -150,10 +151,13 @@ def _social_view() -> dict | None:
 
 def ask_gemini(keyword: str, key: str) -> dict:
     """Ask Gemini the keyword verbatim, as a user would, with Google Search grounding on (free tier)."""
-    response = httpx.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-        json={"contents": [{"parts": [{"text": keyword}]}], "tools": [{"google_search": {}}]}, timeout=90)
+    for model in dict.fromkeys([GEMINI_MODEL, gemini_models.SPARE]):
+        response = httpx.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json={"contents": [{"parts": [{"text": keyword}]}], "tools": [{"google_search": {}}]}, timeout=90)
+        if response.status_code != 404:
+            break
     return response.json()
 
 

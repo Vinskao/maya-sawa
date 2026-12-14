@@ -235,7 +235,7 @@ class Config:
     SKILLS_MCP_ROLE = os.getenv("SKILLS_MCP_ROLE", "skills-reader")
     # QA chat model: Gemini through its OpenAI-compatible endpoint when the key is set, else the OpenAI model in constants.json
     QA_LLM_PROVIDER = os.getenv("QA_LLM_PROVIDER", "gemini")
-    QA_GEMINI_MODEL = os.getenv("QA_GEMINI_MODEL", "gemini-flash-lite-latest")
+    QA_GEMINI_MODEL = os.getenv("QA_GEMINI_MODEL", "gemini-2.5-flash-lite")
     GEMINI_OPENAI_BASE_URL = os.getenv("GEMINI_OPENAI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
     GIT_COMMIT_REQUIRED_ROLE = os.getenv("GIT_COMMIT_REQUIRED_ROLE", "manage-users")
     # Every self-registered account gets this realm role (default role in Keycloak): it may upload reports (held for the owner's

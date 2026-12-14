@@ -3,7 +3,7 @@
 聊天視窗 `POST /maya-sawa/qa/query`（含頁面分析）改用付費 Gemini key 的最便宜模型。
 
 ## 模型
-- `QAChain` 透過 `qa_llm_kwargs()` 決定：`QA_LLM_PROVIDER=gemini`（預設）且有 `GEMINI_API_KEY` → `ChatOpenAI` 指向 Gemini 的 OpenAI 相容端點（`GEMINI_OPENAI_BASE_URL`），模型 `QA_GEMINI_MODEL`（預設 `gemini-flash-lite-latest`）。
+- `QAChain` 透過 `qa_llm_kwargs()` 決定：`QA_LLM_PROVIDER=gemini`（預設）且有 `GEMINI_API_KEY` → `ChatOpenAI` 指向 Gemini 的 OpenAI 相容端點（`GEMINI_OPENAI_BASE_URL`），模型 `QA_GEMINI_MODEL`（預設 `gemini-2.5-flash-lite`）。2026-12-14 使用者指定所有 Gemini 文字呼叫固定用 2.5 Flash-Lite（`services/gemini_models.py`）；它呼叫失敗時只退到 `gemini-flash-lite-latest`，不再用一般 Flash。
 - 沒有 key 或設 `QA_LLM_PROVIDER=openai` → 回到 `constants.json` 的 OpenAI 模型。
 - 文章搜尋的 embedding 改用 Gemini `gemini-embedding-001`（最便宜的 Gemini embedding，截成 1536 維沿用 vector(1536) 欄位，`maya_sawa/services/embedding_service.py`）。舊的 OpenAI 向量在不同空間，部署後要重算一次文章、人物、報告的 embedding；重算前搜尋找不到文章，Maya 仍會回答。
 

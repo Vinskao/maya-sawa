@@ -19,6 +19,7 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from .macro_releases import parse_feed
+from . import gemini_models
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +28,9 @@ NY = ZoneInfo("America/New_York")
 LOOKBACK = timedelta(hours=24)
 SESSIONS = {"tw": (TPE, time(8, 0)), "us": (NY, time(8, 0))}
 SESSION_LABEL = {"tw": "台股盤前摘要", "us": "美股盤前摘要"}
-# An alias: gemini-2.5-flash was retired for this key on 2026-11-28 (404), which silently turned every summary into headlines.
 # Flash Lite first to keep the paid key cheap (owner, 2026-12-08); full Flash only if Lite is unavailable.
-GEMINI_MODEL = os.getenv("NEWS_DIGEST_GEMINI_MODEL", "gemini-flash-lite-latest")
-GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.5-flash")
+GEMINI_MODEL = os.getenv("NEWS_DIGEST_GEMINI_MODEL", gemini_models.MODEL)
+GEMINI_FALLBACK_MODELS = (gemini_models.SPARE,)
 MAX_ITEMS_PER_CODE = 8
 # Stocks the news digest follows whatever the watch list says: 光寶科 is the datacenter-power-rack name (and a low-orbit
 # satellite power supplier), but it sits in no holdings or research watch list, so per-stock news never covered it.

@@ -276,8 +276,8 @@ def test_without_search_the_prompt_forbids_own_knowledge_and_lists_scheduled_eve
     assert "沒有排定事件" in prompts[1]
 
 
-def test_default_model_is_an_alias_that_survives_retirements():
-    assert news_digest.GEMINI_MODEL == "gemini-flash-lite-latest"  # Lite alias: cheapest and survives retirements
+def test_default_model_is_pinned_to_2_5_flash_lite():
+    assert news_digest.GEMINI_MODEL == "gemini-2.5-flash-lite"  # pinned by the owner; the alias is only the spare
 
 
 def test_an_overloaded_model_falls_through_to_the_next_but_quota_stops():
@@ -297,7 +297,7 @@ def test_an_overloaded_model_falls_through_to_the_next_but_quota_stops():
         return Client()
 
     assert news_digest.gemini_summary("p", "k", client=client_with(503, 200)) == "ok"
-    assert "gemini-3.5-flash" in urls[-1]
+    assert "gemini-flash-lite-latest" in urls[-1]
     urls.clear()
     assert news_digest.gemini_summary("p", "k", client=client_with(429, 200), search=True) is None
     assert len(urls) == 1
