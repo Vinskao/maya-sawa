@@ -36,3 +36,26 @@ def test_an_admin_is_accepted_and_a_plain_user_is_not(claims):
     with pytest.raises(HTTPException) as refused:
         check()
     assert refused.value.status_code == 403
+
+
+def test_the_global_token_check_leaves_greeting_routes_to_their_own_check(monkeypatch):
+    from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient
+
+    from maya_sawa.core import security
+
+    def refuse(token):
+        raise HTTPException(401, "Invalid token audience")
+
+    monkeypatch.setattr(security, "verify_bearer_token", refuse)
+    monkeypatch.setattr(security.SecurityMiddleware, "_rate_limited", lambda *args: False)
+    monkeypatch.setattr(security.Config, "SECURITY_ENABLED", True)
+    app = FastAPI(root_path="/maya-sawa")
+    app.add_middleware(security.SecurityMiddleware)
+    for path in ("/qa/greetings", "/qa/greetings/all", "/qa/other"):
+        app.add_api_route(path, lambda: {})
+    client = TestClient(app)
+    header = {"Authorization": "Bearer sheet"}
+    for path in ("/maya-sawa/qa/greetings", "/maya-sawa/qa/greetings/all", "/qa/greetings"):
+        assert client.get(path, headers=header).status_code == 200, path
+    assert client.get("/maya-sawa/qa/other", headers=header).status_code == 401

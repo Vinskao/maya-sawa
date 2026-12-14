@@ -114,7 +114,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         claims = None
         token = get_bearer_token(request)
         # These exact routes verify their own resource audience and scope.
-        resource_paths = ('/market/publishing/mcp', '/market/research/mcp')
+        resource_paths = ('/market/publishing/mcp', '/market/research/mcp',
+                          '/qa/greetings', '/qa/greetings/all')
         root = request.scope.get('root_path', '')
         resource_path = request.url.path in resource_paths or request.url.path in {
             root + path for path in resource_paths
