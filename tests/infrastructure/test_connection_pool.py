@@ -22,7 +22,7 @@ sys.path.insert(0, str(project_root))
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def test_connection_pool():
+def check_connection_pool():
     """測試連接池配置"""
     try:
         from maya_sawa.core.database.connection_pool import get_pool_manager
@@ -143,6 +143,10 @@ def test_connection_pool():
     
     return True
 
+def test_connection_pool():
+    assert check_connection_pool()
+
+
 if __name__ == "__main__":
-    success = test_connection_pool()
+    success = check_connection_pool()
     sys.exit(0 if success else 1)
