@@ -54,7 +54,7 @@ from .services.blog_worker import blog_worker
 from .api.legacy_chat_history import legacy_router as legacy_chat_router
 from .api.people import router as people_router
 from .api.voyeur import router as voyeur_router
-from .api.proxy import router as proxy_router
+from .api.proxy import router as proxy_router, close_http_client as close_proxy_http_client
 from .api.videos import router as videos_router
 from .api.git_commits import router as git_commits_router
 from .api.otel_usage import router as otel_usage_router
@@ -755,6 +755,10 @@ async def _shutdown_event():
     4. 記錄關閉日誌
     """
     try:
+        try:
+            await close_proxy_http_client()
+        except Exception as e:
+            logger.error(f"Error closing proxy HTTP client: {e}")
         global _brief_mail_task
         if _brief_mail_task:
             _brief_mail_task.cancel()
