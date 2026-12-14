@@ -1,0 +1,27 @@
+name: Tests
+
+# Deploy gate: the Jenkins job waits for this run (scripts/wait_for_tests.py).
+on:
+  push:
+    branches: [main, 'ci/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends graphviz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install poetry && poetry config virtualenvs.create false && poetry install --no-root
+      - run: python -m pytest -q -p no:cacheprovider

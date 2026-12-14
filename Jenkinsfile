@@ -114,6 +114,16 @@ pipeline {
         MACRO_ENABLED = "${params.ENABLE_MACRO_COLLECTION}"
     }
     stages {
+        stage('Wait for tests') {
+            steps {
+                container('python') {
+                    withCredentials([string(credentialsId: 'GITHUB_TOKEN', variable: 'GITHUB_TOKEN')]) {
+                        sh 'python scripts/wait_for_tests.py'
+                    }
+                }
+            }
+        }
+
         stage('Clone and Setup') {
             steps {
                 container('python') {
