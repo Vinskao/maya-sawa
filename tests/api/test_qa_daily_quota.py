@@ -41,7 +41,7 @@ def ask(client):
 
 def test_guest_cannot_use_the_chat(monkeypatch):
     body = ask(make_client(monkeypatch, None))
-    assert body["answer"] == qa_daily_quota.LOGIN_REQUIRED_ANSWER and body["quota"]["reason"] == "login_required"
+    assert body["answer"] == qa_daily_quota.refusal_answer("login_required", "chinese", 0) and body["quota"]["reason"] == "login_required"
     assert Chain.calls == 0
 
 

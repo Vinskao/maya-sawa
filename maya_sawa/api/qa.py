@@ -46,6 +46,9 @@ from ..core.services.qa_rate_limiter import enforce_qa_rate_limit
 from ..core.services.ai_rate_limiter import enforce_ai_rate_limit
 from ..core.services.qa_daily_quota import check_daily_quota, refusal_answer
 from ..core.config.config import Config
+from ..core.config import chat_settings
+from ..core.auth.keycloak import require_manage_users
+from fastapi import Depends
 from ..people import PeopleWeaponManager
 from ..people import sync_data
 
@@ -501,13 +504,24 @@ async def get_article_stats():
         logger.error(f"獲取統計資訊時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"獲取統計資訊失敗: {str(e)}")
 
-BUSY_ANSWER = "Maya 目前還沒上班，今天的額度暫時用完了。先去逛逛站上的文章與市場頁，晚點或明天再來找我聊，我會在的。"
-BUSY_ANSWER_EN = "Maya is not on shift yet: today's AI allowance has run out for now. Look around the articles and market pages, and come back a little later or tomorrow."
-
-
 def busy_answer(language: str) -> str:
     """Soft reply for when the language model cannot answer (usually the paid allowance is used up), 2026-11-19."""
-    return BUSY_ANSWER_EN if (language or "").lower() == "english" else BUSY_ANSWER
+    return chat_settings.message("BUSY_EN" if (language or "").lower() == "english" else "BUSY")
+
+
+class ChatConfigBody(BaseModel):
+    items: Dict[str, str]
+
+
+@router.get("/chat-config")
+async def get_chat_config(claims: Dict[str, Any] = Depends(require_manage_users)):
+    return {"items": await asyncio.to_thread(chat_settings.current)}
+
+
+@router.put("/chat-config")
+async def put_chat_config(body: ChatConfigBody, claims: Dict[str, Any] = Depends(require_manage_users)):
+    """The sheet's chatConfig tab, sent by its Apps Script; replaces what was stored before."""
+    return await asyncio.to_thread(chat_settings.save, body.items)
 
 
 @router.post("/query")

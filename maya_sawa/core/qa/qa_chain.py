@@ -3,6 +3,7 @@ import re
 from typing import Dict, List, Optional
 from ..processing.langchain_shim import Document, PromptTemplate, ChatOpenAI
 from maya_sawa.people import NameDetector, ProfileManager, PersonalityPromptBuilder, PeopleWeaponManager, NameAdapter
+from ..config import chat_settings
 from ..config.config_manager import config_manager
 from ...services import gemini_models
 from maya_sawa.people.relationship_context import build_context, request_context, with_context
@@ -66,6 +67,7 @@ class QAChain:
         # 從配置管理器獲取 LLM 配置
         llm_config = config_manager.get_constant("LLM_CONFIG")
         self.llm = qa_llm(llm_config)
+        self._llm_config = llm_config
         
         # 初始化組件
         self.self_name = "Maya"  # 預設系統主角名稱，可被外部覆寫
@@ -88,6 +90,16 @@ class QAChain:
         self.chat_chain = self.prompt_template | self.llm
         
         logger.info("QAChain 初始化完成")
+
+    def _apply_chat_settings(self) -> None:
+        """Pick up sheet edits: rebuild the model when its settings changed, and the prompt every time."""
+        llm_config = config_manager.get_constant("LLM_CONFIG")
+        if llm_config != self._llm_config:
+            self.llm = qa_llm(llm_config)
+            self.name_detector.llm = self.llm
+            self._llm_config = llm_config
+        self._create_dynamic_prompt()
+        self.chat_chain = self.prompt_template | self.llm
 
     def _get_known_names(self) -> List[str]:
         """
@@ -140,23 +152,14 @@ class QAChain:
         # 取得主角的個人資料摘要（依目前 self.self_name）
         self_profile = self.profile_manager.get_profile_summary(self.self_name)
         
-        # 創建提示模板
-        self.prompt_template = PromptTemplate(
-            input_variables=["context", "question"],
-            template=f"""妳/你是 {self.self_name}。以下是你的基本資料：
+        # The wording lives in prompts.json / the sheet. The profile is inserted as text, so its braces are escaped.
+        def literal(value: str) -> str:
+            return str(value).replace("{", "{{").replace("}", "}}")
 
-{self_profile}
-
-請以 {self.self_name} 的身份回答問題，保持你的個性和語氣。回答要自然、有趣，不要直接複製資料內容。
-
-如果提供了上下文資料，請基於這些資料回答問題。如果沒有提供上下文，請基於你的知識回答。
-
-問題：{{question}}
-
-上下文：{{context}}
-
-請回答："""
-        )
+        template = config_manager.get_prompt("CHAT_PROMPT_TEMPLATE").format(
+            self_name=literal(self.self_name), self_profile=literal(self_profile),
+            question="{question}", context="{context}")
+        self.prompt_template = PromptTemplate(input_variables=["context", "question"], template=template)
 
     def refresh_profile(self):
         """
@@ -365,7 +368,7 @@ class QAChain:
         if _is_off_topic(query):
             logger.info(f"Off-topic request blocked: {query[:80]}")
             return {
-                "answer": "這種事不在我的職責範圍內。有關 TY Multiverse 的問題再來找我。",
+                "answer": chat_settings.message("OFF_TOPIC"),
                 "sources": [],
                 "found_characters": []
             }
@@ -400,6 +403,8 @@ class QAChain:
             self._create_dynamic_prompt()
             self.chat_chain = self.prompt_template | self.llm
         
+        self._apply_chat_settings()
+
         # 提前判斷是否為身份詢問
         lower_self = self.self_name.lower()
         identity_keywords = config_manager.get_keywords("IDENTITY_KEYWORDS")

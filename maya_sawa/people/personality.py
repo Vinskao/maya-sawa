@@ -49,8 +49,11 @@ class PersonalityPromptBuilder:
         # 初始化時不載入 personality，避免顯示錯誤角色的個性
         self.personality = ""
 
-        # 使用配置管理器載入規則
-        self.rules = config_manager.rules
+
+    @property
+    def rules(self):
+        """Read on every use, so sheet edits apply without a restart."""
+        return config_manager.rules
 
     def create_personality_prompt(self, query: str, additional_context: str = "") -> str:
         """

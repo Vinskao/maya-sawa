@@ -14,6 +14,8 @@ Markdown Q&A System - 配置管理器
 import json
 import os
 import logging
+
+from . import chat_settings
 from typing import Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -64,7 +66,7 @@ class ConfigManager:
         """
         if self._rules is None:
             self._rules = self._load_json_file('rules.json')
-        return self._rules
+        return chat_settings.apply('rules', self._rules)
     
     @property
     def keywords(self) -> Dict[str, Any]:
@@ -88,7 +90,7 @@ class ConfigManager:
         """
         if self._prompts is None:
             self._prompts = self._load_json_file('prompts.json')
-        return self._prompts
+        return chat_settings.apply('prompts', self._prompts)
     
     @property
     def constants(self) -> Dict[str, Any]:
@@ -100,7 +102,7 @@ class ConfigManager:
         """
         if self._constants is None:
             self._constants = self._load_json_file('constants.json')
-        return self._constants
+        return chat_settings.apply('constants', self._constants)
     
     def get_rule(self, key: str) -> str:
         """

@@ -1,0 +1,9 @@
+{
+  "BUSY": "Maya 目前還沒上班，今天的額度暫時用完了。先去逛逛站上的文章與市場頁，晚點或明天再來找我聊，我會在的。",
+  "BUSY_EN": "Maya is not on shift yet: today's AI allowance has run out for now. Look around the articles and market pages, and come back a little later or tomorrow.",
+  "OFF_TOPIC": "這種事不在我的職責範圍內。有關 TY Multiverse 的問題再來找我。",
+  "LOGIN_REQUIRED": "Maya 的問答需要先登入才能使用喔。請登入後再來問我。",
+  "LOGIN_REQUIRED_EN": "Please log in to chat with Maya.",
+  "DAILY_LIMIT": "今天的 {limit} 次提問已經用完了，明天再來找 Maya 吧。",
+  "DAILY_LIMIT_EN": "You've used today's {limit} questions. Please come back tomorrow."
+}
