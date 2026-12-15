@@ -34,9 +34,18 @@ CHECKS = [
 ]
 
 
-def run(fetch=fetch, sleep=time.sleep, attempts=5):
-    failures = []
+# What a maya-sawa deploy can break. Other services being down must not roll back a good release.
+DEPLOY_CHECKS = {"backend health", "market status", "quotes", "chat route"}
+
+
+def run(fetch=fetch, sleep=time.sleep, attempts=5, scope="all", force_fail=False):
+    failures = ["rollback drill"] if force_fail else []
+    if force_fail:
+        print("FAIL rollback drill (forced)", flush=True)
+        return failures
     for name, path, status, check, body in CHECKS:
+        if scope == "deploy" and name not in DEPLOY_CHECKS:
+            continue
         for attempt in range(attempts):
             try:
                 got, data = fetch(path, body)
@@ -54,4 +63,6 @@ def run(fetch=fetch, sleep=time.sleep, attempts=5):
 
 
 if __name__ == "__main__":
-    sys.exit(1 if run() else 0)
+    args = sys.argv[1:]
+    scope = args[args.index("--scope") + 1] if "--scope" in args else "all"
+    sys.exit(1 if run(scope=scope, force_fail="--force-fail" in args) else 0)

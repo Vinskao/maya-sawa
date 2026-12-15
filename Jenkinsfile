@@ -104,6 +104,8 @@ pipeline {
     parameters {
         booleanParam(name: 'ENABLE_MACRO_COLLECTION', defaultValue: true,
             description: 'Enable scheduled macro data collection during deployment (requires BLS_API_KEY and FRED_API_KEY Jenkins credentials).')
+        booleanParam(name: 'ROLLBACK_DRILL', defaultValue: false,
+            description: 'Force the post-deploy smoke test to fail, to prove the automatic rollback puts the previous image back.')
         booleanParam(name: 'DEPLOY_IBKR_GATEWAY', defaultValue: false,
             description: 'Deploy and restart the separate IBKR Gateway only when its code or configuration changed.')
     }
@@ -665,7 +667,7 @@ TELEGRAM_CHAT_ID=%s
         stage('Smoke test production') {
             steps {
                 container('python') {
-                    sh 'python scripts/smoke.py'
+                    sh "python scripts/smoke.py --scope deploy ${params.ROLLBACK_DRILL ? '--force-fail' : ''}"
                 }
             }
             post {
