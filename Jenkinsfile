@@ -605,6 +605,9 @@ TELEGRAM_CHAT_ID=%s
                                         echo "DB_DATABASE=${DB_DATABASE}"
                                         echo "REDIS_HOST=${REDIS_HOST}:${REDIS_CUSTOM_PORT}"
 
+                                        # Remember the running image so a failed smoke test can put it back.
+                                        sh scripts/rollback_previous.sh record maya-sawa maya-sawa default || true
+
                                         # Force recreate deployment for clean restart
                                         kubectl delete deployment maya-sawa -n default --ignore-not-found
                                         envsubst < k8s/deployment.yaml | kubectl apply -f -
@@ -663,6 +666,14 @@ TELEGRAM_CHAT_ID=%s
             steps {
                 container('python') {
                     sh 'python scripts/smoke.py'
+                }
+            }
+            post {
+                failure {
+                    // The new version is live but broken: put the previous image back. The build stays red.
+                    container('kubectl') {
+                        sh 'sh scripts/rollback_previous.sh restore maya-sawa maya-sawa default'
+                    }
                 }
             }
         }
