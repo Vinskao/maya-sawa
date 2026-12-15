@@ -234,3 +234,13 @@ flowchart TD
 - 兩個 agent key 端點：`GET /market/publishing/social/reports-wanted`（等待清單）與 `PUT .../reports-wanted/{code}/candidates`（寫入候選連結：只收 https、去重、每檔最多 5 筆）。
 - **限制：** 報告上傳只有擁有者能做（PDF 上傳流程），所以尋找員只能「提議連結」，不能自己上傳。要全自動，得另外做後端抓取官方 PDF 的功能（要防 SSRF 與檔案來源驗證）。
 - 排程（雲端 routine）還沒建立；提示在 `routines/report-finder.md`。
+
+## 2026-12-15：總經貼文只發給讀者看的部分
+
+總經分析沒有【結論】第一行，之前整份原文（版本增補、資料檢查紀錄、指標代碼）照貼。現在有【給讀者】段就只發「總經評論」加該段與網站連結；圖卡只印結論那一句。已發出的貼文不會自動修改。
+
+```mermaid
+flowchart LR
+  A[總經分析全文] --> B[貼文：給讀者段＋網站連結]
+  A --> C[圖卡：結論第一句]
+```

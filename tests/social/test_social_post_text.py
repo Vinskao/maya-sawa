@@ -12,7 +12,7 @@ def test_short_stock_post_is_verbatim_with_code_added_only_when_missing():
 
 
 def test_macro_post_uses_the_shared_title():
-    assert build_post(source('結論：中性', 'macro', 'US'), 'facebook') == '總經評論｜所有個股分析共用\n\n結論：中性'
+    assert build_post(source('結論：中性', 'macro', 'US'), 'facebook') == '總經評論\n\n結論：中性'
 
 
 def test_stock_caption_names_the_company_from_research_or_the_analysis_header():
@@ -83,3 +83,12 @@ def test_only_analyses_with_a_reader_section_are_postable():
     without = source('【結論】中立\n重點：月營收年增 168.82%、毛利率 68.59%。', code='7717')
     blog = {'id': 'blog:x:1', 'productType': 'blog', 'code': 'x', 'revision': 1, 'content': ''}
     assert postable([with_section, without, blog]) == [with_section, blog]
+
+
+def test_macro_without_a_verdict_first_line_posts_only_the_reader_section():
+    """2026-12-15: Instagram got the whole macro note, with version addenda, data-check log and series codes."""
+    content = ('總經評論｜第 30 版｜新公布：金融環境指標轉寬鬆\n\n【給讀者】借錢成本沒有回頭，接下來看 12/15 的 PPI。\n\n'
+               '結論：維持「中性」。需求端 230.42 億美元。\n\n─── 第 30 版增補（資料檢查 2026-12-15）───\nDGS10 4.86%')
+    for platform in ('instagram', 'threads', 'facebook', 'linkedin'):
+        assert build_post(source(content, 'macro', 'US'), platform) == (
+            f'總經評論\n\n借錢成本沒有回頭，接下來看 12/15 的 PPI。\n\n{SITE_LINE}')

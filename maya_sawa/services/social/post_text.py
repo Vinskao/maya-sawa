@@ -7,7 +7,7 @@ from .card import company_name
 
 SITE = 'tymultiverse.cc'
 SITE_LINE = '更多請至我的網站：https://tymultiverse.cc/'
-MACRO_TITLE = '總經評論｜所有個股分析共用'
+MACRO_TITLE = '總經評論'
 LIMITS = {'threads': 500, 'instagram': 2200, 'facebook': None, 'linkedin': 3000}
 BOUNDARIES = '\n。！？；'
 READER = re.compile(r'【給讀者】[ \t]*(.*?)(?=\n[ \t]*\n|\n【|\Z)', re.S)
@@ -28,6 +28,10 @@ def reader_text(content):
 def _with_identity(source):
     content = reader_text(source['content'])
     if source['productType'] == 'macro':
+        # The macro note has no 【結論】 first line; around the reader section are revision notes and data-check logs.
+        section = READER.search(source['content'])
+        if section and section.group(1).strip():
+            content = section.group(1).strip()
         return content if content.startswith(MACRO_TITLE) else f'{MACRO_TITLE}\n\n{content}'
     code = source['code']
     name = company_name(source)
@@ -59,7 +63,8 @@ def build_post(source, platform):
         from .blog_social import post_text
         return _fit(post_text(source), LIMITS[platform])
     text = _with_identity(source)
-    if reader_text(source['content']) != source['content'].strip() and SITE not in text:
+    trimmed = reader_text(source['content']) != source['content'].strip() or (source['productType'] == 'macro' and READER.search(source['content']))
+    if trimmed and SITE not in text:
         text = f'{text}\n\n{SITE_LINE}'
     return _fit(text, LIMITS[platform])
 

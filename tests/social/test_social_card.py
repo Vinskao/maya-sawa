@@ -123,3 +123,10 @@ def test_huatong_card_uses_company_name_and_omits_internal_research_status():
     assert card['tags'] == '循環順風 · 技術力中性 · 交貨中性'
     source['content'] = '【結論】中立 (新建)'
     assert parse_card(source)['verdict'] == '中立'
+
+
+def test_macro_card_shows_only_the_verdict_sentence():
+    """2026-12-15: the macro card printed the whole number paragraph, cut at every comma ('6 · 380 億美元')."""
+    card = parse_card({'productType': 'macro', 'code': 'US', 'revision': 30, 'updatedAt': '2026-12-15T02:00:00+00:00',
+                       'content': '結論：維持「中性」。需求端：剩餘履約義務 6,380 億美元，順風不變。'})
+    assert card['verdict'] == '維持「中性」' and card['tags'] == ''

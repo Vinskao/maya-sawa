@@ -81,7 +81,8 @@ def parse_card(source):
     match = VERDICT.search(content)
     if match:
         verdict = match.group(1).strip()
-        rest = match.group(2) if macro else RESEARCH_NOTE.sub('', match.group(2))
+        # The macro line continues with a long paragraph of figures: the card shows the verdict sentence only.
+        rest = '' if macro else RESEARCH_NOTE.sub('', match.group(2))
         tags = ' · '.join(part.strip() for part in re.split(r'[、，,]', rest.split('時機')[0].strip(' 。')) if part.strip())
     elif lines and HEADER_VERDICT.match(lines[0]):
         verdict = HEADER_VERDICT.match(lines[0]).group(1)
