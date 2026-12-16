@@ -13,6 +13,8 @@ _DATE = re.compile(r'(?<!\d)(20\d{2})-(\d{1,2})-(\d{1,2})(?!\d)')
 _CLOCK = re.compile(r'(?<!\d)(\d{1,2}):(\d{2})(?!\d)')
 _PERCENT = re.compile(r'(?<!\d)(\d+(?:\.\d+)?)\s*%')
 _THOUSANDS = re.compile(r'(?<=\d),(?=\d{3}(?:\D|$))')
+# The system adds the presenter's own greeting; an AI-written "我是瑪雅" would be spoken as a second introduction.
+_SELF_INTRO = re.compile(r'^\s*(?:(?:早安|大家好|各位好|哈囉|嗨)[，,\s]*)?我是(?:主播\s*)?(?:瑪雅|Maya|陳子晴|Uiobbeci|Duo)[。，,]\s*', re.I)
 _ALLOWED = re.compile(r'^[\u3400-\u4dbf\u4e00-\u9fffA-Za-z0-9\s，。.]*$')
 
 
@@ -45,7 +47,7 @@ def validate_spoken_transcript(text: str) -> str:
     # Check source references before any safe punctuation cleanup can obscure them.
     if _DOCUMENT_LANGUAGE.search(text):
         raise InvalidSpokenTranscript('Transcript contains document metadata')
-    cleaned = _clean_formatting(text)
+    cleaned = _clean_formatting(_SELF_INTRO.sub('', text, count=1))
     if _DOCUMENT_LANGUAGE.search(cleaned):
         raise InvalidSpokenTranscript('Transcript contains document metadata')
     if not _ALLOWED.fullmatch(cleaned):

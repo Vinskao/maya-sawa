@@ -56,3 +56,15 @@ def test_cleaner_preserves_signed_numeric_meaning():
     assert prepare_spoken_transcript('EPS為-0.25，營收增加+5.2%。') == (
         'EPS為負0.25，營收增加正百分之5.2。'
     )
+
+
+@pytest.mark.parametrize('intro', [
+    '早安，我是瑪雅。', '大家好，我是主播Maya。', '我是主播陳子晴。', '早安，我是主播 Uiobbeci，',
+])
+def test_leading_self_introduction_is_removed_because_the_system_adds_the_greeting(intro):
+    assert prepare_spoken_transcript(intro + '今天是12月16日，台股急跌。') == '今天是12月16日，台股急跌。'
+
+
+def test_a_sentence_that_merely_mentions_a_presenter_name_is_kept():
+    text = '昨天我是在說融資維持率，瑪雅提醒的風險仍在。'
+    assert prepare_spoken_transcript(text) == text
