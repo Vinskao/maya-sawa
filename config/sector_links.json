@@ -1,7 +1,7 @@
 [
   {"id": "power", "name": "重電／電力",
-   "us": [{"symbol": "VST", "name": "Vistra"}, {"symbol": "CEG", "name": "Constellation"}, {"symbol": "GEV", "name": "GE Vernova"}, {"symbol": "ETN", "name": "Eaton"}, {"symbol": "PWR", "name": "Quanta"}],
-   "tw": [{"code": "1503", "name": "士電", "yahoo": "1503.TW"}, {"code": "1513", "name": "中興電", "yahoo": "1513.TW"}, {"code": "1514", "name": "亞力", "yahoo": "1514.TW"}, {"code": "1519", "name": "華城", "yahoo": "1519.TW"}]},
+   "us": [{"symbol": "VST", "name": "Vistra"}, {"symbol": "CEG", "name": "Constellation"}, {"symbol": "GEV", "name": "GE Vernova"}, {"symbol": "ETN", "name": "Eaton"}, {"symbol": "PWR", "name": "Quanta"}, {"symbol": "HUBB", "name": "Hubbell"}, {"symbol": "NRG", "name": "NRG Energy"}],
+   "tw": [{"code": "1503", "name": "士電", "yahoo": "1503.TW"}, {"code": "1504", "name": "東元", "yahoo": "1504.TW"}, {"code": "1513", "name": "中興電", "yahoo": "1513.TW"}, {"code": "1514", "name": "亞力", "yahoo": "1514.TW"}, {"code": "1519", "name": "華城", "yahoo": "1519.TW"}, {"code": "1609", "name": "大亞", "yahoo": "1609.TW"}]},
   {"id": "optics", "name": "AI 光通訊",
    "us": [{"symbol": "LITE", "name": "Lumentum"}, {"symbol": "COHR", "name": "Coherent"}],
    "tw": [{"code": "3081", "name": "聯亞", "yahoo": "3081.TWO"}, {"code": "3105", "name": "穩懋", "yahoo": "3105.TWO"}, {"code": "6442", "name": "光聖", "yahoo": "6442.TW"}]},

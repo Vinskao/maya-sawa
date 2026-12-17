@@ -45,21 +45,39 @@ def last_move(payload: dict):
     return datetime.fromtimestamp(stamp, zone).date(), round((now / before - 1) * 100, 1)
 
 
-def find_links(sectors: list[dict], us_moves: dict, tw_moves: dict) -> list[dict]:
-    """One alert per sector with at least one strong US name and one strong Taiwan name."""
+def find_links(sectors: list[dict], us_moves: dict, tw_moves: dict, held: set = frozenset()) -> list[dict]:
+    """One alert per sector with at least one strong US name and one strong Taiwan name.
+    Held stocks get a star, and sectors holding one come first."""
     alerts = []
     for sector in sectors:
-        us = [(f"{m['symbol']} {m['name']}", us_moves[m["symbol"]]) for m in sector["us"]
+        def star(code):
+            return "★" if code in held else ""
+        us = [(f"{star(m['symbol'])}{m['symbol']} {m['name']}", us_moves[m["symbol"]]) for m in sector["us"]
               if us_moves.get(m["symbol"], 0) >= US_MIN_PCT]
-        tw = [(f"{m['code']} {m['name']}", tw_moves[m["code"]]) for m in sector["tw"]
+        tw = [(f"{star(m['code'])}{m['code']} {m['name']}", tw_moves[m["code"]]) for m in sector["tw"]
               if tw_moves.get(m["code"], 0) >= TW_MIN_PCT]
         if not us or not tw:
             continue
         def lines(rows):
             return "\n".join(f"　{label} {pct:+.1f}%" for label, pct in sorted(rows, key=lambda r: -r[1]))
-        alerts.append({"telegram": "news", "sector": sector["id"], "title": f"重點：{sector['name']} 美股大漲、台股同步上漲",
+        mine = any(label.startswith("★") for label, _ in us + tw)
+        alerts.append({"telegram": "news", "sector": sector["id"], "held": mine, "title": f"重點：{sector['name']} 美股大漲、台股同步上漲",
                        "body": f"美股（上一交易日）\n{lines(us)}\n台股（今天盤中）\n{lines(tw)}"})
-    return alerts
+    return sorted(alerts, key=lambda a: not a["held"])
+
+
+def compose(alerts: list[dict]) -> dict:
+    """Sectors found in the same check go out as one message."""
+    if len(alerts) == 1:
+        return alerts[0]
+    return {"telegram": "news", "title": f"重點：{len(alerts)} 個類股美股大漲、台股同步上漲",
+            "body": "\n\n".join(f"{a['title']}\n{a['body']}" for a in alerts)}
+
+
+def _held() -> set:
+    from ..databases.market_dashboard_db import market_dashboard_db
+    return {str(p.get("code", "")).upper() for p in market_dashboard_db.latest_auto()["positions"]
+            if p.get("productType", "stock") == "stock"}
 
 
 def _fetch(symbol: str, client: httpx.Client):
@@ -75,8 +93,8 @@ def _send(alert: dict) -> bool:
 class SectorLinkageMonitor:
     """Called after each quote refresh; polls at most every five minutes while Taipei trades."""
 
-    def __init__(self, sectors=None, fetch=None, store=None, send=_send, load=None):
-        self._load = load
+    def __init__(self, sectors=None, fetch=None, store=None, send=_send, load=None, held=_held):
+        self._load, self._held = load, held
         self._sectors, self._fetch_one, self._store, self._send = sectors, fetch, store, send
         self._last: datetime | None = None
         self._sent: set = set()
@@ -135,21 +153,31 @@ class SectorLinkageMonitor:
         # A US bar older than a long weekend is stale; a Taiwan bar must be today's.
         us = {s: raw[s][1] for s in us_symbols if s in raw and timedelta(0) <= today - raw[s][0] <= timedelta(days=4)}
         tw = {code: raw[y][1] for y, code in tw_symbols.items() if y in raw and raw[y][0] == today}
-        sent = []
+        try:
+            held = await asyncio.to_thread(self._held)
+        except Exception:
+            logger.warning("Holdings unreadable; sector alert sent without stars", exc_info=True)
+            held = set()
+        claimed = []
         store = self._claims()
-        for alert in find_links(sectors, us, tw):
+        for alert in find_links(sectors, us, tw, held):
             key = f"sector-linkage:{alert['sector']}"
             if (key, today) in self._sent:
                 continue
             if store is not None and not await asyncio.to_thread(store.record, key, today, ""):
                 self._sent.add((key, today))  # another pod, or this one before a restart, already sent it
                 continue
-            if await asyncio.to_thread(self._send, alert):
+            claimed.append(alert)
+        if not claimed:
+            return []
+        delivered = await asyncio.to_thread(self._send, compose(claimed))
+        for alert in claimed:
+            key = f"sector-linkage:{alert['sector']}"
+            if delivered:
                 self._sent.add((key, today))
-                sent.append(alert)
             elif store is not None:
                 await asyncio.to_thread(store.release, key, today)
-        return sent
+        return claimed if delivered else []
 
 
 sector_linkage_monitor = SectorLinkageMonitor()

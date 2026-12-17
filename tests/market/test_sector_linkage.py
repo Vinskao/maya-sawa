@@ -65,3 +65,19 @@ def test_the_shipped_sector_list_covers_power_in_both_markets():
     sectors = {s['id']: s for s in linkage.load_sectors()}
     assert sectors['power']['us'] and sectors['power']['tw']
     assert all(s['us'] and s['tw'] and s['name'] for s in sectors.values())
+
+
+def test_holdings_are_starred_and_their_sector_comes_first():
+    sectors = SECTORS + [{'id': 'memory', 'name': '記憶體', 'us': [{'symbol': 'MU', 'name': 'Micron'}],
+                          'tw': [{'code': '2408', 'name': '南亞科', 'yahoo': '2408.TW'}]}]
+    alerts = linkage.find_links(sectors, {'VST': 9.0, 'MU': 4.0}, {'1519': 9.0, '2408': 3.5}, held={'2408'})
+    assert [a['sector'] for a in alerts] == ['memory', 'power']
+    assert '★2408 南亞科' in alerts[0]['body'] and '★' not in alerts[1]['body']
+
+
+def test_sectors_found_together_arrive_as_one_message():
+    one, two = ({'telegram': 'news', 'sector': s, 'title': f'重點：{s}', 'body': f'body-{s}'} for s in ('a', 'b'))
+    assert linkage.compose([one]) == one
+    merged = linkage.compose([one, two])
+    assert merged['title'] == '重點：2 個類股美股大漲、台股同步上漲'
+    assert merged['body'].index('重點：a') < merged['body'].index('body-a') < merged['body'].index('重點：b')
