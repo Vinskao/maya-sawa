@@ -1,0 +1,20 @@
+[
+  {"id": "power", "name": "重電／電力",
+   "us": [{"symbol": "VST", "name": "Vistra"}, {"symbol": "CEG", "name": "Constellation"}, {"symbol": "GEV", "name": "GE Vernova"}, {"symbol": "ETN", "name": "Eaton"}, {"symbol": "PWR", "name": "Quanta"}],
+   "tw": [{"code": "1503", "name": "士電", "yahoo": "1503.TW"}, {"code": "1513", "name": "中興電", "yahoo": "1513.TW"}, {"code": "1514", "name": "亞力", "yahoo": "1514.TW"}, {"code": "1519", "name": "華城", "yahoo": "1519.TW"}]},
+  {"id": "optics", "name": "AI 光通訊",
+   "us": [{"symbol": "LITE", "name": "Lumentum"}, {"symbol": "COHR", "name": "Coherent"}],
+   "tw": [{"code": "3081", "name": "聯亞", "yahoo": "3081.TWO"}, {"code": "3105", "name": "穩懋", "yahoo": "3105.TWO"}, {"code": "6442", "name": "光聖", "yahoo": "6442.TW"}]},
+  {"id": "memory", "name": "記憶體",
+   "us": [{"symbol": "MU", "name": "Micron"}, {"symbol": "SNDK", "name": "Sandisk"}],
+   "tw": [{"code": "2408", "name": "南亞科", "yahoo": "2408.TW"}, {"code": "2344", "name": "華邦電", "yahoo": "2344.TW"}]},
+  {"id": "cooling", "name": "散熱／機房電源",
+   "us": [{"symbol": "VRT", "name": "Vertiv"}],
+   "tw": [{"code": "3017", "name": "奇鋐", "yahoo": "3017.TW"}, {"code": "3324", "name": "雙鴻", "yahoo": "3324.TWO"}, {"code": "2308", "name": "台達電", "yahoo": "2308.TW"}, {"code": "2301", "name": "光寶科", "yahoo": "2301.TW"}]},
+  {"id": "ai-server", "name": "AI 伺服器",
+   "us": [{"symbol": "DELL", "name": "Dell"}, {"symbol": "SMCI", "name": "Supermicro"}],
+   "tw": [{"code": "2382", "name": "廣達", "yahoo": "2382.TW"}, {"code": "3231", "name": "緯創", "yahoo": "3231.TW"}, {"code": "6669", "name": "緯穎", "yahoo": "6669.TW"}]},
+  {"id": "ai-chips", "name": "AI 晶片與先進製程",
+   "us": [{"symbol": "NVDA", "name": "NVIDIA"}, {"symbol": "AVGO", "name": "Broadcom"}, {"symbol": "AMD", "name": "AMD"}],
+   "tw": [{"code": "2330", "name": "台積電", "yahoo": "2330.TW"}, {"code": "3661", "name": "世芯-KY", "yahoo": "3661.TW"}, {"code": "3443", "name": "創意", "yahoo": "3443.TW"}]}
+]

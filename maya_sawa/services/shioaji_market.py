@@ -336,6 +336,11 @@ class ShioajiMarketService:
                 await intraday_alert_monitor.check_us(list({item["code"]: item for item in us_items}.values()))
             except Exception:
                 logger.exception("US watch / intraday check failed (non-fatal)")
+            try:  # US names of a sector jumped and its Taiwan names are rising (docs/SECTOR_LINKAGE.md)
+                from .sector_linkage import sector_linkage_monitor
+                await sector_linkage_monitor.check()
+            except Exception:
+                logger.exception("Sector linkage check failed (non-fatal)")
             try:  # the TAIEX itself, from Yahoo
                 await intraday_alert_monitor.check_index()
             except Exception:
