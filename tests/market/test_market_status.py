@@ -414,3 +414,9 @@ def test_sunday_mis_quote_cannot_replace_the_official_friday_close(monkeypatch):
     move = next(item for item in result["items"] if item["id"] == "move")
     assert "12/04" in move["zh"] and "40,963.46" in move["zh"] and "2.57%" in move["zh"]
     assert "盤中" not in move["zh"]
+
+
+def test_the_all_time_high_is_read_from_daily_closes():
+    """Weekly bars only keep Friday's close: in 2026 they put the TAIEX high at 47,940 instead of 49,823."""
+    from maya_sawa.services.market_status import YAHOO_ALL_URL
+    assert "interval=1d" in YAHOO_ALL_URL

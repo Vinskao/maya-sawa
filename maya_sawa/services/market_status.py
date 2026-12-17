@@ -87,7 +87,7 @@ SOX_WEEK_WARN = 4.0         # the week so far, once the U.S. session has closed
 VIX_WARN, VIX_ALERT, VIX_JUMP_WARN, VIX_JUMP_ALERT = 25.0, 30.0, 15.0, 25.0
 US_SOX_YAHOO, US_VIX_YAHOO = "^SOX", "^VIX"
 TAIEX_YAHOO = "^TWII"
-YAHOO_ALL_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=max&interval=1wk"
+YAHOO_ALL_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=10y&interval=1d"  # daily: weekly bars miss a mid-week peak
 DRAWDOWN_WARN, DRAWDOWN_ALERT = 20.0, 30.0   # % below the all-time closing high; shallower pullbacks are not an event
 YAHOO_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1mo&interval=1d"
 
