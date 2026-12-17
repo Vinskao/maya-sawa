@@ -50,6 +50,7 @@ FRED_RELEASES = {
     "9": ("retail_sales", "Advance Monthly Sales for Retail and Food Services"),
 }
 FRED_SERIES = {
+    "GDP": ("U.S. gross domestic product, annual rate", "billions of dollars", "quarterly"),
     "DFEDTARL": ("Federal funds target range, lower limit", "percent", "daily"),
     "DFEDTARU": ("Federal funds target range, upper limit", "percent", "daily"),
     "RSAFS": ("Advance retail sales and food services", "millions of dollars", "monthly"),
@@ -303,6 +304,7 @@ FINRA_MARGIN_PAGE = "https://www.finra.org/rules-guidance/key-topics/margin-acco
 PMI_SERIES = {
     "TW_PMI": ("Taiwan manufacturing PMI", "index points", "monthly"),
     "TW_PMI_ELECTRONICS": ("Taiwan manufacturing PMI, electronics and optical industry", "index points", "monthly"),
+    "TW_PMI_NEW_ORDERS": ("Taiwan manufacturing PMI, new orders index", "index points", "monthly"),
     "TW_NMI": ("Taiwan non-manufacturing NMI", "index points", "monthly"),
     "US_ISM_MFG_PMI": ("U.S. ISM manufacturing PMI", "index points", "monthly"),
     "US_ISM_SERVICES_PMI": ("U.S. ISM services PMI", "index points", "monthly"),
@@ -480,7 +482,27 @@ LONG_HISTORY_CODES = {"M2SL", "WALCL", "WTREGEN", "RRPONTSYD", "ECBASSETSW", "JP
     "US_NET_LIQUIDITY_DAILY", "TGA_DAILY"} | set(WORLD_MONEY_SERIES)
 
 
-FULL_HISTORY_CODES = set(FINRA_MARGIN_SERIES)   # long-cycle series: the whole stored history, not the usual window
+FULL_HISTORY_CODES = set(FINRA_MARGIN_SERIES) | {"GDP"}   # long-cycle series: the whole stored history, not the usual window
+
+
+def parse_cier_new_orders(html: str) -> list[dict]:
+    """The new-orders index from CIER's monthly PMI release text, with the month before it (value minus the stated change).
+
+    The sub-index is only published in prose and PDFs. The first mention is the manufacturing total; unreadable wording
+    gives no rows rather than a guess."""
+    text = re.sub(r"\s+", "", unescape(re.sub(r"<[^>]+>", "", html)))
+    month = re.search(r"(\d{4})年(\d{1,2})月[台臺]灣製造業採購經理人指數", text)
+    found = re.search(r"新增訂單指數(回跌|下跌|續跌|驟跌|回升|上升|續揚|攀升|躍升)(\d+(?:\.\d+)?)個百分點至(\d+(?:\.\d+)?)%", text)
+    if not month or not found:
+        return []
+    year, number = int(month.group(1)), int(month.group(2))
+    value, change = float(found.group(3)), float(found.group(2))
+    if not 20 <= value <= 90:
+        return []
+    before = value + change if "跌" in found.group(1) else value - change
+    previous = (year - 1, 12) if number == 1 else (year, number - 1)
+    return [{"code": "TW_PMI_NEW_ORDERS", "period": f"{y}-{m:02d}", "value": f"{v:.1f}"}
+            for (y, m), v in ((previous, before), ((year, number), value))]
 
 
 def parse_finra_margin_xlsx(raw: bytes) -> list[dict]:
@@ -527,6 +549,8 @@ def fred_fetch_order(codes, fetched_at: dict) -> list:
 
 def fred_observation_start(code: str, frequency: str, today: date) -> str:
     """First FRED observation date requested, including five calendar years for daily and weekly series."""
+    if code == "GDP":
+        return "1997-01-01"   # FINRA margin debt starts in 1997; their ratio needs GDP just as far back
     if code in LONG_HISTORY_CODES:
         return f"{LONG_HISTORY_START}-01"
     if frequency in ("daily", "weekly"):
@@ -1753,6 +1777,21 @@ class MarketMacroService:
             market_macro_db.finish_source_call(run_id, "error", detail=str(exc))
             raise
 
+    def _fetch_cier_new_orders(self) -> int:
+        """Adds the latest new-orders reading to what is already stored; a failure never fails the PMI refresh."""
+        try:
+            _, raw = _request_free_cached("cier:pmi-release", "https://www.cier.edu.tw/eco_cat/pmi-ch/", ttl_seconds=12 * 3600)
+            rows = parse_cier_new_orders(raw.decode("utf-8", errors="replace"))
+            if not rows:
+                return 0
+            kept = {row["period"]: row["value"] for row in (_macro_local_cache.get("series:TW_PMI_NEW_ORDERS") or {}).get("history", [])}
+            kept.update({row["period"]: row["value"] for row in rows})
+            return self._cache_free_series([{"code": "TW_PMI_NEW_ORDERS", "period": p, "value": v} for p, v in kept.items()],
+                                           PMI_SERIES, "CIER", "https://www.cier.edu.tw/eco_cat/pmi-ch/", fresh_for_seconds=12 * 3600)
+        except Exception as exc:
+            logger.warning("CIER new-orders reading unavailable: %s", type(exc).__name__)
+            return 0
+
     def _fetch_pmi_series(self) -> int:
         """Cache Taiwan PMI/NMI history from CIER's published monthly trend tables."""
         cache_key = "series:TW_PMI"
@@ -1797,7 +1836,7 @@ class MarketMacroService:
                 raise RuntimeError("cier_pmi_table_missing")
             saved = self._cache_free_series(output["TW_PMI"] + output["TW_PMI_ELECTRONICS"] + output["TW_NMI"], PMI_SERIES, "CIER", "https://www.cier.edu.tw/pmi-trend/", fresh_for_seconds=12 * 3600)
             market_macro_db.finish_source_call(run_id, "success", saved, http_status=status)
-            return saved
+            return saved + self._fetch_cier_new_orders()
         except Exception as exc:
             market_macro_db.finish_source_call(run_id, "error", detail=str(exc))
             raise
