@@ -15,7 +15,21 @@ flowchart LR
 | 次數 | 每個類股每天最多一則 |
 | 資料 | Yahoo 日線（台股約延遲 20 分鐘內） |
 
-門檻在 `services/sector_linkage.py`（`US_MIN_PCT`、`TW_MIN_PCT`）。改名單只改 `config/sector_links.json`：美股要 `symbol`、`name`；台股要 `code`、`name`、`yahoo`（上市 `.TW`、上櫃 `.TWO`）。
+門檻在 `services/sector_linkage.py`（`US_MIN_PCT`、`TW_MIN_PCT`）。## 改名單（API）
+
+| 方法 | 路徑（前綴 `/maya-sawa/market`） | 權限 |
+|------|------|------|
+| GET | `/dashboard/sector-links` | 公開 |
+| PUT | `/dashboard/sector-links/{id}` 整個類股新增或取代 | 站主登入；排程 agent key 只能新增成員 |
+| DELETE | `/dashboard/sector-links/{id}` | 站主登入（最後一個類股不能刪） |
+
+```json
+{"id": "power", "name": "重電／電力",
+ "us": [{"symbol": "VST", "name": "Vistra"}],
+ "tw": [{"code": "1519", "name": "華城", "yahoo": "1519.TW"}]}
+```
+
+台股 `yahoo` 上市用 `.TW`、上櫃用 `.TWO`。名單存在資料表 `maya_sawa_sector_link`；第一次修改前提供 `config/sector_links.json`，下次檢查（5 分鐘內）就用新名單。
 
 ## 開發方法
 

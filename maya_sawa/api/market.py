@@ -45,6 +45,7 @@ from ..databases.market_reports_db import market_reports_db
 from ..services import market_price_targets
 from ..services.market_research import validate_research_content, list_research
 from ..databases.market_industry_db import market_industry_db, validate_group
+from ..databases.sector_link_db import sector_link_db, validate_sector
 from ..services.market_selection import attach_underlying
 from ..services.market_history_collector import market_history_collector
 from ..services.market_fundamentals import market_fundamentals_service
@@ -819,6 +820,55 @@ async def put_market_industry(group_id: str, body: dict, editor: str = Depends(a
     except Exception as exc:
         logger.exception("Industry group save failed")
         raise HTTPException(status_code=503, detail="Industry database unavailable") from exc
+
+
+@router.get("/dashboard/sector-links", **public_data("跨市場聯動通知的類股（美股與台股成員）", "AI 分析與研究"))
+async def list_sector_links():
+    """Sectors watched for a joint US and Taiwan rise (docs/SECTOR_LINKAGE.md)."""
+    try:
+        return {"sectors": await asyncio.to_thread(sector_link_db.list)}
+    except Exception as exc:
+        logger.exception("Sector links unavailable")
+        raise HTTPException(status_code=503, detail="Sector database unavailable") from exc
+
+
+@router.put("/dashboard/sector-links/{sector_id}")
+async def put_sector_link(sector_id: str, body: dict, editor: str = Depends(analysis_editor)):
+    """Create or replace one sector."""
+    if body.get("id") != sector_id:
+        raise HTTPException(status_code=422, detail="Sector id in the body must match the URL")
+    try:
+        sector = validate_sector(body)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        if editor == AGENT_EDITOR:
+            current = await asyncio.to_thread(sector_link_db.get, sector_id) or {"us": [], "tw": []}
+            if any(m["symbol"] not in {n["symbol"] for n in sector["us"]} for m in current["us"]) or \
+                    any(m["code"] not in {n["code"] for n in sector["tw"]} for m in current["tw"]):
+                raise HTTPException(status_code=403, detail="The agent key can only add members to a sector")
+        return {"sector": await asyncio.to_thread(sector_link_db.save, sector), "saved": True}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Sector link save failed")
+        raise HTTPException(status_code=503, detail="Sector database unavailable") from exc
+
+
+@router.delete("/dashboard/sector-links/{sector_id}")
+async def delete_sector_link(sector_id: str, editor: str = Depends(analysis_editor)):
+    if editor == AGENT_EDITOR:
+        raise HTTPException(status_code=403, detail="The agent key cannot delete a sector")
+    try:
+        await asyncio.to_thread(sector_link_db.delete, sector_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Unknown sector") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Sector link delete failed")
+        raise HTTPException(status_code=503, detail="Sector database unavailable") from exc
+    return {"deleted": sector_id}
 
 
 @router.get("/dashboard/market-sizes", **public_data("各標的所屬市場的總規模（TAM）與出處", "AI 分析與研究"))

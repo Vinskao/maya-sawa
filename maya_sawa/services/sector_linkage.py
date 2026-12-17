@@ -2,7 +2,8 @@
 and Taiwan names of the same sector are rising today, send one priority Telegram message.
 
 Owner, 2026-12-17: 「美股台股都要有分類…抓到某某美股的動態且他屬於電力，台股某某電力股也同漲，要重點通知我」.
-Sectors and their members are in config/sector_links.json. Rules are pure (`find_links`, `last_move`);
+Sectors and their members come from the API's table (databases/sector_link_db.py),
+seeded from config/sector_links.json. Rules are pure (`find_links`, `last_move`);
 `SectorLinkageMonitor` fetches Yahoo daily charts, claims the day once in AutomationStore and sends.
 """
 import asyncio
@@ -74,7 +75,8 @@ def _send(alert: dict) -> bool:
 class SectorLinkageMonitor:
     """Called after each quote refresh; polls at most every five minutes while Taipei trades."""
 
-    def __init__(self, sectors=None, fetch=None, store=None, send=_send):
+    def __init__(self, sectors=None, fetch=None, store=None, send=_send, load=None):
+        self._load = load
         self._sectors, self._fetch_one, self._store, self._send = sectors, fetch, store, send
         self._last: datetime | None = None
         self._sent: set = set()
@@ -95,7 +97,21 @@ class SectorLinkageMonitor:
         with httpx.Client(timeout=10, headers={"User-Agent": USER_AGENT}) as client:
             return one(lambda symbol: _fetch(symbol, client))
 
+    def _current_sectors(self) -> list[dict]:
+        if self._sectors is not None:
+            return self._sectors
+        if self._load is None:
+            from ..databases.sector_link_db import sector_link_db
+            self._load = sector_link_db.list
+        try:
+            return self._load()
+        except Exception:
+            logger.warning("Sector list unreadable; using the bundled one", exc_info=True)
+            return load_sectors()
+
     def _claims(self):
+        if self._store is False:
+            return None
         if self._store is None:
             try:
                 from .market_automation import AutomationStore
@@ -111,7 +127,7 @@ class SectorLinkageMonitor:
         if self._last and now - self._last < POLL:
             return []
         self._last = now
-        sectors = self._sectors if self._sectors is not None else load_sectors()
+        sectors = await asyncio.to_thread(self._current_sectors)
         us_symbols = [m["symbol"] for s in sectors for m in s["us"]]
         tw_symbols = {m["yahoo"]: m["code"] for s in sectors for m in s["tw"]}
         raw = await asyncio.to_thread(self._moves, us_symbols + list(tw_symbols))
