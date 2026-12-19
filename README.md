@@ -53,86 +53,95 @@ GPT weekly opportunity discovery: [flow, validation and cloud task setup](docs/G
 
 ```mermaid
 flowchart LR
-    Client["Client / Frontend / Gateway"] --> Main["FastAPI app<br/>(maya_sawa/main.py)"]
+    Client["Frontend / Gateway (HTTP)"] --> Main["FastAPI app (maya_sawa/main.py)"]
+    Main --> Sec["SecurityMiddleware + Keycloak (core/security.py, core/auth)"]
+    Sec --> KC["Keycloak"]
 
     subgraph API["API routers (maya_sawa/api)"]
-        QA["qa / ask / people / voyeur"]
-        Content["articles / blog / videos / git_commits"]
-        Conv["conversations / ai_models"]
-        Market["market / market_reports / market_audio"]
-        Daily["daily_maya"]
-        Social["social_publishing / publisher_mcp"]
-        Research["research_pipeline"]
-        Misc["admin_users / otel_usage / runpod / proxy"]
+        QA["qa / greetings / legacy_chat_history / people / voyeur"]
+        Content["articles / blog / videos / git_commits / reader_events"]
+        Market["market / market_reports / tw_benchmark"]
+        Daily["daily_maya / market_audio / podcast / brief_subscriptions"]
+        Social["social_publishing / publisher_mcp / linkedin_jobs"]
+        Research["research_pipeline / research_mcp"]
+        Ops["admin_users / ai_visibility / otel_usage / runpod / proxy"]
     end
     Main --> API
 
     subgraph Svc["Services and workers"]
-        QAChain["QA chain (core/qa)"]
-        PeopleMods["people modules (maya_sawa/people)"]
-        MarketSvc["market_* services (maya_sawa/services)"]
-        Pipeline["research_pipeline"]
-        SocialSvc["social services (services/social)"]
+        QAChain["QA chain + people (core/qa, maya_sawa/people)"]
+        MarketSvc["market collectors and services (maya_sawa/services)"]
+        Pipeline["research pipeline (maya_sawa/research_pipeline)"]
+        SocialSvc["social runner and outbox (services/social)"]
+        Bg["lifespan background loops (main.py)"]
+        Metrics["MetricsConsumer (services/metrics_consumer.py)"]
         Celery["Celery tasks (maya_sawa/tasks)"]
-        Providers["AI providers (services/ai_providers)"]
     end
     QA --> QAChain
-    QA --> PeopleMods
-    Conv --> Providers
-    Conv --> Celery
+    Content --> PG
     Market --> MarketSvc
     Daily --> MarketSvc
     Research --> Pipeline
     Social --> SocialSvc
+    Main --> Bg
+    Bg --> MarketSvc
+    Bg --> Metrics
 
     subgraph Store["Storage (maya_sawa/databases)"]
         PG["PostgreSQL + pgvector"]
         Redis["Redis"]
+        Mongo["MongoDB"]
     end
     QAChain --> PG
-    PeopleMods --> PG
+    QAChain --> Redis
     MarketSvc --> PG
     MarketSvc --> Redis
     Pipeline --> PG
     SocialSvc --> PG
     Celery --> Redis
+    Metrics --> Mongo
 
     subgraph Ext["External services"]
+        Backend["TY backend (HTTP /tymb: people, ai-usage, palais-access)"]
         LLM["OpenAI / Gemini / Qwen"]
-        Shioaji["Shioaji (broker SDK)"]
-        Filings["Filing and financial data sources"]
-        Telegram["Telegram"]
-        SocialNet["LinkedIn / Meta"]
-        Speech["Azure Speech"]
+        Brokers["Shioaji / IBKR / Binance"]
+        Data["Public filings and macro data sources"]
+        Notify["Telegram / SMTP"]
+        SocialNet["Meta (Facebook, Instagram, Threads) / LinkedIn"]
+        Others["Azure Speech / OpenTimestamps / RunPod / LeetCode"]
     end
+    QAChain --> Backend
     QAChain --> LLM
-    Providers --> LLM
-    MarketSvc --> Shioaji
-    MarketSvc --> Filings
-    MarketSvc --> Speech
-    MarketSvc --> Telegram
+    Metrics -- "WebSocket" --> Backend
+    Pipeline --> LLM
+    MarketSvc --> LLM
+    MarketSvc --> Brokers
+    MarketSvc --> Data
+    MarketSvc --> Notify
+    MarketSvc --> Others
     SocialSvc --> SocialNet
+    Ops --> Others
 ```
 
 ### Q&A Flow (maya_sawa/core/qa)
 
 ```mermaid
 graph TD
-    A["User Request</br>(/qa/query)"] --> B{FastAPI Router};
+    A["User Request (/qa/query)"] --> B{FastAPI Router};
     B --> C["qa_chain.get_answer(query)"];
     C --> D{"Detect names in query"};
     
     %% 名稱檢測分支
-    D -- "Names found" --> E["Fetch character profiles</br>from DB"];
+    D -- "Names found" --> E["Fetch character profiles from DB"];
     E --> F{"Profile found?"};
-    F -- "Yes" --> G["Create prompt with</br>character profile"];
+    F -- "Yes" --> G["Create prompt with character profile"];
     F -- "No" --> H["Respond 'not found'"];
     
     %% 無名稱分支
     D -- "No names found" --> I{"Semantic search for people"};
-    I -- "People found" --> J["Generate answer from</br>search results"];
-    I -- "No one found" --> K["Similarity search</br>in Vector Store"];
-    K --> L["Create prompt with</br>document context"];
+    I -- "People found" --> J["Generate answer from search results"];
+    I -- "No one found" --> K["Similarity search in Vector Store"];
+    K --> L["Create prompt with document context"];
     
     %% 統一處理
     G --> M["Invoke LLM"];
@@ -150,7 +159,7 @@ graph TD
 ```mermaid
 flowchart TD
     subgraph "API Layer"
-        APIRouter["FastAPI Router<br/>(maya_sawa/api/qa.py)"]
+        APIRouter["FastAPI Router (maya_sawa/api/qa.py)"]
     end
 
     subgraph "Q&A Layer"
@@ -164,7 +173,7 @@ flowchart TD
         PeopleWeaponManager["PeopleWeaponManager"]
         PersonalityPromptBuilder["PersonalityPromptBuilder"]
         NameAdapter["NameAdapter"]
-        VectorStore["PostgresVectorStore"]
+        VectorStore["QAVectorDatabase (databases/qa_vector_db.py)"]
         ChatHistoryManager["ChatHistoryManager"]
         ConfigManager["ConfigManager"]
         ConnectionPoolManager["ConnectionPoolManager"]
@@ -172,9 +181,9 @@ flowchart TD
     end
 
     subgraph "External Services"
-        OpenAIAPI["OpenAI API<br/>Chat & Embeddings"]
-        PeopleAPI["People System API<br/>/tymb/people/*"]
-        ArticleAPI["Public Article API<br/>/paprika/articles"]
+        OpenAIAPI["OpenAI API Chat & Embeddings"]
+        PeopleAPI["People System API /tymb/people/*"]
+        ArticleAPI["Public Article API /paprika/articles"]
         PostgresDB["PostgreSQL"]
         RedisDB["Redis"]
     end
