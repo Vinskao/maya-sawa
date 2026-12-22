@@ -83,3 +83,31 @@ def test_only_known_codes_change_and_numbers_inside_values_do_not():
     assert tn.name_codes(text, NAMES) == \
         "META Meta Platforms 買、TXF 台指期 中立，目標價 3008.5、2026-10-28 更新 9999 檔、存貨 2330天、BTC-CRYPTO"
     assert tn.name_codes(text, {}) == text
+
+
+def test_a_failed_connection_is_retried_so_the_alert_is_not_lost(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:" + "a" * 30)
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    waits = []
+    monkeypatch.setattr(tn.time, "sleep", waits.append)
+    replies = [httpx.ConnectError("down"), httpx.Response(502), httpx.Response(200, json={"ok": True})]
+
+    def handler(request):
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    assert tn.send("update", "t", client=httpx.Client(transport=httpx.MockTransport(handler))) == {"sent": True}
+    assert waits == [2, 5]
+
+
+def test_a_read_timeout_is_not_retried_because_it_may_have_arrived(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:" + "a" * 30)
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        raise httpx.ReadTimeout("slow")
+    result = tn.send("update", "t", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert result == {"sent": False, "reason": "ReadTimeout"} and len(calls) == 1

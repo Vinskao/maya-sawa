@@ -8,6 +8,7 @@ from contextlib import nullcontext
 import logging
 import os
 import re
+import time
 
 import httpx
 
@@ -55,6 +56,24 @@ def format_message(kind: str, title: str, body: str = "") -> str:
     return (complete.rstrip() if sep else fitting) + suffix
 
 
+RETRY_DELAYS = (2, 5)  # seconds; two alerts were lost on 2026-12-22 to a single failed connection
+
+
+def _post(client: httpx.Client, url: str, payload: dict) -> httpx.Response:
+    """Retry only when the message certainly did not arrive: no connection, or Telegram answered 429/5xx.
+    A read timeout is not retried, because the message may have been delivered."""
+    for delay in (*RETRY_DELAYS, None):
+        try:
+            response = client.post(url, json=payload)
+            if delay is None or (response.status_code != 429 and response.status_code < 500):
+                return response
+        except (httpx.ConnectError, httpx.ConnectTimeout):
+            if delay is None:
+                raise
+        time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def send(kind: str, title: str, body: str = "", client: httpx.Client | None = None) -> dict:
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(), os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat:
@@ -64,8 +83,8 @@ def send(kind: str, title: str, body: str = "", client: httpx.Client | None = No
         own = client is None
         client = client or httpx.Client(timeout=10)
         try:
-            response = client.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                                   json={"chat_id": chat, "text": text, "disable_web_page_preview": True})
+            response = _post(client, f"https://api.telegram.org/bot{token}/sendMessage",
+                             {"chat_id": chat, "text": text, "disable_web_page_preview": True})
         finally:
             if own:
                 client.close()

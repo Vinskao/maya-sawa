@@ -3,7 +3,7 @@
 Used while Shioaji polling is off (SHIOAJI_QUOTE_POLL_ENABLED). The rows go through the same PostgreSQL/Redis path,
 so every page keeps reading the database. The owner accepts at most 20 minutes of delay on screen: this source is
 about a minute behind, collected every 10 minutes (docs/HOME_MARKET_CACHE.md). Yahoo is 20 minutes behind for
-Taiwan, so it must not be used here. Futures are not covered.
+Taiwan, so it must not be used here. Futures come from taifex_quotes.
 """
 import json
 import logging

@@ -479,6 +479,7 @@ spec:
             port: 8000
           initialDelaySeconds: 45
           periodSeconds: 10
+          timeoutSeconds: 5  # the only pod: one slow second must not take the site's API offline
       volumes:
       - name: temp-storage
         emptyDir: {}

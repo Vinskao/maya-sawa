@@ -27,6 +27,28 @@ flowchart LR
 
 **持股清單（2026-12-14 使用者指定）。** 永豐帳戶每 19 分鐘同步一次（`SHIOAJI_PORTFOLIO_CACHE_SECONDS=1140`，上限 20 分鐘），新買的標的最晚下一次同步後加入抓價清單。
 
+## 期貨報價來源（2026-12-23）
+
+永豐輪詢關閉後，台指期停在 12/12 的舊價。改抓期交所行情網（`mis.taifex.com.tw`）：台指期近月與持有中的個股期貨／指數期貨，
+日盤 08:45–14:00、夜盤 15:00–05:15（週五夜盤跨到週六），每 10 分鐘一次，走和股票相同的資料庫與 Redis 路徑。
+尚未成交的契約沒有價格，沿用前一次的值。
+
+```mermaid
+flowchart LR
+    T[期交所行情網 日盤／夜盤] --> Q[taifex_quotes]
+    S[證交所 mis 盤中] --> W[twse_quotes]
+    Q --> R[_refresh_quote_batch 每 10 分鐘]
+    W --> R
+    R --> P[(PostgreSQL 快照)]
+    R --> C[(Redis：TXF 與 DASHBOARD_QUOTES_V3)]
+    P --> D[/market/dashboard]
+    C --> D
+```
+
+開發方法：先用真實端點確認欄位與日盤／夜盤代號尾碼（`-F`／`-M`），夜盤過午夜的成交仍掛開盤那天的日期，需加一天。
+測試 `tests/market/test_taifex_quotes.py`。同一天發現兩則 Telegram 因單次連線失敗遺失，`telegram_notify` 對「確定沒送達」
+的情況（連不上、429、5xx）重試兩次，讀取逾時不重試以免重複；maya 只有一個 pod，readiness 逾時由 1 秒放寬到 5 秒。
+
 ## 開發方法
 
 1. 先用刷新端的台股快照及帶市場、名稱欄位的持股子集重現 Redis 未命中。舊鍵對完整清單雜湊，清單次序、欄位及成員都會影響命中。刷新端將去重後的有效行情整批存入新鍵，讀取端以交易類型和代號取交集。Redis 失敗時仍可讀 PostgreSQL。

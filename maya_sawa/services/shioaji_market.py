@@ -276,17 +276,21 @@ class ShioajiMarketService:
         from ..databases.market_fundamentals_db import market_fundamentals_db
         if not self._pending_quotes:
             now = time.monotonic()
-            from . import twse_quotes
+            from . import taifex_quotes, twse_quotes
+            local = datetime.now(TAIPEI_TZ)
+            stocks_open, futures_open = twse_quotes.collecting(local), taifex_quotes.session(local) is not None
             broker = os.getenv("SHIOAJI_QUOTE_POLL_ENABLED", "false").lower() == "true"
             interval = self._quote_interval_seconds if broker else twse_quotes.INTERVAL_SECONDS
             if (not market_fundamentals_db.quote_storage_ready or now - self._last_quote_attempt < interval
-                    or not (broker or twse_quotes.collecting(datetime.now(TAIPEI_TZ)))):
+                    or not (broker or stocks_open or futures_open)):
                 return []
             self._last_quote_attempt = now
             if broker:
                 rows = await self._run_with_relogin(lambda api: self._fetch_dashboard_quotes(api, selected), retry=False)
             else:
-                rows = await asyncio.to_thread(twse_quotes.fetch_taiwan_quotes, selected)
+                rows = await asyncio.to_thread(twse_quotes.fetch_taiwan_quotes, selected) if stocks_open else []
+                if futures_open:
+                    rows = rows + await asyncio.to_thread(taifex_quotes.fetch_futures_quotes, selected, local)
             self._pending_quotes = [row for row in rows if _has_price(row)]
         valid = self._pending_quotes
         if not valid:
