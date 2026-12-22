@@ -223,6 +223,7 @@ class QueryRequest(BaseModel):
     analysis_type: Optional[str] = None    # 分析類型 (如 "page_summary")
     page_url: Optional[str] = None         # 分析頁面的 URL (可選)
     content_length: Optional[int] = None   # 客戶端傳來的內容長度 (可選)
+    page_content: Optional[str] = None     # analysis_type=page_ask 時，讀者所在頁面的文字（text 是問題）
 
 class SyncRequest(BaseModel):
     """
@@ -558,6 +559,11 @@ async def query_document(request: QueryRequest, http_request: Request):
 
     # ==================== 頁面分析請求專用 ====================
     from ..core.processing import PageAnalyzer
+    if request.analysis_type == "page_ask":
+        result = await asyncio.to_thread(PageAnalyzer().answer_question, request.text, request.page_content or "",
+                                         request.language)
+        answer = result["answer"] if result["success"] else busy_answer(request.language)
+        return {"success": True, "answer": answer, "data": []}
     if request.analysis_type and request.analysis_type.startswith("page_"):
         logger.info(f"收到頁面分析請求: {request.analysis_type}")
         page_analyzer = PageAnalyzer()

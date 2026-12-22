@@ -46,3 +46,21 @@ flowchart LR
 - 沒有任何 `welcome` 的送出會被拒絕（422），避免清空分頁時一併清掉網站文字。
 - 閒置提醒：開著聊天且分頁可見、閒置 30 分鐘才出現一次（前端 `scripts/qabot/greetings.ts`）。
 - 測試：`tests/api/test_greetings.py`、前端 `tests/qabot/greetings.test.ts`。
+
+## 針對本頁回答（2026-12-23）
+
+使用者多半是問「頁面上的這些數字」。聊天視窗的開關打開時，前端把問題與目前頁面看得到的文字一起送出
+（`analysis_type=page_ask`、`text`＝問題、`page_content`＝頁面文字），後端只根據頁面內容回答，頁面沒有就直說沒有。
+取代原本「摘要／重點／技術／問題生成」四選一面板。
+
+```mermaid
+flowchart LR
+    Q[輸入問題] --> S{針對本頁回答？}
+    S -->|開| P[擷取頁面文字：先螢幕上、最多 12000 字] --> A[PageAnalyzer.answer_question]
+    S -->|關| C[原本的角色問答與文章檢索]
+    A --> R[回覆]
+    C --> R
+```
+
+開發方法：頁面內容當資料，提示詞要求忽略其中指令；模型失敗回「還沒上班」的柔性訊息，額度與原本問答共用。
+測試 `tests/services/test_page_ask.py`；前端擷取規則見 frontend `src/scripts/pageContext.ts`。

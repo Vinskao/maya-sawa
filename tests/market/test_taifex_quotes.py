@@ -24,17 +24,21 @@ def client(calls):
         calls.append(body)
         rows = ([row("TXF-P", "", "38667.49", ""), row("TXFB7-M", "38300.00", "38990.00"), row("TXFA7-M", "38214.00", "38926.00")]
                 if request.url.path.endswith("getQuoteList") else
-                [row("TMFA7-M", "38208.00", "38926.00", "233000"), row("RSFA7-M", "", "4035.00", "", SpotID="3529"), {"SymbolID": ""}])
+                [row("TMFA7-M", "38208.00", "38926.00", "233000"), row("RSFA7-M", "", "4035.00", "", SpotID="3529"),
+                 row("TMFA7-F", "38941.00", "39892.00", "134500"), row("RSFA7-F", "4035.00", "3810.00", "134452", SpotID="3529"),
+                 row("UIFA7-M", "", "931.00", ""), {"SymbolID": ""}])
         return httpx.Response(200, json={"RtCode": "0", "RtData": {"QuoteList": rows}})
     return httpx.Client(transport=httpx.MockTransport(handler))
 
 
 def test_night_session_front_month_and_held_contracts():
     calls = []
-    held = [{"productType": "futures", "code": code} for code in ("TMFA7", "RSFA7", "TXF")] + [{"productType": "stock", "code": "2330"}]
+    held = [{"productType": "futures", "code": code} for code in ("TMFA7", "RSFA7", "UIFA7", "TXF")] + [{"productType": "stock", "code": "2330"}]
     quotes = {q["symbol"]: q for q in taifex_quotes.fetch_futures_quotes(held, at(23, 1, 27), client=client(calls))}
-    assert set(quotes) == {"TXFA7", "TMFA7"}  # nothing traded yet in RSFA7: keep the stored price
-    assert calls[0]["MarketType"] == "1" and calls[1] == {"SymbolID": ["RSFA7-M", "TMFA7-M"]}
+    assert set(quotes) == {"TXFA7", "TMFA7", "RSFA7"}  # UIFA7 has no price at all: keep the stored one
+    assert calls[0]["MarketType"] == "1"
+    assert calls[1] == {"SymbolID": ["RSFA7-M", "RSFA7-F", "TMFA7-M", "TMFA7-F", "UIFA7-M", "UIFA7-F"]}
+    assert (quotes["RSFA7"]["close"], quotes["RSFA7"]["timestamp"]) == (4035.0, "2026-12-22T13:44:52+08:00")  # day close
     front = quotes["TXFA7"]
     assert (front["snapshotKey"], front["deliveryMonth"], front["close"], front["change"], front["changePercent"]) == \
         ("TXF", "202701", 38214.0, -712.0, -1.83)

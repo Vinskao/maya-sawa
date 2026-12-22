@@ -84,12 +84,15 @@ def fetch_futures_quotes(instruments: list[dict], now: datetime, client=None) ->
             "PageNo": "", "SortColumn": "", "AscDesc": "A"}) if (quote := _quote(row, now))]
         front = min(listed, key=lambda quote: quote["deliveryMonth"], default=None)
         found = {front["symbol"]: {**front, "snapshotKey": "TXF"}} if front else {}
-        suffix = "-F" if market == "0" else "-M"
+        # Most stock futures have no night session: at night also ask for the day session, and keep the newer price.
+        suffixes = ("-F",) if market == "0" else ("-M", "-F")
         held = sorted({str(item.get("code") or "").upper() for item in instruments if item.get("productType") == "futures"})
-        wanted = [code + suffix for code in held if _CONTRACT.fullmatch(code) and code not in found]
+        wanted = [code + suffix for code in held if _CONTRACT.fullmatch(code) and code not in found for suffix in suffixes]
         if wanted:
-            found.update({quote["symbol"]: quote for row in rows("getQuoteDetail", {"SymbolID": wanted})
-                          if (quote := _quote(row, now))})
+            for row in rows("getQuoteDetail", {"SymbolID": wanted}):
+                quote = _quote(row, now)
+                if quote and quote["timestamp"] > found.get(quote["symbol"], {}).get("timestamp", ""):
+                    found[quote["symbol"]] = quote
         return list(found.values())
     except (httpx.HTTPError, ValueError, AttributeError):
         logger.warning("TAIFEX quotes unavailable", exc_info=True)
