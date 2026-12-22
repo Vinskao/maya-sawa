@@ -74,3 +74,17 @@ def test_pdf_sources_use_the_pdf_text_layer(monkeypatch):
     db = Db()
     assert ts.collect(db, [pdf], fetch=lambda s: b'%PDF-1.7 fake', now=NOW)['new'] == 1
     assert len(next(iter(db.saved.values()))['pages']) == 2
+
+
+def test_a_new_date_stamp_or_a_menu_is_not_a_new_version():
+    # The NIST project page was stored seven times in two weeks (2026-12-23).
+    class Stored(Db):
+        def source_lines(self, url):
+            return {line.strip() for kw in self.saved.values() for page in kw['pages'] for line in page.splitlines()}
+
+    db = Stored()
+    page = PAGE.replace('</main>', '<p>Created January 03, 2017 , Updated December 02, 2026</p></main>')
+    assert ts.collect(db, [SOURCE], fetch=lambda s: page, now=NOW)['new'] == 1
+    assert ts.collect(db, [SOURCE], fetch=lambda s: page.replace('December 02', 'December 04').replace('</main>', '<p>PQC Standards</p></main>'), now=NOW)['known'] == 1
+    news = page.replace('</main>', '<p>December 3, 2026: NIST statement on the implications of recent research</p></main>')
+    assert ts.collect(db, [SOURCE], fetch=lambda s: news, now=NOW)['new'] == 1

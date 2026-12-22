@@ -25,6 +25,8 @@ USER_AGENT = "maya-sawa-source-reader (+https://tymultiverse.cc)"  # says who it
 MAX_BYTES = 30 * 1024 * 1024
 MIN_TEXT = 200
 PAGE_CHARS = 8000
+NEWS_LINE = 25  # a shorter new line is a menu entry
+STAMP = re.compile(r"(?:Updated|Created|Last updated:?)\s+[A-Z][a-z]+ \d{1,2}, \d{4}")
 
 SOURCES = [
     {"key": "openai-pqc-joint-statement", "kind": "html", "hosts": ("openai.com",), "publisher": "OpenAI（聯合聲明）",
@@ -89,12 +91,22 @@ def record(db, source: dict, content, today: date) -> str:
         raise ValueError("no readable text")
     if review_report_pages(pages).flagged:
         return "quarantined"
+    if source["kind"] == "html" and hasattr(db, "source_lines") and not _new_lines(pages, db.source_lines(source["url"])):
+        return "known"
     pages[0] = f"來源：{source['url']}\n擷取日：{today.isoformat()}\n\n{pages[0]}"
     digest = hashlib.sha256(f"trusted:{source['key']}:{hashlib.sha256(_hash_input(source, content)).hexdigest()}".encode()).hexdigest()
     _, duplicate = db.save_extracted(
         title=source["title"], publisher=source["publisher"], published_at=today, visibility="public",
         uploaded_by=TRUSTED_UPLOADER, digest=digest, pdf=b"", pages=pages, source_url=source["url"], status="claims_pending")
     return "known" if duplicate else "new"
+
+
+def _new_lines(pages: list[str], known: set[str]) -> list[str]:
+    """Sentences no stored version has shown. Menus that come and go and an "Updated <date>" stamp are not news:
+    the NIST project page was stored seven times in two weeks because of them."""
+    plain = lambda line: STAMP.sub("", line).strip()
+    seen = {plain(line) for line in known}
+    return [line for page in pages for line in page.splitlines() if len(plain(line)) >= NEWS_LINE and plain(line) not in seen]
 
 
 def _hash_input(source: dict, content) -> bytes:
@@ -112,4 +124,6 @@ def collect(db, sources=None, fetch=fetch_source, now: datetime | None = None) -
         except Exception as exc:
             logger.warning("Trusted source %s failed: %s", source["key"], type(exc).__name__)
             counts["failed"] += 1
+    if hasattr(db, "archive_superseded"):
+        db.archive_superseded(TRUSTED_UPLOADER)
     return counts

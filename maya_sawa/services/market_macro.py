@@ -228,6 +228,9 @@ TAIEX_BIAS_SERIES = {
     "TW_TAIEX_BIAS_120": ("TAIEX bias from the 120-session average (derived from TWSE FMTQIK)", "percent", "daily"),
     "TW_TAIEX_BIAS_240": ("TAIEX bias from the 240-session average (derived from TWSE FMTQIK)", "percent", "daily"),
 }
+# The same series on FRED, used only when Yahoo fails. Gold and the ICE dollar index have no free twin there.
+YAHOO_FRED_BACKUP = {"US_SP500": "SP500", "US_NASDAQ": "NASDAQCOM", "US_SOX": "NASDAQSOX", "JP_NIKKEI": "NIKKEI225",
+                     "US_VIX": "VIXCLS", "WTI_CRUDE_USD": "DCOILWTICO", "USD_JPY": "DEXJPUS", "EUR_USD": "DEXUSEU", "USD_KRW": "DEXKOUS"}
 YAHOO_BIAS_WINDOWS = (20, 60, 120, 240)
 YAHOO_BIAS_INDICES = {"US_SP500": "S&P 500", "US_SOX": "Philadelphia Semiconductor Index"}
 YAHOO_BIAS_SERIES = {
@@ -1496,6 +1499,37 @@ class MarketMacroService:
             market_macro_db.finish_source_call(run_id, "error", detail=str(exc))
             raise
 
+    def _yahoo_or_fred(self, code: str, symbol: str) -> tuple[list[dict], str, str, int | None]:
+        """(rows, source, url, status). When Yahoo fails, FRED's copy of the same series extends what is stored."""
+        try:
+            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=10y&interval=1d"
+            status, raw = _request_free_cached(f"yahoo:{symbol}:10y", url, ttl_seconds=6 * 3600, extra_headers=BROWSER_AGENT)
+            result = (json.loads(raw).get("chart", {}).get("result") or [{}])[0]
+            zone = ZoneInfo(result.get("meta", {}).get("exchangeTimezoneName") or "America/New_York")
+            closes = ((result.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
+            rows = [{"code": code, "period": datetime.fromtimestamp(stamp, zone).date().isoformat(), "value": round(close, 2)}
+                for stamp, close in zip(result.get("timestamp") or [], closes) if close]
+            if not rows: raise RuntimeError("yahoo_no_rows")
+            return rows, "Yahoo Finance", f"https://finance.yahoo.com/quote/{urllib.parse.quote(symbol)}/", status
+        except Exception:
+            backup = YAHOO_FRED_BACKUP.get(code)
+            if not backup or not FRED_KEY: raise
+            run_id = market_macro_db.reserve_source_call("FRED", daily_limit=FRED_DAILY_BUDGET, minute_limit=60)
+            if run_id is None: raise
+            try:
+                params = urllib.parse.urlencode({"series_id": backup, "file_type": "json", "sort_order": "asc", "limit": "10000",
+                    "observation_start": date.today().replace(year=date.today().year - 9, day=1).isoformat(), "api_key": FRED_KEY})
+                status, raw = _request(f"https://api.stlouisfed.org/fred/series/observations?{params}")
+                rows = fred_observation_rows(code, json.loads(raw).get("observations") or [], "daily")
+                if not rows: raise RuntimeError("fred_no_rows")
+                market_macro_db.finish_source_call(run_id, "success", len(rows), detail=f"backup:{backup}", http_status=status)
+            except Exception as exc:
+                market_macro_db.finish_source_call(run_id, "error", detail=type(exc).__name__)
+                raise RuntimeError("yahoo_and_fred_failed") from None  # the FRED URL carries the key
+            days = {row["period"]: {**row, "code": code} for row in (_macro_local_cache.get(f"series:{code}") or {}).get("history") or []}
+            days.update({row["period"]: row for row in rows if row["period"] not in days})
+            return list(days.values()), "FRED (Yahoo backup)", f"https://fred.stlouisfed.org/series/{backup}", status
+
     def _fetch_yahoo_markets(self) -> int:
         """Cache ten years of daily closes per Yahoo symbol; one failing symbol does not drop the others.
 
@@ -1508,14 +1542,7 @@ class MarketMacroService:
         saved, failures, status = 0, [], None
         for code, symbol in due.items():
             try:
-                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=10y&interval=1d"
-                status, raw = _request_free_cached(f"yahoo:{symbol}:10y", url, ttl_seconds=6 * 3600, extra_headers=BROWSER_AGENT)
-                result = (json.loads(raw).get("chart", {}).get("result") or [{}])[0]
-                zone = ZoneInfo(result.get("meta", {}).get("exchangeTimezoneName") or "America/New_York")
-                closes = ((result.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
-                rows = [{"code": code, "period": datetime.fromtimestamp(stamp, zone).date().isoformat(), "value": round(close, 2)}
-                    for stamp, close in zip(result.get("timestamp") or [], closes) if close]
-                source_url = f"https://finance.yahoo.com/quote/{urllib.parse.quote(symbol)}/"
+                rows, source, source_url, status = self._yahoo_or_fred(code, symbol)
                 if code in YAHOO_BIAS_INDICES:
                     from maya_sawa.services.taiex_bias import bias_series
                     closes_by_date = {row["period"]: float(row["value"]) for row in rows}
@@ -1524,8 +1551,8 @@ class MarketMacroService:
                         for window in YAHOO_BIAS_WINDOWS
                         for period, value in bias_series(closes_by_date, window).items()
                     ]
-                    saved += self._cache_free_series(bias_rows, YAHOO_BIAS_SERIES, f"Yahoo Finance {symbol} (computed)", source_url)
-                saved += self._cache_free_series(rows, YAHOO_SERIES, "Yahoo Finance", source_url)
+                    saved += self._cache_free_series(bias_rows, YAHOO_BIAS_SERIES, f"{source} {symbol} (computed)", source_url)
+                saved += self._cache_free_series(rows, YAHOO_SERIES, source, source_url)
             except Exception as exc:
                 failures.append(f"{code}:{str(exc)[:30]}")
         if len(failures) == len(due):

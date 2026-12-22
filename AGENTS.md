@@ -10,6 +10,8 @@ Benchmark 年報強弱、持股定位與量化驗證：[方法、API 與測試](
 
 市場長期財務資料與回補容量：[十年採集範圍與驗證](docs/LONG_TERM_MARKET_HISTORY.md)。
 
+每項資料的來源、備援與單一來源清單：[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)。
+
 首頁報價與總經讀取快取：[docs/HOME_MARKET_CACHE.md](docs/HOME_MARKET_CACHE.md)。
 
 市場快報語音的設計、測試與未完成事項：[docs/MARKET_AUDIO.md](docs/MARKET_AUDIO.md)。

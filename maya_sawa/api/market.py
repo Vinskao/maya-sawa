@@ -86,6 +86,18 @@ async def get_overseas_research(code: str, market: str):
         raise HTTPException(status_code=503, detail='Persisted overseas data temporarily unavailable')
 
 
+@router.get("/dashboard/bars", **public_data("多檔股票近一年日線（一次最多 120 檔）", "行情與標的"))
+async def get_stored_bars(codes: str, days: int = 90):
+    """Daily bars of several stocks in one read, e.g. codes=2330-TW,NVDA-US. Stored rows only; unknown codes are left out."""
+    from ..services.price_fallback import get_price_fallback, report_instruments
+    items = report_instruments(codes.split(",")[:120])
+    if not items or not 1 <= days <= 260:
+        raise HTTPException(status_code=422, detail="codes must look like 2330-TW,NVDA-US and days must be 1-260")
+    stored = await asyncio.to_thread(get_price_fallback().read, sorted(items))
+    return {"items": {f"{code}-{market}": {"source": row["source"], "fetchedAt": row["fetchedAt"], "bars": row["bars"][-days:]}
+                      for (market, code), row in stored.items()}}
+
+
 class DashboardCustomSelection(BaseModel):
     symbols: list[dict[str, str]] = Field(max_length=5)
 
@@ -1025,6 +1037,13 @@ async def get_market_dashboard():
             except Exception:
                 logger.warning('Persisted IBKR quote unavailable; using position valuation')
         quotes[key] = dashboard_quote(position, ibkr_snapshot.get('fetchedAt'), persisted)
+    # IBKR logged out: the stored free quote is newer than the broker's last one, so it takes over (docs/DATA_SOURCES.md).
+    from ..services.price_fallback import get_price_fallback, newer_quote
+    overseas = [item for item in auto_rows if item["productType"] == "stock" and item["market"] not in {"TW", "CRYPTO"}]
+    stored = await asyncio.to_thread(get_price_fallback().read, [(item["market"], item["code"].upper()) for item in overseas])
+    for item in overseas:
+        key = ("stock", item["code"].upper(), item["market"])
+        quotes[key] = newer_quote(quotes.get(key), stored.get((item["market"], key[1])), item)
     try:
         txf = await shioaji_market_service.get_taiex_futures_quote()
     except Exception:

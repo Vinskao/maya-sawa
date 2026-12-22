@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
 from pgvector.sqlalchemy import Vector
@@ -469,18 +469,45 @@ class MarketReportsDatabase:
                 (MarketReport.status == "claims_pending") | (
                     (MarketReport.status == "failed") & (MarketReport.page_count > 0) & (MarketReport.text != "")
                 ),
-            ).order_by(MarketReport.received_at).all()
+            # Newest first, chosen sources and uploads before channel posts: a run reads about ten, so oldest-first left
+            # this week's reports waiting behind backlog posts (2026-12-23: 195 queued, 47 of them from 2020).
+            ).order_by(MarketReport.uploaded_by == COLLECTOR_UPLOADER,
+                       func.coalesce(MarketReport.published_at, date(1970, 1, 1)).desc(), MarketReport.received_at.desc()).all()
             return [{"id": row.id} for row in rows]
 
-    def report_codes(self) -> set[str]:
-        """Stock codes that at least one public, ready report makes a claim about."""
+    def source_lines(self, source_url: str) -> set[str]:
+        """Every line any stored version of a web source has shown."""
+        if not self.sessions:
+            raise RuntimeError("Market reports database unavailable")
+        with self.sessions() as session:
+            texts = session.query(MarketReport.text).filter(MarketReport.source_url == source_url).all()
+        return {line.strip() for (text,) in texts for line in (text or "").splitlines()}
+
+    def archive_superseded(self, uploader: str) -> int:
+        """Of several waiting versions of one source page only the newest is worth reading; the others are parked."""
+        if not self.sessions:
+            raise RuntimeError("Market reports database unavailable")
+        with self.sessions.begin() as session:
+            rows = (session.query(MarketReport).filter(MarketReport.uploaded_by == uploader, MarketReport.status == "claims_pending",
+                    MarketReport.source_url.isnot(None)).order_by(MarketReport.received_at.desc()).all())
+            seen, parked = set(), 0
+            for row in rows:
+                if row.source_url in seen:
+                    row.status = "archived"
+                    parked += 1
+                seen.add(row.source_url)
+            return parked
+
+    def report_codes(self, days: int | None = None) -> set[str]:
+        """Stock codes that at least one public, ready report (of the last `days` days) makes a claim about."""
         if not self.sessions:
             raise RuntimeError("Market reports database unavailable")
         with self.sessions() as session:
             rows = (
                 session.query(MarketReportClaim.codes)
                 .join(MarketReport)
-                .filter(MarketReport.visibility == "public", MarketReport.status == "ready")
+                .filter(MarketReport.visibility == "public", MarketReport.status == "ready",
+                        *([MarketReport.published_at >= date.today() - timedelta(days=days)] if days else []))
                 .all()
             )
         return {str(code) for (codes,) in rows for code in (codes or [])}

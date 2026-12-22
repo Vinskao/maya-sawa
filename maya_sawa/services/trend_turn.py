@@ -209,6 +209,17 @@ def intraday_session(quote: dict | None, levels: dict | None) -> dict | None:
             "below": [a["label"] for a in averages if price < a["level"]]}
 
 
+def market_row(code: str, name: str, name_en: str, closes: dict[str, float], recent: dict | None) -> dict | None:
+    """One index with its alignment. `recent` (services/price_fallback.py) adds the days the six-hourly series lacks and,
+    for a session still trading, its latest price with the time of that price."""
+    bars = {bar["date"]: bar["close"] for bar in (recent or {}).get("bars") or []}
+    found = alignment({**closes, **bars})
+    if not found:
+        return None
+    stamp = ((recent or {}).get("quote") or {}).get("timestamp")
+    return {"code": code, "name": name, "nameEn": name_en, **found, "quotedAt": stamp, "source": (recent or {}).get("source")}
+
+
 def load(today: date, night_quote: dict | None = None) -> dict:
     """Read the stored series and flows, then evaluate."""
     from . import foreign_flow, institutional_total
@@ -219,11 +230,10 @@ def load(today: date, night_quote: dict | None = None) -> dict:
         cached = _macro_local_cache.get(f"series:{code}") or {}
         return {row["period"]: row["value"] for row in cached.get("history") or []}
 
-    markets = []
-    for code, name, name_en in MARKETS:
-        found = alignment(series(code))
-        if found:
-            markets.append({"code": code, "name": name, "nameEn": name_en, **found})
+    from .price_fallback import INDICES, get_price_fallback
+    recent = get_price_fallback().read([(INDICES[code][0], code) for code, *_ in MARKETS if code in INDICES])
+    markets = [row for row in (market_row(code, name, name_en, series(code), recent.get((INDICES[code][0], code)) if code in INDICES else None)
+                               for code, name, name_en in MARKETS) if row]
     result = evaluate(series("TW_TAIEX"), series("TW_MARKET_TURNOVER"), series("TW_MARGIN_BALANCE"),
                       institutional_total.recent_points(today, 14), foreign_flow.recent_points(today, 21))
     result["markets"] = markets

@@ -74,6 +74,7 @@ from .api.research_pipeline import router as research_pipeline_router
 from .research_pipeline.container import get_container as get_research_pipeline_container
 from .services.shioaji_market import shioaji_market_service
 from .services.ibkr_market import ibkr_market_service
+from .services.price_fallback import price_fallback_loop
 from .services.market_history_collector import market_history_collector
 from .services.market_fundamentals import market_fundamentals_service
 from .services.metrics_consumer import MetricsConsumer
@@ -565,6 +566,7 @@ async def _startup_event():
         asyncio.create_task(_youtube_daily_loop())
         asyncio.create_task(_insider_transfer_loop())
         asyncio.create_task(_sec_financials_loop())
+        asyncio.create_task(price_fallback_loop())
         asyncio.create_task(_social_metrics_loop())
         asyncio.create_task(linkedin_gmail_loop())
         global _brief_mail_task

@@ -217,7 +217,12 @@ class IbkrResearchCollector:
         if history_meta:
             datasets['history_raw'] = {**history_meta, 'payload': {k: v for k, v in history_meta['payload'].items() if k != 'data'}}
         daily = [row['payload'] for row in self.db.history(code, market, 'daily')]
+        # The gateway is logged out for days at a time; the stored free source fills what it did not deliver.
+        from .price_fallback import get_price_fallback, merge_daily
+        stored = get_price_fallback().read([(market, code)]).get((market, code))
+        daily = merge_daily(daily, stored)
         result = {'code': code, 'market': market, 'source': 'Interactive Brokers CPAPI', 'persisted': True,
+                'fallback': {k: stored[k] for k in ('source', 'fetchedAt', 'quote')} if stored else None,
                 'datasets': datasets, 'coverage': {k: {a: b for a, b in (v or {}).items() if a != 'payload'} | {'detail': (v or {}).get('payload', {}) if (v or {}).get('status') != 'ok' else None} for k, v in coverage.items()},
                 'daily': daily, 'technical': technical_summary(daily),
                 'gaps': ['CPAPI does not supply quarterly statements, earnings estimates, institutional ownership or short interest. US SEC financials are supplemented where available; Japan results come from J-Quants summaries (two years, ending 12 weeks back) and TDnet 決算短信 (recent releases); Korea results from OpenDART periodic reports.',
