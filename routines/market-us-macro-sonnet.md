@@ -117,7 +117,7 @@ body.json = {"model": "Claude Sonnet 5.5（排程：美股與總經）", "conten
 - 何時寫（按節點逐一判斷，不是每輪都寫）：
   - 沒有分析的節點：本輪一定寫。
   - 只含月、季、週資料的節點：比對現有分析第三行的期間與 macro API 各序列的最新期間（indicators[].history 最後一筆的 period，frequency 欄位看頻率）；有新期間或修正值才更新，否則跳過。
-  - 含任一日資料的節點（殖利率、油價、利差、匯率等）：只在週六那一輪（台北時間週六早上，美股週五收盤後）更新一次；週二到週五的輪次跳過。
+  - 含任一日資料的節點（殖利率、油價、利差、匯率等）：週六那一輪（台北時間週六早上，美股週五收盤後）更新一次；其他輪次只補 updatedAt 距今超過 7 天的節點（週六那輪可能因額度用完或故障沒跑，2026-12-19 發生過），其餘跳過。
   - 焦點節點：除了上面的規則，若本輪有連入它的節點判讀改變，也要更新。
 - 順序：依 rows 順序、每列 stage 由小到大寫一般節點，最後寫 focus 節點。
 - 儲存：curl -sS -X PUT "https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/{節點 id 大寫}?productType=macro-node" -H "Content-Type: application/json" --data-binary @body.json，body 與第 4 節相同（expectedRevision 用 macro/nodes 讀到的 revision，沒有就 0），409／401／503 照第 4 節處理。
