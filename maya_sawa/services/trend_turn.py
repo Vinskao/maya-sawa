@@ -217,7 +217,13 @@ def market_row(code: str, name: str, name_en: str, closes: dict[str, float], rec
     if not found:
         return None
     stamp = ((recent or {}).get("quote") or {}).get("timestamp")
-    return {"code": code, "name": name, "nameEn": name_en, **found, "quotedAt": stamp, "source": (recent or {}).get("source")}
+    live = False
+    if stamp:
+        from .price_fallback import CLOSES, INDICES, ZONES
+        zone = INDICES[code][0]
+        local = datetime.fromisoformat(stamp).astimezone(ZoneInfo(ZONES[zone]))
+        live = (local.hour, local.minute) < CLOSES[zone]
+    return {"code": code, "name": name, "nameEn": name_en, **found, "quotedAt": stamp, "live": live, "source": (recent or {}).get("source")}
 
 
 def load(today: date, night_quote: dict | None = None) -> dict:

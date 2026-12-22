@@ -34,8 +34,8 @@ INDICES = {"US_NASDAQ": ("US", "^IXIC", "NASDAQCOM"), "US_SOX": ("US", "^SOX", "
 LIVE_SECONDS, RETRY_SECONDS = 9 * 60, 6 * 3600   # held stocks and indices in session; a failed report stock
 SETTLE = timedelta(minutes=20)                   # the final print arrives a little after the close
 PAUSE_SECONDS = 1.5                              # between requests, to stay polite to a free source
+PRIVATE = {"ANT"}                                # company names in reports that look like a US ticker
 MAX_PER_ROUND = 25                               # a first fill of ~100 stocks spreads over a few rounds
-REPORT_DAYS = 60
 
 
 def last_close(market: str, now: datetime) -> datetime:
@@ -135,7 +135,7 @@ def fetch(market: str, code: str, get=_get, today: date | None = None) -> tuple[
 
 
 def report_instruments(codes) -> set[tuple[str, str]]:
-    """Same identity rule as the site's topic ranking: 2330 is Taiwan, others carry their market (NVDA-US)."""
+    """Same identity rule as the site's topic ranking: 2330 is Taiwan, NVDA is the US, others carry their market (6857-JP)."""
     found = set()
     for value in codes:
         symbol = str(value).strip().upper()
@@ -144,6 +144,8 @@ def report_instruments(codes) -> set[tuple[str, str]]:
             found.add((tagged[2], tagged[1]))
         elif re.fullmatch(r"\d{4}", symbol):
             found.add(("TW", symbol))
+        elif re.fullmatch(r"[A-Z]{1,5}", symbol) and symbol not in PRIVATE:
+            found.add(("US", symbol))
     return found
 
 
@@ -225,12 +227,12 @@ def get_price_fallback() -> PriceFallback:
 
 
 def tracked() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
-    """(overseas holdings, stocks named in recent public reports)."""
+    """(overseas holdings, stocks named in public reports, however old: the topic ranking counts them all)."""
     from ..databases.market_dashboard_db import market_dashboard_db
     from ..databases.market_reports_db import market_reports_db
     held = {(str(item.get("market") or "TW").upper(), str(item["code"]).upper()) for item in market_dashboard_db.latest_auto().get("positions", [])
             if item.get("productType") == "stock" and str(item.get("market") or "TW").upper() in SUFFIXES.keys() - {"TW"}}
-    return held, report_instruments(market_reports_db.report_codes(days=REPORT_DAYS))
+    return held, report_instruments(market_reports_db.report_codes())
 
 
 async def price_fallback_loop():

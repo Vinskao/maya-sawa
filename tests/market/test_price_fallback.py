@@ -78,7 +78,7 @@ def test_daily_bars_fill_missing_days_and_survive_a_split():
 
 
 def test_report_codes_keep_their_market():
-    assert pf.report_instruments(["2330", "NVDA-US", "6857-JP", "NVDA", "00878", "x y"]) == {("TW", "2330"), ("US", "NVDA"), ("JP", "6857")}
+    assert pf.report_instruments(["2330", "NVDA-US", "6857-JP", "AAPL", "ANT", "SPACEX", "00878", "x y"]) == {("TW", "2330"), ("US", "NVDA"), ("US", "AAPL"), ("JP", "6857")}
 
 
 def test_one_round_stores_everything_due_and_one_failure_stops_nothing():
@@ -107,6 +107,9 @@ def test_the_index_card_shows_the_session_price_with_its_time():
     recent = {"source": "Yahoo Finance", "bars": [{"date": "2026-12-22", "close": 90.0}], "quote": {"timestamp": "2026-12-22T18:00:00+00:00"}}
     row = market_row("US_SOX", "費城半導體", "SOX", closes, recent)
     assert (row["date"], row["close"], row["side"], row["quotedAt"]) == ("2026-12-22", 90.0, "bear", "2026-12-22T18:00:00+00:00")
+    assert row["live"] is True
+    recent["quote"]["timestamp"] = "2026-12-22T21:15:00+00:00"
+    assert market_row("US_SOX", "費城半導體", "SOX", closes, recent)["live"] is False
     assert market_row("US_SOX", "費城半導體", "SOX", closes, None)["quotedAt"] is None
 
 

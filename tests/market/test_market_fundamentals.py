@@ -206,3 +206,27 @@ def test_latest_fundamental_rows_are_bounded_to_the_requested_window():
     assert _latest_fundamental_rows(months, 60)[0]["period"] == "12"
     assert len(_latest_fundamental_rows(quarters, 20)) == 20
     assert _latest_fundamental_rows(quarters, 20)[0]["period"] == "4"
+
+
+def test_company_names_come_from_both_official_lists_and_survive_one_failing():
+    """2026-12-23: the events table read "2359 2359" because volume spikes had no name."""
+    import asyncio
+    service = MarketFundamentalsService()
+    asked = []
+
+    async def official(key, ttl=900):
+        asked.append(key)
+        if key == "monthly:listed":
+            return [{"公司代號": "2359", "公司名稱": "所羅門"}]
+        return '"公司代號","公司名稱"\n"3105","穩懋"\n'
+    service._official = official
+    assert asyncio.run(service.company_names(["2359"])) == {"2359": "所羅門"}
+    assert asked == ["monthly:listed"]
+    assert asyncio.run(service.company_names(["2359", "3105", "9999"])) == {"2359": "所羅門", "3105": "穩懋"}
+
+    async def broken(key, ttl=900):
+        if key == "monthly:listed":
+            raise OSError("down")
+        return '"公司代號","公司名稱"\n"3105","穩懋"\n'
+    service._official = broken
+    assert asyncio.run(service.company_names(["2359", "3105"])) == {"3105": "穩懋"}

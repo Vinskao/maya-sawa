@@ -360,6 +360,26 @@ class MarketFundamentalsService:
             result[dataset] = rows
         return result
 
+    async def company_names(self, codes: list[str]) -> dict[str, str]:
+        """Short names from the official monthly-revenue lists; the over-the-counter list is read only when still needed."""
+        wanted, names = set(codes), {}
+        for key in ("monthly:listed", "monthly:otc"):
+            if wanted <= names.keys():
+                break
+            try:
+                payload = await self._official(key)
+            except Exception:
+                logger.warning("Company names unavailable from %s", key)
+                continue
+            if isinstance(payload, str):
+                import csv, io
+                payload = csv.DictReader(io.StringIO(payload))
+            for row in payload:
+                code, name = str(row.get("公司代號") or "").strip(), str(row.get("公司名稱") or "").strip()
+                if code in wanted and name:
+                    names[code] = name
+        return names
+
     @staticmethod
     def _monthly_rows(payload: Any, code: str) -> list[dict]:
         if isinstance(payload, str):

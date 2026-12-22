@@ -247,7 +247,10 @@ class MarketCompanyEventsService:
         except Exception:
             logger.exception("Insider transfer filings unavailable")
         try:
-            names = {event["code"]: event.get("name") or event["code"] for event in all_events}
+            names = {event["code"]: event["name"] for event in all_events if event.get("name")}
+            unnamed = [code for code in normalized if code not in names]
+            if unnamed:
+                names.update(await market_fundamentals_service.company_names(unnamed))
             all_events.extend(await asyncio.to_thread(self._volume_events, list(normalized), names, live_volumes or {}, today))
         except Exception:
             logger.exception("Volume spikes unavailable")
