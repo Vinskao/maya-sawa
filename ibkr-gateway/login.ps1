@@ -1,16 +1,27 @@
 # One-step IBKR Client Portal Gateway login from Windows (see ibkr-gateway/README.md).
 #
+#   ib-login                                                      (the short command, see README.md)
 #   powershell -ExecutionPolicy Bypass -File ibkr-gateway\login.ps1
 #
 # Opens a temporary tunnel (this PC :5000 -> oke-node -> deployment/ibkr-gw :5000), opens the login page,
 # waits for you to sign in (user name, password, 2FA: typed by you only, never stored), opens the
 # market-data session (POST /iserver/auth/ssodh/init) and closes the tunnel. The session stays in the pod.
 param(
-    [string]$SshHost = "oke-node",
+    [string]$SshHost = "",
     [int]$Port = 5000,
     [int]$TimeoutMinutes = 10
 )
 $ErrorActionPreference = "Stop"
+if (-not $SshHost) {
+    # The bastion asks for a phone code, which the hidden ssh below has no window to show: go through oke-tunnel
+    # (one code in its own window, none while it stays open) when that script is there.
+    $opener = Join-Path $PSScriptRoot "..\..\peoplesystem-terraform-oke\scripts\oke-tunnel.ps1"
+    if (Test-Path $opener) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $opener
+        if ($LASTEXITCODE -ne 0) { throw "oke-tunnel is not up. Type the code in its window, then run ib-login again." }
+        $SshHost = "oke-node-tunnel"
+    } else { $SshHost = "oke-node" }
+}
 $api = "https://localhost:$Port/v1/api"
 
 # The gateway uses a self-signed certificate; trust it for this script's own localhost calls only. Windows

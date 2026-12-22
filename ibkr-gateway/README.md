@@ -40,6 +40,15 @@ command below, keeps the window open and tells you whether the login finished. Y
 password and approve 2FA on your phone: IBKR has no headless login, and the gateway has no public address, so nothing on
 the website can start it for you.
 
+The short form, from any terminal on the owner's PC (a one-line `ib-login.cmd` on the PATH; setup in the `ib-login` skill):
+
+```powershell
+ib-login
+```
+
+The script goes through `oke-tunnel` (one phone code in its own window, none while it stays open), because the bastion's
+code prompt has nowhere to appear inside the script's hidden ssh.
+
 Or from a terminal, one step (from the maya-sawa repo root):
 
 ```powershell
