@@ -4,6 +4,7 @@
 - Index levels (Nasdaq, SOX, S&P 500, Nikkei): refreshed during the session; Yahoo first, FRED's daily closes when Yahoo fails.
 - Stocks named in recent research reports: a year of daily bars each, so topic technicals never depend on who holds them;
   Taiwan stocks fall back to FinMind.
+- Stocks members hold (services/member_assets.py) and exchange rates to TWD: once after each close.
 Everything is stored in maya_sawa_price_bars; page reads never call a provider.
 """
 from __future__ import annotations
@@ -24,10 +25,11 @@ from .intraday_alerts import CHART_URL, USER_AGENT
 
 logger = logging.getLogger(__name__)
 
-ZONES = {"US": "America/New_York", "JP": "Asia/Tokyo", "KR": "Asia/Seoul", "HK": "Asia/Hong_Kong", "TW": "Asia/Taipei"}
-OPENS = {"US": (9, 30), "JP": (9, 0), "KR": (9, 0), "HK": (9, 30), "TW": (9, 0)}
-CLOSES = {"US": (16, 0), "JP": (15, 30), "KR": (15, 30), "HK": (16, 0), "TW": (13, 30)}   # local close
-SUFFIXES = {"US": [""], "JP": [".T"], "KR": [".KS", ".KQ"], "HK": [".HK"], "TW": [".TW", ".TWO"]}
+ZONES = {"US": "America/New_York", "JP": "Asia/Tokyo", "KR": "Asia/Seoul", "HK": "Asia/Hong_Kong", "TW": "Asia/Taipei", "FX": "Asia/Taipei"}
+OPENS = {"US": (9, 30), "JP": (9, 0), "KR": (9, 0), "HK": (9, 30), "TW": (9, 0), "FX": (9, 0)}
+CLOSES = {"US": (16, 0), "JP": (15, 30), "KR": (15, 30), "HK": (16, 0), "TW": (13, 30), "FX": (16, 0)}   # local close
+SUFFIXES = {"US": [""], "JP": [".T"], "KR": [".KS", ".KQ"], "HK": [".HK"], "TW": [".TW", ".TWO"],
+            "FX": ["TWD=X"]}   # FX:USD is one dollar in TWD, for members' own assets
 # code in the macro series -> (market, Yahoo symbol, FRED series with the same index)
 INDICES = {"US_NASDAQ": ("US", "^IXIC", "NASDAQCOM"), "US_SOX": ("US", "^SOX", "NASDAQSOX"),
            "US_SP500": ("US", "^GSPC", "SP500"), "JP_NIKKEI": ("JP", "^N225", "NIKKEI225")}
@@ -238,6 +240,13 @@ def tracked() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
         reported |= comparison_instruments()
     except Exception:
         logger.exception("Compared companies unavailable for price collection")
+    try:
+        from .member_assets import CURRENCIES, get_member_assets_db
+        own = get_member_assets_db().instruments()
+        # Every listed currency, not only the used ones: a member's first dollar then has a rate at once.
+        reported |= own | {("FX", code) for code in CURRENCIES if code != "TWD"}
+    except Exception as exc:
+        logger.warning("Members' instruments unavailable for price collection: %s", type(exc).__name__)
     return held, reported
 
 

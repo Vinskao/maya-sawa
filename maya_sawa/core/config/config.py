@@ -190,6 +190,8 @@ class Config:
         or ""
     )
     KEYCLOAK_CLIENT_ID = os.getenv("KEYCLOAK_CLIENT_ID") or os.getenv("KEYCLOAK_RESOURCE") or os.getenv("KEYCLOAK_CLIENT", "peoplesystem")
+    # Empty until Keycloak has the assets.propose scope: the connection answers 404 and the page does not offer it.
+    MEMBER_ASSETS_MCP_URL = os.getenv("MEMBER_ASSETS_MCP_URL", "").strip()
     RESEARCH_MCP_RESOURCE_URL = os.getenv(
         "RESEARCH_MCP_RESOURCE_URL",
         "https://tymultiverse.cc/maya-sawa/market/research/mcp",

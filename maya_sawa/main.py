@@ -80,6 +80,8 @@ from .research_pipeline.container import get_container as get_research_pipeline_
 from .services.shioaji_market import shioaji_market_service
 from .services.ibkr_market import ibkr_market_service
 from .services.price_fallback import price_fallback_loop
+from .services.member_assets import member_assets_loop
+from .api.member_assets import router as member_assets_router
 from .services.market_history_collector import market_history_collector
 from .services.market_fundamentals import market_fundamentals_service
 from .services.metrics_consumer import MetricsConsumer
@@ -544,6 +546,7 @@ app.include_router(ai_visibility_router)
 app.include_router(linkedin_jobs_router)
 app.include_router(publisher_mcp_router)
 app.include_router(research_mcp_router)
+app.include_router(member_assets_router)
 app.include_router(social_publishing_router)
 app.include_router(line_router)
 
@@ -579,6 +582,7 @@ async def _startup_event():
         asyncio.create_task(_insider_transfer_loop())
         asyncio.create_task(_sec_financials_loop())
         asyncio.create_task(price_fallback_loop())
+        asyncio.create_task(member_assets_loop())
         asyncio.create_task(_social_metrics_loop())
         asyncio.create_task(line_runner.loop())
         asyncio.create_task(film_wake.loop())

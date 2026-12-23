@@ -6,6 +6,8 @@ LinkedIn 職缺收信、核准及投遞：[流程與開發方法](docs/LINKEDIN_
 
 台股漲多通知（全市場漲 5% 以上且成交 5 億以上，合併通知後盯短線）：[規則與測試](docs/TW_WATCH.md)。
 
+會員自己的資產（輸入、貼上、AI 提案、隱私規則）：[docs/MEMBER_ASSETS.md](docs/MEMBER_ASSETS.md)。
+
 唯讀市場研究 MCP：[端點、權限與驗收](docs/RESEARCH_MCP.md)。
 
 Benchmark 年報強弱、持股定位與量化驗證：[方法、API 與測試](docs/BENCHMARK_MONITOR.md)。

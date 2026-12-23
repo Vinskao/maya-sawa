@@ -1,4 +1,4 @@
-"""Shared stateless Streamable-HTTP MCP transport: JSON-RPC parsing and a read-only tool registry.
+"""Shared stateless Streamable-HTTP MCP transport: JSON-RPC parsing and a tool registry.
 
 Auth stays with each router (a FastAPI dependency); this module only speaks the protocol.
 To add a tool, build a `Tool` and pass it to `McpServer`.
@@ -30,6 +30,7 @@ class Tool:
     unavailable: str  # shown when the handler raises; never expose the exception itself
     narrow: str = 'Use the public API for the complete result.'
     max_output_bytes: int = 24000
+    read_only: bool = True
 
 
 def _error(text: str) -> dict:
@@ -87,7 +88,7 @@ class McpServer:
         return [{
             'name': tool.name, 'description': tool.description,
             'inputSchema': tool.model.model_json_schema(),
-            'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'openWorldHint': False},
+            'annotations': {'readOnlyHint': tool.read_only, 'destructiveHint': False, 'openWorldHint': False},
         } for tool in self.tools.values()]
 
     async def handle(self, request: Request) -> Response:
