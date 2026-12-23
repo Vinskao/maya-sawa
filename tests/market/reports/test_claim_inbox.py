@@ -146,6 +146,7 @@ def test_public_pending_index_excludes_private_and_processed_reports(monkeypatch
         with reports.sessions.begin() as session:
             session.get(MarketReport, item["id"]).status = status
     monkeypatch.setattr(market_reports, "market_reports_db", reports)
+    monkeypatch.setattr(market_reports, "market_report_claims_inbox_db", ClaimInboxDatabase(engine))
     app = FastAPI()
     app.include_router(market_reports.router)
     response = TestClient(app).get("/market/reports/claim-proposals/sources")
