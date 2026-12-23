@@ -171,7 +171,7 @@ def evaluate(state: dict, quote: dict, now: datetime) -> tuple[dict, list[dict]]
         for alert in alerts:
             alert["body"] += f"\n{note}"
     volume = _volume_alerts(own, quote, today, local, pct)
-    if volume:
+    if volume and not quote.get("priceOnly"):  # strong stocks nearly always trade heavily, so it would repeat the news
         alerts.append(volume)
     if quote.get("context"):  # why the stock is followed at all (the rolling US watch list)
         for alert in alerts:
@@ -530,6 +530,18 @@ class IntradayAlertMonitor:
         if alerts:
             await asyncio.to_thread(notify, alerts)
         return alerts
+
+    async def mark_alerted(self, symbol: str, pct: float, now: datetime) -> None:
+        """Another message already said this Taiwan stock is up `pct` today (tw_watch), so the next one needs the usual step."""
+        keys = self._state_key({"symbol": symbol, "market": "TW"}, now)
+        day = keys[1].rsplit(":", 1)[1]
+        await asyncio.to_thread(self._restore, *keys, day)
+        own = self._state.get(keys[0])
+        if not own or own.get("day") != day:
+            own = {"day": day, "high": pct, "low": pct, "up": [], "down": []}
+        said = own.get("last_alert_pct", {})
+        self._state[keys[0]] = {**own, "last_alert_pct": {**said, "up": max(pct, said.get("up", pct))}}
+        await asyncio.to_thread(self._persist, *keys)
 
     async def check(self, quotes: list[dict], now: datetime | None = None) -> list[dict]:
         """Taiwan quotes from the Shioaji refresh."""

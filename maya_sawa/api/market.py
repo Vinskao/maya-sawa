@@ -655,6 +655,20 @@ async def get_us_watch():
             "earningsMinCap": us_watch.EARNINGS_MIN_CAP, "earningsLeadDays": us_watch.EARNINGS_LEAD_DAYS, "ttlDays": us_watch.TTL_DAYS}}
 
 
+@router.get("/tw-watch", **public_data("台股漲多追蹤清單：全市場漲 5% 以上且成交 5 億以上", "台股漲多清單"))
+async def get_tw_watch():
+    """Public: the strong Taiwan stocks being followed (docs/TW_WATCH.md)."""
+    from ..databases.us_watch_db import tw_watch_db
+    from ..services import tw_watch
+    try:
+        rows = await asyncio.to_thread(tw_watch_db.load)
+    except Exception as exc:
+        logger.exception("Taiwan strong-stock list read failed")
+        raise HTTPException(status_code=503, detail="Taiwan strong-stock list unavailable") from exc
+    return {"watching": tw_watch.visible(rows), "rules": {"strongPct": tw_watch.STRONG_PCT, "minTurnover": tw_watch.MIN_TURNOVER,
+            "maxFollowed": tw_watch.MAX_FOLLOWED, "ttlDays": tw_watch.TTL_DAYS}}
+
+
 @router.post("/us-watch")
 async def nominate_us_watch(body: UsWatchNomination, request: Request):
     """Agent key: the US routine adds a stock it found (strong theme, read-through to holdings). Entering sends Telegram."""

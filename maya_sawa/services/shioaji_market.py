@@ -340,6 +340,11 @@ class ShioajiMarketService:
                 await intraday_alert_monitor.check_us(list({item["code"]: item for item in us_items}.values()))
             except Exception:
                 logger.exception("US watch / intraday check failed (non-fatal)")
+            try:  # every strong Taiwan stock, holding or not (docs/TW_WATCH.md)
+                from .tw_watch import tw_watch_monitor
+                await tw_watch_monitor.refresh({str(item.get("code", "")).upper() for item in selected if item.get("productType") == "stock"})
+            except Exception:
+                logger.exception("Taiwan strong-stock scan failed (non-fatal)")
             try:  # US names of a sector jumped and its Taiwan names are rising (docs/SECTOR_LINKAGE.md)
                 from .sector_linkage import sector_linkage_monitor
                 await sector_linkage_monitor.check()
