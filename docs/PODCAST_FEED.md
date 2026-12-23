@@ -67,3 +67,7 @@ flowchart LR
 - 音檔代理一次把整個 MP3 讀進記憶體再回傳；一天一檔約 1 MB 沒問題，單集變長或變多時要改成串流。
 
 - **雙人日（2026-12-08 使用者決定）**：Maya 的段落用日文。雙人日 = Uiobbeci 念中文版，Maya 另念一集日文版（`daily-ja`，Nanami）；設定是 json `duo.japaneseSpeaker: maya`、`mayaStatus: japanese`。
+
+## 分工（2026-12-24）
+
+2026-12-24 起，每段由負責該領域的研究員以中文唸，新集數不再另出日文版。圖與開發方法見 `MARKET_AUDIO.md`「誰的內容就誰說」。

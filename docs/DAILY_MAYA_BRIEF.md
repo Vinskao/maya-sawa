@@ -324,3 +324,7 @@ flowchart LR
 ```
 
 **開發方法：** 清單由既有的分析版次紀錄即時算出，不另存狀態；每項目只列最新版次。範圍是 AI 分析（總經、格局、個股等）；首頁由程式即時計算的訊號卡與原始總經數值不在清單內。測試 `tests/market/test_daily_maya_updates.py`。
+
+## 分工（2026-12-24）
+
+2026-12-24 起，提案 JSON 可多帶 `speakers`（和 content 段落一一對應：maya、chin、uiobbeci）；`GET /market/daily-maya` 的 `cast` 是當集出場的人。圖與開發方法見 `MARKET_AUDIO.md`「誰的內容就誰說」。

@@ -27,13 +27,16 @@ class DailyMayaProposal(Base):
     title = Column(Text)
     # Reader-facing layout of the same piece (paragraphs, headings); content stays the speech script. Nullable.
     reading = Column(Text)
+    # Researcher id per content paragraph (JSON list), written by the drafter. Nullable: then the words decide.
+    speakers = Column(Text)
 
 
 def _row(row):
     return {'id': row.id, 'day': row.day, 'content': row.content, 'sources': json.loads(row.sources),
             'status': row.status, 'submittedAt': row.submitted_at.isoformat(),
             'reviewedAt': row.reviewed_at.isoformat() if row.reviewed_at else None,
-            'reviewNote': row.review_note, 'title': row.title, 'reading': row.reading}
+            'reviewNote': row.review_note, 'title': row.title, 'reading': row.reading,
+            'speakers': json.loads(row.speakers) if row.speakers else None}
 
 
 class DailyMayaDatabase:
@@ -47,19 +50,20 @@ class DailyMayaDatabase:
     def _add_missing_columns(engine):
         # create_all never alters an existing table, so add the later columns in place.
         columns = {column['name'] for column in inspect(engine).get_columns(DailyMayaProposal.__tablename__)}
-        for name in ('title', 'reading'):
+        for name in ('title', 'reading', 'speakers'):
             if name not in columns:
                 with engine.begin() as connection:
                     connection.execute(text(f'ALTER TABLE {DailyMayaProposal.__tablename__} ADD COLUMN {name} TEXT'))
 
-    def submit(self, day, content, sources, now, limit=10, title=None, reading=None):
+    def submit(self, day, content, sources, now, limit=10, title=None, reading=None, speakers=None):
         datetime.strptime(day, '%Y-%m-%d')
         if not content.strip() or len(content) > 20000 or not sources or len(sources) > 50:
             raise ValueError('Content and bounded sources required')
         source_json = json.dumps(sorted(set(sources)), ensure_ascii=False)
         # The reading version joins the digest only when present, so earlier rows keep their digests and a draft
         # rejected for its reading version can be resubmitted with the same spoken script.
-        digest = hashlib.sha256((content + '\0' + source_json + ('\0' + reading if reading else '')).encode()).hexdigest()
+        digest = hashlib.sha256((content + '\0' + source_json + ('\0' + reading if reading else '')
+                                + ('\0' + ','.join(speakers) if speakers else '')).encode()).hexdigest()
         with self.sessions.begin() as session:
             # Serialize each day's submissions across PostgreSQL workers, including
             # the duplicate check and limit. SQLite is for single-process tests.
@@ -73,7 +77,7 @@ class DailyMayaDatabase:
                 raise OverflowError('Daily proposal inbox is full')
             row = DailyMayaProposal(id=str(uuid.uuid4()), day=day, digest=digest, content=content,
                                     sources=source_json, status='pending', submitted_at=now, title=title,
-                                    reading=reading or None)
+                                    reading=reading or None, speakers=json.dumps(speakers) if speakers else None)
             session.add(row)
             session.flush()
             return _row(row), True

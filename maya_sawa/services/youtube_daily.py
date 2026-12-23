@@ -18,6 +18,9 @@ from pathlib import Path
 import httpx
 from urllib.parse import quote
 
+from .daily_maya_cast import clip_set, parse_timeline
+from .market_presenters import PRESENTERS
+
 logger = logging.getLogger(__name__)
 PEOPLE = "https://tymultiverse.cc/images/people/"
 LOGO = "https://tymultiverse.cc/podcast-cover.jpg"  # shown for Chin until reporter陳子晴.mp4 exists
@@ -66,6 +69,7 @@ def clip_order(sequence_index: int) -> int:
 
 
 DUO_VOICES = ("duo:maya+uiobbeci", "test:duo", "duo:uiobbeci:maya-pending")
+MAYA_VOICE = PRESENTERS["maya"]["voice"]  # her Chinese voice since 2026-12-24
 MAYA_TEST_VOICES = ("maya", "test:maya")  # Maya has no Chinese voice now; kept for her numbered clips
 UIOBBECI_VOICES = ("zh-CN-XiaoyiNeural", "zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural", "test:uiobbeci")
 
@@ -74,6 +78,10 @@ def presenter_for_voice(voice: str) -> str:
     """Who reads the episode, exactly as the Learn page decides it (presenterForAudio in presenterSchedule.ts): the stored voice."""
     if voice.startswith("trio:"):
         return "trio"
+    if voice.startswith("cast:"):
+        return "cast"  # two researchers, each reading her own field (since 2026-12-24)
+    if voice == MAYA_VOICE:
+        return "maya"
     if voice in DUO_VOICES:
         return "duo"
     if voice in UIOBBECI_VOICES:
@@ -100,6 +108,9 @@ def clip_name(voice: str, sequence_index: int) -> str:
         return "reporterUiobbeci.mp4"
     if presenter == "chin":
         return "reporter陳子晴.mp4"  # reporter{name}, as uploaded with push-people
+    if voice == MAYA_VOICE:
+        clips = clip_set(["maya"])["maya"]
+        return clips[sequence_index % len(clips)]
     number = clip_order(sequence_index) + 1
     return f"reporter{'' if number == 1 else number}.mp4"
 
@@ -157,6 +168,66 @@ def pingpong_command(clip: str, out: str) -> list[str]:
             "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-r", "30", out]
 
 
+def framed_pingpong_command(clip: str, out: str) -> list[str]:
+    """pingpong_command already in the final 32:9 frame, so clips of different sizes can be joined without another encode."""
+    command = pingpong_command(clip, out)
+    graph = command.index("-filter_complex") + 1
+    command[graph] = command[graph].replace("concat=n=2:v=1:a=0[v]", f"concat=n=2:v=1:a=0,{PUBLIC_VIEW},setsar=1[v]")
+    return command[:-1] + ["-g", "30", "-video_track_timescale", "15360", command[-1]]
+
+
+def join_command(audio: str, playlist: str, out: str) -> list[str]:
+    low_priority = ["nice", "-n", "19"] if shutil.which("nice") else []
+    return low_priority + ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", playlist, "-i", audio, "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", out]
+
+
+def turn_playlist(turns: list[tuple[str, float]], total: float, clips: dict[str, list[tuple[str, float]]]) -> str:
+    """Concat list: during each turn the speaker's clips play forward and backward, cut where the next researcher starts."""
+    lines, played = [], {}
+    for index, (who, start) in enumerate(turns):
+        left = (turns[index + 1][1] if index + 1 < len(turns) else total + 1) - start
+        while left > 0.05:
+            path, seconds = clips[who][played.get(who, 0) % len(clips[who])]
+            played[who] = played.get(who, 0) + 1
+            lines.append(f"file '{path.replace(chr(92), '/')}'")
+            if seconds > left:
+                lines.append(f"outpoint {left:.3f}")
+            left -= seconds
+    return "\n".join(lines) + "\n"
+
+
+def build_turns(folder: str, audio: Path, out: Path, total: float, voice: str, fetch, run) -> bool:
+    """Switches to whoever is speaking, as the Learn page does. False when a clip is missing (the caller shows a picture)."""
+    turns = parse_timeline(voice)
+    if not turns:
+        return False
+    names = clip_set([who for who, _ in turns])
+    clips = {}
+    for who in dict.fromkeys(who for who, _ in turns):
+        clips[who] = []
+        for name in names[who]:
+            try:
+                data = fetch(name)
+            except Exception:
+                logger.warning("Presenter clip unavailable: %s", name)
+                return False
+            stem = f"{who}{len(clips[who])}"
+            source, played = Path(folder, stem + ".mp4"), Path(folder, stem + "-framed.mp4")
+            source.write_bytes(data)
+            result = run(framed_pingpong_command(str(source), str(played)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
+            seconds = probe_seconds(str(played), run) if result.returncode == 0 and played.exists() else 0
+            if seconds <= 0:
+                raise RuntimeError(f"presenter clip {name} could not be played backward")
+            clips[who].append((str(played), seconds))
+    playlist = Path(folder, "turns.txt")
+    playlist.write_text(turn_playlist(turns, total, clips), encoding="utf-8")
+    result = run(join_command(str(audio), str(playlist), str(out)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
+    if result.returncode != 0 or not out.exists() or out.stat().st_size == 0:
+        raise RuntimeError("ffmpeg could not build the episode video")
+    return True
+
+
 def fetch_clip(name: str, http=None) -> bytes:
     with (http or httpx.Client(timeout=60, follow_redirects=True)) as client:
         response = client.get(name if name.startswith("https://") else PEOPLE + quote(name))
@@ -172,7 +243,9 @@ def build_mp4(mp3: bytes, voice: str = "", fetch=fetch_clip, run=subprocess.run)
         total = probe_seconds(str(audio), run)
         if total <= 0:
             raise RuntimeError("could not read the narration length")
-        if presenter_for_voice(voice) == "trio":  # speaker switching is Learn-page only for now: the trio picture under the narration
+        if presenter_for_voice(voice) in ("trio", "cast"):
+            if build_turns(folder, audio, out, total, voice, fetch, run):
+                return out.read_bytes()
             image = Path(folder, "trio.png")
             image.write_bytes(fetch("reporterTrio.png"))
             result = run(still_command(str(audio), str(image), str(out)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)

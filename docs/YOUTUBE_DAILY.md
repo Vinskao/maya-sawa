@@ -75,3 +75,7 @@ Uiobbeci 的集數以自己的版本標記（`presenter-top-half-2-uiobbeci`）�
 
 - YouTube 影片與 Learn 頁同一種接法：每段片段先正放、再倒放，然後接下一段（`pingpong_command`），不會跳回第一格。`VIDEO_VERSION` 刻意沒改，已上傳的影片不會自動重傳；要換新接法的集數得手動重傳。
 - 中文語音把「成長」唸成 chéng cháng：`azure_speech_rest.pin_pronunciation` 在 SSML 裡把「成長、增長、董事長、執行長…」的「長」標成 `zhang 3`（`<phoneme alphabet="sapi">`，HD 聲音也接受）；長線、長期不動。日文不套用。遇到新的誤讀詞，加進 `ZHANG_WORDS` 並補測試。
+
+## 分工（2026-12-24）
+
+2026-12-24 起，多人集數的影片會依秒數切到說話的人；三人版不再是靜態圖。圖與開發方法見 `MARKET_AUDIO.md`「誰的內容就誰說」。

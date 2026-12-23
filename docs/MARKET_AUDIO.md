@@ -257,3 +257,41 @@ flowchart TD
 - 星期三只有三人版，不再另出 Maya 日文完整版或其他版本（`trio.japaneseSpeaker: null`）。舊的星期三集數不回頭處理。
 - YouTube 影片尚未依說話者切換。
 - 開發方法：`tests/test_daily_maya_trio.py`（分段、時間軸、worker 整合）、前端 `tests/learn/trioPlayback.test.ts`。
+
+## 誰的內容就誰說（2026-12-24，取代星期排班）
+
+三位研究員各管一個領域，每一段由負責的人唸，所以一集可能是一人、兩人或三人。12/23 以前的集數維持原樣。
+
+| 研究員 | 領域 | 中文聲音 |
+|---|---|---|
+| Maya | 由上而下：大盤、期貨、槓桿、情緒、部位與風險（交易員與基金經理人） | `zh-CN-XiaoxiaoNeural` |
+| 陳子晴 | 總經：利率、通膨、就業、央行、流動性、信用、匯率 | `zh-CN-Xiaoqi:DragonHDFlashLatestNeural` |
+| Uiobbeci | 產業與公司：資本支出、供應鏈、營收、毛利、存貨、法說 | `zh-CN-XiaoyiNeural` |
+
+```mermaid
+flowchart TD
+  A[核准的 content，一段一個領域] --> B{稿件附 speakers？}
+  B -- 有 --> D[照撰稿者指定]
+  B -- 沒有 --> C[依段落用詞分派<br/>daily_maya_cast.infer_speakers]
+  C --> D
+  D --> E[相鄰同一人合併成一輪<br/>各自加語助詞、第一次開口報名字與領域]
+  E --> F[逐輪合成、接成一支 MP3]
+  F --> G{幾個人}
+  G -- 一人 --> H[voice＝她的聲音]
+  G -- 兩人 --> I["cast:chin@0.0,uiobbeci@70.2"]
+  G -- 三人 --> J["trio:maya@0.0,chin@…"]
+  H & I & J --> K[Learn 頁與 YouTube 依秒數切到說話的人]
+```
+
+- 分工寫在 `config/market-presenters.json` 的 `role`、`covers`、`leavesToOthers`；起始日 `contentOwnersFrom`；影片組合 `castClips`（三人同框、Maya＋Uiobbeci 同框，其他組合切到各自的單人片）。
+- 開頭與結尾段把各領域收在一起，屬於 Maya；但當天沒有大盤或部位的內容時，交給相鄰段落的人，Maya 不出場。
+- Maya 改講中文，所以新集數不再另出日文版。日文程式與舊日文集數保留。
+- 盤前重點（Telegram 語音）屬於大盤，由 Maya 唸。
+- YouTube：`build_turns` 先把每支短片做成正播加反播、同一畫面規格，再依秒數接起來直接封裝，不必整集重新編碼。
+
+### 開發方法
+
+- 先寫測試：`tests/test_daily_maya_cast.py`（分派、人數、每個字都要唸到、真的用 ffmpeg 檢查第幾秒換人）。
+- 清稿 `prepare_spoken_transcript` 會合併段落，所以一定先分段再清稿。
+- 改分派用詞後，拿 `/market/daily-maya` 最近十幾篇真稿看每段分給誰，再決定要不要留。
+- 換聲音只改 json 的 `voice`；前端 `presenterSchedule.ts` 的聲音對照要同一次改。

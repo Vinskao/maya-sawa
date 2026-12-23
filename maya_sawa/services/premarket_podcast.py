@@ -67,7 +67,8 @@ def scripts(lines, events, close_day, news="", flow=None):
 def send_episode(kind, title, body, *, spoken, day, provider=None, database=None, upload=None, send_text=None):
     from . import telegram_notify
     from .market_audio_worker import audio_autogen_is_configured
-    from .market_presenters import presenter_for_day
+    from .daily_maya_cast import owners_apply
+    from .market_presenters import PRESENTERS, presenter_for_day
 
     send_text = send_text or telegram_notify.send
     if spoken and os.getenv("NEWS_DIGEST_PODCAST_ENABLED") == "true" and audio_autogen_is_configured():
@@ -83,7 +84,8 @@ def send_episode(kind, title, body, *, spoken, day, provider=None, database=None
             database.reserve_monthly_characters(
                 provider.billable_characters(text), int(os.environ["MARKET_AUDIO_MONTHLY_CHARACTER_LIMIT"])
             )
-            presenter = presenter_for_day(day)
+            # The market before the open is Maya's field since the researchers split the work (2026-12-24).
+            presenter = PRESENTERS['maya'] if owners_apply(day) else presenter_for_day(day)
             audio, mime, _ = provider.synthesize(text, voice=presenter["voice"])
             if audio and mime == "audio/mpeg" and upload(title, body, audio).get("sent"):
                 return {"sent": True}

@@ -229,3 +229,12 @@ def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
         assert "先列融資餘額、20 日變化和使用率，再列融券餘額" in notify
         assert "法人或股權有重要變化才補" in notify and "900 字元內" in notify
         assert "八行內" not in notify and "每輪最多送一則" in notify
+
+
+def test_writer_reviewer_and_gpt_draft_share_one_division_of_work():
+    """2026-12-24: top-down is Maya's, macro is Chin's, industries are Uiobbeci's; each paragraph belongs to one of them."""
+    texts = [(ROOT / path).read_text(encoding="utf-8") for path in
+             ("routines/maya-daily-fallback.md", "routines/maya-daily-review.md", "docs/GPT_DAILY_DRAFT_PROMPT.md")]
+    for text in texts:
+        assert "每一段只屬於一位研究員" in text and "speakers" in text
+        assert "Maya 只念日文" not in text

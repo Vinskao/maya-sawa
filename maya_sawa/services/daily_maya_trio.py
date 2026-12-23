@@ -37,13 +37,13 @@ def mp3_seconds(audio):
     return len(audio) * 8 / MP3_BITS_PER_SECOND
 
 
-def timeline_voice(segments):
-    """segments: [(speaker_id, audio_bytes)] in play order -> 'trio:maya@0,chin@7.4,...'"""
+def timeline_voice(segments, prefix='trio'):
+    """segments: [(speaker_id, audio_bytes)] in play order -> 'trio:maya@0,chin@7.4,...' (`cast:` when two researchers speak)"""
     start, marks = 0.0, []
     for speaker, audio in segments:
         marks.append(f'{speaker}@{start:.1f}')
         start += mp3_seconds(audio)
-    return 'trio:' + ','.join(marks)
+    return prefix + ':' + ','.join(marks)
 
 
 def build_opening_prompt(names, personality, style, default):

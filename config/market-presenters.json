@@ -3,8 +3,13 @@
     "id": "maya",
     "name": "Maya",
     "videoFile": "reporterMaya.mp4",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "role": "負責大局與部位的研究員",
+    "covers": "由上而下：大盤與期貨、融資與槓桿、市場情緒、部位與風險控制、把總經和產業的結論收成「所以怎麼做」。職責等同交易員與基金經理人。",
+    "leavesToOthers": "利率、通膨、就業、信用利差等總經數據的解讀給陳子晴；公司營收、毛利、訂單與產業供需給 Uiobbeci。",
     "japaneseVoice": "ja-JP-NanamiNeural",
     "personality": "冷靜自律、忠誠可靠、高雅自持、話少（PeopleSystem memberMain personality）",
+    "speechStyle": "Maya冷靜自律、高雅、話少，像開盤前五分鐘的基金經理人：先講結論，再講條件。語助詞極少，偶爾在句首用好、那麼、接下來，句尾不拖長音。不撒嬌、不誇張，講到風險語氣放慢。大約每五到七句才出現一次，不要蓋過數字與論點。",
     "speechStyleJa": "Maya は冷静で自律的、上品で口数が少ない。です・ます調を崩さず、間投詞は少なく短く（ええ、さて、ふむ、なるほど など）、段落の切り替わりで時々だけ使う。毎回同じ言葉に固定せず自然に変える。可愛らしさや大げさな表現は避ける。"
   },
   "chin": {
@@ -16,6 +21,9 @@
     "imageFile": "reporter陳子晴.png",
     "voice": "zh-CN-Xiaoqi:DragonHDFlashLatestNeural",
     "japaneseSpeaker": "maya",
+    "role": "總經研究員",
+    "covers": "總體經濟：利率與殖利率曲線、實質利率與折現率、通膨、就業、央行與流動性、信用利差、匯率、出口與景氣循環。",
+    "leavesToOthers": "大盤漲跌、融資與部位怎麼做給 Maya；個別公司與產業供需給 Uiobbeci。",
     "personality": "話不多、容易害羞、溫柔細心，會用行動守住重要的人（PeopleSystem memberMain personality）",
     "speechStyle": "陳子晴話不多、容易害羞、溫柔細心，像深夜替大家留一盞燈那樣輕聲說話。寫成生活感的口語：句首偶爾帶一點遲疑或親切的語助詞（例如嗯、那個、其實啊、就是說、欸），句尾偶爾放軟（喔、呢、啦、吧），講到好消息可以小小替聽眾開心，講到風險就溫柔提醒大家顧好自己。用詞每天自然變化，不要固定套同一組字，大約每三到五句出現一次，不要每句都加，也不要蓋過數字與論點。"
   },
@@ -24,6 +32,9 @@
     "name": "Uiobbeci",
     "videoFile": "reporterUiobbeci.mp4",
     "voice": "zh-CN-XiaoyiNeural",
+    "role": "產業研究員",
+    "covers": "產業與公司：雲端資本支出、半導體與光通訊等供應鏈、營收、毛利、存貨、訂單、法說、同業比較，以及個股消息後的反應。",
+    "leavesToOthers": "利率與信用等總經數據給陳子晴；大盤、槓桿與部位怎麼做給 Maya。",
     "personality": "內斂溫柔、內心熱烈、神秘魅力（PeopleSystem memberMain personality）",
     "speechStyle": "Uiobbeci內斂溫柔、內心熱烈、帶一點神秘感，像在悄悄跟聽眾分享一個秘密。寫成生活感的口語：句首偶爾用嗯哼、呵、你知道嗎、說起來、欸你看，句尾偶爾用呢、喔、吧、囉，關鍵處可以先賣個小關子再揭曉。語氣溫柔但有熱度，不輕浮、不曖昧、不帶性暗示。用詞每天自然變化，不要固定套同一組字，大約每三到五句出現一次，不要蓋過數字與論點。"
   },
@@ -61,6 +72,23 @@
       "uiobbeci": [
         "reporterTrioUiobbeci.mp4"
       ]
+    }
+  },
+  "contentOwnersFrom": "2026-12-24",
+  "castClips": {
+    "trio": {
+      "maya": ["reporterTrioMaya.mp4"],
+      "chin": ["reporterTrio陳子晴.mp4", "reporterTrio陳子晴2.mp4"],
+      "uiobbeci": ["reporterTrioUiobbeci.mp4"]
+    },
+    "maya+uiobbeci": {
+      "maya": ["reporterDuoMaya.mp4", "reporterDuoMaya2.mp4", "reporterDuoMaya3.mp4"],
+      "uiobbeci": ["reporterDuoUiobbeci.mp4"]
+    },
+    "solo": {
+      "maya": ["reporterMaya.mp4", "reporterMaya2.mp4", "reporterMaya3.mp4"],
+      "chin": ["reporter陳子晴.mp4"],
+      "uiobbeci": ["reporterUiobbeci.mp4"]
     }
   },
   "weeklyPresenterIds": [

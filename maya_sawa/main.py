@@ -234,6 +234,11 @@ def _daily_brief_day(proposal_id):
     return datetime.fromisoformat(row['day']).date() if row else None
 
 
+def _daily_speakers(proposal_id):
+    row = daily_maya_db.get(proposal_id)
+    return row.get('speakers') if row else None
+
+
 def _translate_daily_audio_to_japanese(proposal_id, spoken_text):
     import httpx
 
@@ -348,6 +353,7 @@ async def _start_market_audio_worker_if_configured():
                                daily_brief_day=_daily_brief_day,
                                tone_provider=voice_tone.current_tone,
                                presenter_tone=_presenter_tone, opening_writer=_trio_opening,
+                               daily_speakers=_daily_speakers,
                                japanese_translator=_translate_daily_audio_to_japanese
                                if os.getenv('MARKET_AUDIO_JAPANESE_ENABLED') == 'true' else None)
     _market_audio_worker_task = asyncio.create_task(_market_audio_worker_loop(worker))

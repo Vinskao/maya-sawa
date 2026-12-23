@@ -14,6 +14,9 @@ PRESENTERS = {
     if key in {'maya', 'chin', 'uiobbeci', 'duo', 'trio'}
 }
 WEEKLY_PRESENTER_IDS = tuple(_SETTINGS['weeklyPresenterIds'])
+# From this day the content decides who speaks (daily_maya_cast.py); the weekday table only describes older episodes.
+CONTENT_OWNERS_FROM = date.fromisoformat(_SETTINGS['contentOwnersFrom'])
+CAST_CLIPS = _SETTINGS['castClips']
 
 
 def _japanese_speaker(presenter):
@@ -52,6 +55,11 @@ def presenter_greeting(presenter, language='zh'):
 
 def presenter_style(day: date):
     """Who reads day's episode and how the AI writer should make it sound (personality from the PeopleSystem sheet)."""
+    if day >= CONTENT_OWNERS_FROM:
+        return {'day': day.isoformat(), 'presenterId': 'by-content',
+                'researchers': [{key: PRESENTERS[who][key] for key in
+                                 ('id', 'name', 'role', 'covers', 'leavesToOthers', 'personality', 'speechStyle')}
+                                for who in ('maya', 'chin', 'uiobbeci')]}
     presenter = PRESENTERS[WEEKLY_PRESENTER_IDS[day.weekday()]]
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
     japanese = _day_japanese(presenter, speaker)
@@ -72,10 +80,11 @@ def public_presenter_settings():
     return {
         'chin': {key: PRESENTERS['chin'][key] for key in ('id', 'name', 'nameEn', 'videoFile', 'imageFile', 'voice')},
         'maya': {'id': PRESENTERS['maya']['id'], 'name': PRESENTERS['maya']['name'],
-                 'videoFile': PRESENTERS['maya']['videoFile'], 'voice': PRESENTERS['chin']['voice']},
+                 'videoFile': PRESENTERS['maya']['videoFile'], 'voice': PRESENTERS['maya']['voice']},
         'uiobbeci': {'id': PRESENTERS['uiobbeci']['id'], 'name': PRESENTERS['uiobbeci']['name'],
                      'videoFile': PRESENTERS['uiobbeci']['videoFile'], 'voice': PRESENTERS['uiobbeci']['voice']},
         'duo': {key: PRESENTERS['duo'][key] for key in ('id', 'name', 'videoFile', 'speaker', 'mayaStatus')},
         'trio': {key: PRESENTERS['trio'][key] for key in ('id', 'name', 'imageFile', 'opener', 'rotation', 'seats', 'videos')},
+        'castClips': CAST_CLIPS,
         'weeklyPresenterIds': list(WEEKLY_PRESENTER_IDS),
     }
