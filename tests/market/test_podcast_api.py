@@ -77,3 +77,18 @@ def test_audio_catalog_carries_the_title_for_daily_items():
 def test_feed_is_cacheable_for_a_short_time():
     client, _ = build()
     assert 'max-age' in client.get('/market/podcast.xml').headers['cache-control']
+
+
+def test_show_notes_name_the_company_and_survive_a_missing_name_list():
+    def broken():
+        raise RuntimeError('industry database down')
+    for stock_names, expected in ((lambda: {'2330': '台積電'}, '個股分析 台積電（2330）（第 2 版）'), (broken, '個股分析 2330（第 2 版）')):
+        engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+        daily, audio = DailyMayaDatabase(engine), MarketAudioDatabase(engine)
+        row, _ = daily.submit('2026-11-03', '已核准的稿。', ['stock:2330:2'], NOW, title='標題')
+        daily.review(row['id'], 'approved', 'ok', NOW)
+        audio.save('daily', row['id'], 1, '已核准的稿。', b'ID3' + b'x' * 97, 'audio/mpeg', 'voice')
+        app = FastAPI()
+        app.include_router(make_podcast_router(audio, daily, CONFIG, stock_names))
+        response = TestClient(app).get('/market/podcast.xml')
+        assert response.status_code == 200 and expected in response.text

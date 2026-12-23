@@ -58,7 +58,7 @@ def test_show_notes_list_readable_sources_and_the_disclaimer_with_escaping():
     notes = parse([episode()]).find('channel/item/description').text
     assert '第一段。' in notes and '&amp; 風險 &lt;測試&gt;' in notes
     assert 'TY Multiverse 個股分析 2330（第 2 版）' in notes
-    assert 'TY Multiverse 總經分析 NET-LIQUIDITY（第 2 版）' in notes
+    assert 'TY Multiverse 總經分析：Fed 資產負債表與淨流動性（第 2 版）' in notes
     assert 'https://www.bls.gov/news.release/empsit.nr0.htm' in notes
     assert '不構成投資建議' in notes
     assert 'stock:2330:2' not in notes
@@ -78,6 +78,12 @@ def test_episode_without_audio_size_is_left_out_of_the_feed():
 
 def test_describe_sources_covers_known_reference_types_and_keeps_unknown_text():
     assert describe_sources(['stock:2330:2']) == ['TY Multiverse 個股分析 2330（第 2 版）']
-    assert describe_sources(['macro-node:NET-LIQUIDITY:2']) == ['TY Multiverse 總經分析 NET-LIQUIDITY（第 2 版）']
+    assert describe_sources(['macro-node:NET-LIQUIDITY:2']) == ['TY Multiverse 總經分析：Fed 資產負債表與淨流動性（第 2 版）']
+    # 2026-12-23: listeners saw internal codes (CREDIT-SPREADS, macro:US:33)
+    assert describe_sources(['macro:US:33']) == ['TY Multiverse 美國總體經濟分析（第 33 版）']
+    assert describe_sources(['macro-node:RETIRED-NODE:1']) == ['TY Multiverse 總經分析（第 1 版）']
+    names = {'3081': '聯亞', 'AVGO-US': 'Broadcom'}
+    assert describe_sources(['stock:3081:4', 'stock:AVGO-US:1'], names) == [
+        'TY Multiverse 個股分析 聯亞（3081）（第 4 版）', 'TY Multiverse 個股分析 Broadcom（AVGO）（第 1 版）']
     assert describe_sources(['https://example.com/a?b=1']) == ['https://example.com/a?b=1']
     assert describe_sources(['something-else']) == ['something-else']

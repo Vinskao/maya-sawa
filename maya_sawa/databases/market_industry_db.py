@@ -120,6 +120,12 @@ class MarketIndustryDatabase:
             rows = session.query(MarketIndustryGroup).filter(MarketIndustryGroup.id.in_(ids)).order_by(MarketIndustryGroup.id).all() if ids else []
             return [self._group_dict(session, row) for row in rows]
 
+    def names(self) -> dict[str, str]:
+        """Company name by record code, for every instrument on file."""
+        self._require()
+        with self.sessions() as session:
+            return {code: name for code, name in session.query(MarketInstrument.record_code, MarketInstrument.name) if name}
+
     def instrument(self, record_code: str) -> dict | None:
         self._require()
         with self.sessions() as session:
