@@ -31,7 +31,7 @@ def test_peer_comparison_works_without_outside_pages_and_does_not_stop_early():
 def test_peer_comparison_does_not_name_companies_in_english_from_memory():
     """2026-12-23: the PCB group called 6213 (ITEQ) "EMC" and 3167 "Tripod", which are two other listed companies."""
     text = (ROOT / "routines" / "peer-comparison.md").read_text(encoding="utf-8")
-    assert "英文公司名不要憑記憶寫" in text and "所有已寫過的分組" in text
+    assert "英文公司名不要憑記憶寫" in text and "所有已寫過的分組" in text and "逐家和 `nameEn` 對照" in text
 
 
 def test_no_instruction_file_names_the_retired_host_except_to_say_it_is_retired():

@@ -132,3 +132,33 @@ def test_the_agent_may_save_a_checked_comparison_and_other_types_keep_their_limi
     assert put("pqc-security?productType=peer", "{}").status_code == 422
     assert put("nothing?productType=peer", good).status_code == 404
     assert put("2330?productType=stock", "字" * 20001).status_code == 422
+
+
+def test_taiwan_companies_carry_their_official_english_name(service):
+    """2026-12-23: the writer called 6213 (ITEQ) "EMC", which is another listed company."""
+    service.english = lambda: {"3529": "eMemory", "9999": "OTHER"}
+    assert [c.get("nameEn") for c in asyncio.run(service.group("pqc-security"))["companies"]] == ["eMemory", None]
+
+    def down():
+        raise RuntimeError("offline")
+    service.english = down
+    assert len(asyncio.run(service.group("pqc-security"))["companies"]) == 2   # the table never depends on it
+
+
+def test_english_names_read_both_exchanges_and_survive_an_outage():
+    from maya_sawa.services.english_names import DAY, EnglishNames
+    now, asked, broken = [0.0], [], set()
+
+    def fetch(url):
+        asked.append(url)
+        if any(part in url for part in broken):
+            raise OSError("down")
+        return [{"公司代號": "6213", "英文簡稱": "ITEQ"}] if "twse" in url else [{"SecuritiesCompanyCode": "3324", "Symbol": " AURAS "}, {"SecuritiesCompanyCode": "1", "Symbol": ""}]
+    names = EnglishNames(fetch, lambda: now[0])
+    assert names() == {"6213": "ITEQ", "3324": "AURAS"} and names() and len(asked) == 3
+    now[0] = DAY + 1
+    broken.add("twse")
+    assert names()["6213"] == "ITEQ" and len(asked) == 6
+    now[0] += 601
+    broken.clear()
+    assert names() and len(asked) == 9

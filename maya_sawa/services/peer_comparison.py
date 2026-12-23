@@ -164,8 +164,9 @@ def read_analysis(row: dict | None) -> dict | None:
 class PeerComparison:
     CACHE_SECONDS = 600
 
-    def __init__(self, industries, analyses, prices, taiwan, overseas, clock=time.monotonic):
-        """taiwan(code) -> metrics; overseas(code, market) -> quarterly rows; both read stored data."""
+    def __init__(self, industries, analyses, prices, taiwan, overseas, clock=time.monotonic, english=dict):
+        """taiwan(code) -> metrics; overseas(code, market) -> quarterly rows; both read stored data. english() -> official names by code."""
+        self.english = english
         self.industries, self.analyses, self.prices, self.taiwan, self.overseas = industries, analyses, prices, taiwan, overseas
         self._cache: dict[str, tuple[float, dict]] = {}
         self.clock = clock
@@ -197,6 +198,13 @@ class PeerComparison:
         self._cache[record_code] = (self.clock(), found)
         return found
 
+    async def _english(self) -> dict[str, str]:
+        """The daily download may be slow: the table does not wait for it, the next request has the names."""
+        try:
+            return await asyncio.wait_for(asyncio.shield(asyncio.to_thread(self.english)), 5)
+        except Exception:
+            return {}
+
     async def group(self, group_id: str) -> dict | None:
         group = await asyncio.to_thread(self.industries.group, group_id)
         if not group:
@@ -208,6 +216,8 @@ class PeerComparison:
         if analysis:   # the writer may add peers outside the group, e.g. Meta's rivals; members added later still show
             named = [{"recordCode": c["recordCode"], "name": c["name"]} for c in analysis["companies"]]
             listed = named + [m for m in listed if m["recordCode"] not in {c["recordCode"] for c in named}]
+        english = await self._english()
+        listed = [{**c, **({"nameEn": english[c["recordCode"]]} if c["recordCode"] in english else {})} for c in listed]
         figures = await asyncio.gather(*(self.figures(c["recordCode"]) for c in listed))
         return {"id": group["id"], "name": group["name"],
                 "companies": [{**c, "member": c["recordCode"] in roles, "role": roles.get(c["recordCode"], ""), "figures": f} for c, f in zip(listed, figures)],
@@ -240,8 +250,9 @@ async def _overseas(code: str, market: str) -> list[dict]:
 def _default() -> PeerComparison:
     from ..databases.market_ai_analysis_db import market_ai_analysis_db
     from ..databases.market_industry_db import market_industry_db
+    from .english_names import english_names
     from .price_fallback import get_price_fallback
-    return PeerComparison(market_industry_db, market_ai_analysis_db, lambda items: get_price_fallback().read(items), _taiwan, _overseas)
+    return PeerComparison(market_industry_db, market_ai_analysis_db, lambda items: get_price_fallback().read(items), _taiwan, _overseas, english=english_names)
 
 
 peer_comparison = _default()
