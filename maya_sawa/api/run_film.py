@@ -1,4 +1,4 @@
-"""The finished 3D share video of a run: the owner's browser stores it once, everyone else reads it.
+"""The finished 3D share video of a run: stored once by the cloud job or the owner's browser, read by everyone.
 
 Only runs that are public right now are answered, so hiding a run also hides its film.
 """
@@ -11,6 +11,7 @@ from functools import lru_cache
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from ..core.auth.github_actions import verify_workflow
 from ..core.auth.keycloak import require_manage_users_request
 from ..databases.run_film_db import RunFilmDatabase
 
@@ -18,6 +19,19 @@ MAX_BYTES = 30 * 1024 * 1024
 ROUTES_URL = os.getenv("RUN_ROUTES_URL", "http://ty-multiverse-backend/tymb/health-data/routes")
 router = APIRouter(prefix="/run-film", tags=["site"])
 _known: tuple[float, set[str]] = (0.0, set())
+
+
+async def film_writer(request: Request) -> None:
+    """The owner, or the workflow run-films.yml of the site's own repository."""
+    statement = request.headers.get("x-github-statement")
+    if not statement:
+        await require_manage_users_request(request)
+        return
+    try:
+        await asyncio.to_thread(verify_workflow, statement, audience="tymultiverse-run-film", repository="Vinskao/ty-multiverse",
+                                workflow="run-films.yml", ref="refs/heads/dev")
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @lru_cache(maxsize=1)
@@ -47,6 +61,13 @@ async def _public(run_id: str, lang: str, v: str) -> None:
         raise HTTPException(status_code=404, detail="No such run")
 
 
+@router.head("/{run_id}/{lang}")
+async def has_film(run_id: str, lang: str, v: str):
+    """Whether the film is there, without reading it: the cloud job asks for every run twice an hour."""
+    await _public(run_id, lang, v)
+    return Response(status_code=200 if await asyncio.to_thread(films().has, run_id, lang, v) else 404)
+
+
 @router.get("/{run_id}/{lang}")
 async def get_film(run_id: str, lang: str, v: str):
     await _public(run_id, lang, v)
@@ -57,7 +78,7 @@ async def get_film(run_id: str, lang: str, v: str):
 
 
 @router.put("/{run_id}/{lang}")
-async def put_film(run_id: str, lang: str, v: str, request: Request, _claims: dict = Depends(require_manage_users_request)):
+async def put_film(run_id: str, lang: str, v: str, request: Request, _writer: None = Depends(film_writer)):
     await _public(run_id, lang, v)
     data = bytearray()
     async for part in request.stream():

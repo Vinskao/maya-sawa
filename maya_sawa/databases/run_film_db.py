@@ -36,6 +36,12 @@ class RunFilmDatabase:
                 session.execute(delete(RunFilm).where(RunFilm.run_id == old.run_id, RunFilm.lang == old.lang))
         return now.isoformat()
 
+    def has(self, run_id: str, lang: str, version: str) -> bool:
+        if not self.sessions:
+            return False
+        with self.sessions() as session:
+            return session.scalar(select(RunFilm.lang).where(RunFilm.run_id == run_id, RunFilm.lang == lang, RunFilm.version == version)) is not None
+
     def read(self, run_id: str, lang: str, version: str) -> bytes | None:
         if not self.sessions:
             return None

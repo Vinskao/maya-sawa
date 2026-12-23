@@ -24,14 +24,15 @@ def app(monkeypatch):
     monkeypatch.setattr(run_film, "public_runs", runs)
     app = FastAPI()
     app.include_router(run_film.router)
-    app.dependency_overrides[run_film.require_manage_users_request] = lambda: {}
+    app.dependency_overrides[run_film.film_writer] = lambda: {}
     return app
 
 
 def test_the_owner_stores_a_film_once_and_everyone_reads_it(app):
     client = TestClient(app)
-    assert client.get(URL).status_code == 404
+    assert client.get(URL).status_code == 404 and client.head(URL).status_code == 404
     assert client.put(URL, content=FILM).status_code == 200
+    assert client.head(URL).status_code == 200 and client.head(URL).content == b""
     app.dependency_overrides.clear()
     got = client.get(URL)
     assert got.content == FILM and got.headers["content-type"] == "video/mp4"
@@ -43,7 +44,7 @@ def test_the_owner_stores_a_film_once_and_everyone_reads_it(app):
 def test_a_visitor_without_the_role_cannot_store(app):
     def refuse():
         raise HTTPException(status_code=403)
-    app.dependency_overrides[run_film.require_manage_users_request] = refuse
+    app.dependency_overrides[run_film.film_writer] = refuse
     assert TestClient(app).put(URL, content=FILM).status_code == 403
 
 
