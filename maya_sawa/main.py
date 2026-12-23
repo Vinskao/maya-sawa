@@ -68,7 +68,9 @@ from .api.ai_visibility import router as ai_visibility_router
 from .api.publisher_mcp import router as publisher_mcp_router
 from .api.research_mcp import router as research_mcp_router
 from .api.linkedin_jobs import router as linkedin_jobs_router, linkedin_gmail_loop
+from .api.line import router as line_router
 from .api.social_publishing import router as social_publishing_router
+from .services.line import runner as line_runner
 from .services.social import runner as social_runner
 from .services.social_publish_queue import start_monitor as start_publishing_monitor, stop_monitor as stop_publishing_monitor
 from .api.runpod import router as runpod_router
@@ -542,6 +544,7 @@ app.include_router(linkedin_jobs_router)
 app.include_router(publisher_mcp_router)
 app.include_router(research_mcp_router)
 app.include_router(social_publishing_router)
+app.include_router(line_router)
 
 # RunPod GPU cost & balance observability (GraphQL-backed, read-only).
 app.include_router(runpod_router)
@@ -576,6 +579,7 @@ async def _startup_event():
         asyncio.create_task(_sec_financials_loop())
         asyncio.create_task(price_fallback_loop())
         asyncio.create_task(_social_metrics_loop())
+        asyncio.create_task(line_runner.loop())
         asyncio.create_task(linkedin_gmail_loop())
         global _brief_mail_task
         if _brief_mail_task is None and market_dashboard_db.engine:

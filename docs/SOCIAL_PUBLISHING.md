@@ -5,6 +5,9 @@ Threads. No ChatGPT task or Metricool is involved: the post text is the analysis
 This replaces the ChatGPT/Metricool flow in [BIRCH_THREADS_PUBLISHING.md](BIRCH_THREADS_PUBLISHING.md), whose
 Metricool connector could only schedule posts and never return a verified post URL.
 
+LINE is separate because it charges per friend reached: one weekly digest and automatic replies, see
+[LINE_OFFICIAL_ACCOUNT.md](LINE_OFFICIAL_ACCOUNT.md).
+
 ## What gets posted, when
 
 - **When:** as soon as an analysis is saved (2026-11-02; was Wed/Fri/Sun 21:30). `market_ai_analysis_db.save` calls its

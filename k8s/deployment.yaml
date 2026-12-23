@@ -349,6 +349,18 @@ spec:
               name: social-publish
               key: LINKEDIN_PERSON_URN
               optional: true
+        - name: LINE_CHANNEL_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: social-publish
+              key: LINE_CHANNEL_SECRET
+              optional: true
+        - name: LINE_CHANNEL_ACCESS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: social-publish
+              key: LINE_CHANNEL_ACCESS_TOKEN
+              optional: true
         - name: BLS_API_KEY
           valueFrom:
             secretKeyRef:

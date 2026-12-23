@@ -8,7 +8,7 @@ from .card import company_name
 SITE = 'tymultiverse.cc'
 SITE_LINE = '更多請至我的網站：https://tymultiverse.cc/'
 MACRO_TITLE = '總經評論'
-LIMITS = {'threads': 500, 'instagram': 2200, 'facebook': None, 'linkedin': 3000}
+LIMITS = {'threads': 500, 'instagram': 2200, 'facebook': None, 'linkedin': 3000, 'line': 900}
 BOUNDARIES = '\n。！？；'
 READER = re.compile(r'【給讀者】[ \t]*(.*?)(?=\n[ \t]*\n|\n【|\Z)', re.S)
 
