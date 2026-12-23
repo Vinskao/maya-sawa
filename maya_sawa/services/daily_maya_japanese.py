@@ -6,7 +6,7 @@ import re
 def translate_daily_script(title, spoken_text, generate, speech_style=None):
     source = json.dumps({'title': title, 'content': spoken_text}, ensure_ascii=False)
     # The Chinese script carries the Chinese reader's interjections; the Japanese reader speaks in her own voice instead.
-    style = ('中文稿裡主播個人的語助詞不要直譯，改用日文主播自己的說話風格：' + speech_style
+    style = ('中文稿裡研究員個人的語助詞不要直譯，改用日文研究員自己的說話風格：' + speech_style
              if speech_style else '')
     raw = generate(
         '把下面 JSON 的完整繁體中文金融口播稿與標題翻成自然、清楚的日本語廣播稿。'

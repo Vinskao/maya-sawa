@@ -47,7 +47,7 @@ def presenter_greeting(presenter, language='zh'):
     if language == 'ja':
         speaker = _japanese_speaker(presenter) or _japanese_speaker(speaker) or speaker
         return f"おはようございます。キャスターの{speaker['name']}です。"
-    return f"早安，我是主播{speaker['name']}。"
+    return f"早安，我是研究員{speaker['name']}。"
 
 
 def presenter_style(day: date):

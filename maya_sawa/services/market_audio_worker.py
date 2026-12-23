@@ -97,7 +97,7 @@ class MarketAudioWorker:
                     if speaker not in introduced:
                         # Each Chinese presenter says who they are on their first turn (after the tone pass).
                         hello = '早安，' if not introduced else ''
-                        text = f"{hello}我是主播{PRESENTERS[speaker]['name']}。" + text.lstrip()
+                        text = f"{hello}我是研究員{PRESENTERS[speaker]['name']}。" + text.lstrip()
                         introduced.add(speaker)
                     trio_turns.append((speaker, text))
                 spoken_text = '\n\n'.join(text for _, text in trio_turns)

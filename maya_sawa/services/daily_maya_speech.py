@@ -14,7 +14,7 @@ _CLOCK = re.compile(r'(?<!\d)(\d{1,2}):(\d{2})(?!\d)')
 _PERCENT = re.compile(r'(?<!\d)(\d+(?:\.\d+)?)\s*%')
 _THOUSANDS = re.compile(r'(?<=\d),(?=\d{3}(?:\D|$))')
 # The system adds the presenter's own greeting; an AI-written "我是瑪雅" would be spoken as a second introduction.
-_SELF_INTRO = re.compile(r'^\s*(?:(?:早安|大家好|各位好|哈囉|嗨)[，,\s]*)?我是(?:主播\s*)?(?:瑪雅|Maya|陳子晴|Uiobbeci|Duo)[。，,]\s*', re.I)
+_SELF_INTRO = re.compile(r'^\s*(?:(?:早安|大家好|各位好|哈囉|嗨)[，,\s]*)?我是(?:(?:主播|研究員)\s*)?(?:瑪雅|Maya|陳子晴|Uiobbeci|Duo)[。，,]\s*', re.I)
 _ALLOWED = re.compile(r'^[\u3400-\u4dbf\u4e00-\u9fffA-Za-z0-9\s，。.]*$')
 
 

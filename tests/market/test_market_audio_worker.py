@@ -153,7 +153,7 @@ def test_daily_audio_opens_with_the_weekday_presenter_greeting_and_bills_it():
     worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=10000,
                                daily_brief_day=lambda code: date(2026, 11, 9))  # Monday = Chin (Maya's former Chinese day)
     assert worker.process_one() == 'ready'
-    assert seen == ['早安，我是主播陳子晴。今天市場的第一段內容。']
+    assert seen == ['早安，我是研究員陳子晴。今天市場的第一段內容。']
     assert db.monthly_reserved_characters() == len(seen[0])
 
 
@@ -177,7 +177,7 @@ def test_toned_spoken_text_is_stored_beside_the_approved_script():
         source, spoken = connection.execute(sql(
             "select source_text, spoken_text from maya_sawa_market_audio where code = :c"), {'c': brief_id}).one()
     assert source == '今天市場的第一段內容。'
-    assert spoken == '早安，我是主播陳子晴。嗯，今天市場的第一段內容。'
+    assert spoken == '早安，我是研究員陳子晴。嗯，今天市場的第一段內容。'
 
 
 def test_autogen_requires_two_explicit_flags_credential_region_and_monthly_cap():

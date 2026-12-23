@@ -69,8 +69,8 @@ def test_each_chinese_presenter_introduces_themself_on_their_first_turn():
     worker = MarketAudioWorker(db, Provider(), enabled=True, monthly_char_limit=100000,
                                presenter_tone=lambda text, presenter: text)
     assert worker.process_one() == 'ready'
-    assert texts[1].startswith('早安，我是主播陳子晴。第一段')
-    assert texts[2].startswith('我是主播Uiobbeci。第二段')
+    assert texts[1].startswith('早安，我是研究員陳子晴。第一段')
+    assert texts[2].startswith('我是研究員Uiobbeci。第二段')
     assert texts[3].lstrip().startswith('第三段')  # only the first turn of each presenter
 
 

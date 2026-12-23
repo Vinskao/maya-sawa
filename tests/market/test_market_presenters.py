@@ -6,9 +6,9 @@ from maya_sawa.services.market_presenters import presenter_greeting
 
 def test_greeting_names_the_presenter_of_that_weekday():
     # Mon Chin, Tue duo (read by Uiobbeci until Maya's part exists), Thu Uiobbeci
-    assert presenter_greeting(presenter_for_day(date(2026, 11, 9))) == '早安，我是主播陳子晴。'
-    assert presenter_greeting(presenter_for_day(date(2026, 11, 10))) == '早安，我是主播Uiobbeci。'
-    assert presenter_greeting(presenter_for_day(date(2026, 11, 12))) == '早安，我是主播Uiobbeci。'
+    assert presenter_greeting(presenter_for_day(date(2026, 11, 9))) == '早安，我是研究員陳子晴。'
+    assert presenter_greeting(presenter_for_day(date(2026, 11, 10))) == '早安，我是研究員Uiobbeci。'
+    assert presenter_greeting(presenter_for_day(date(2026, 11, 12))) == '早安，我是研究員Uiobbeci。'
 
 
 def test_daily_presenter_schedule_and_media_are_centralized():
@@ -30,7 +30,7 @@ def test_chin_reads_the_former_maya_chinese_days_and_maya_keeps_only_japanese():
     wednesday = presenter_for_day(date(2026, 12, 7))  # Monday (Wednesday became the trio day)
     assert wednesday['id'] == 'chin' and wednesday['voice'] == xiaoqi
     assert wednesday['japaneseVoice'] == 'ja-JP-NanamiNeural'
-    assert presenter_greeting(wednesday) == '早安，我是主播陳子晴。'
+    assert presenter_greeting(wednesday) == '早安，我是研究員陳子晴。'
     assert presenter_greeting(wednesday, 'ja') == 'おはようございます。キャスターのMayaです。'
     assert presenter_for_voice(xiaoqi)['id'] == 'chin' and presenter_for_voice(None)['id'] == 'chin'
     assert PRESENTERS['chin']['video_file'] == 'reporter陳子晴.mp4' and PRESENTERS['chin']['imageFile'] == 'reporter陳子晴.png'
@@ -44,7 +44,7 @@ def test_duo_days_read_chinese_by_uiobbeci_and_japanese_by_maya():
     tuesday = presenter_for_day(date(2026, 12, 8))
     assert tuesday['id'] == 'duo' and tuesday['voice'] == 'zh-CN-XiaoyiNeural'
     assert tuesday['japaneseVoice'] == 'ja-JP-NanamiNeural'
-    assert presenter_greeting(tuesday) == '早安，我是主播Uiobbeci。'
+    assert presenter_greeting(tuesday) == '早安，我是研究員Uiobbeci。'
     assert presenter_greeting(tuesday, 'ja') == 'おはようございます。キャスターのMayaです。'
 
 

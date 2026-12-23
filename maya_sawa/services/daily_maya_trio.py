@@ -48,7 +48,7 @@ def timeline_voice(segments):
 
 def build_opening_prompt(names, personality, style, default):
     maya, left, right = names
-    return (f"你是日本女主播 {maya}，正在錄每日市場節目的開場。\n"
+    return (f"你是日本女研究員 {maya}，正在錄每日市場節目的開場。\n"
             f"她的個性（取自人物設定表）：{personality}\n說話風格：{style}\n"
             f"請用日文寫一段 2 到 4 句的開場白：打招呼並自我介紹，介紹向かって左的{left}和右的{right}"
             "（名字照原樣寫），最後說接下來由兩位用中文輪流解說。\n"
