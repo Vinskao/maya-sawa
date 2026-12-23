@@ -29,7 +29,7 @@ flowchart LR
 | RSS 欄位 | 來源 |
 |---|---|
 | `title` | 提案的 `title`（草稿排程產生、審核排程核對）；舊稿沒有標題時用「每日市場精讀｜YYYY/MM/DD」 |
-| `description`（show notes） | 逐字稿全文 + 「來源」清單 + 免責聲明；來源由內部引用轉成可讀文字，例如 `stock:2330:2` → 「TY Multiverse 個股分析 台積電（2330）（第 2 版）」、`macro-node:CREDIT-SPREADS:5` → 「TY Multiverse 總經分析：公司債信用利差（第 5 版）」。公司名取自資料庫的標的表，查不到就只寫代號；總經名稱在 `config/macro-node-names.json`，前端 `macroLogicGraph.json` 新增或改名節點時要一起更新，沒列到的節點只寫「總經分析」，HTTPS 網址原樣列出 |
+| `description`（show notes） | 逐字稿全文 + 「來源」清單 + 免責聲明；來源由內部引用轉成可讀文字，例如 `stock:2330:2` → 「TY Multiverse 個股分析 台積電（2330）（第 2 版）」、`macro-node:CREDIT-SPREADS:5` → 「TY Multiverse 總經分析：公司債信用利差（第 5 版）」。公司名先取產業分組的標的表，再用個股研究紀錄補（`services/company_names.py`，去掉名稱裡的代號與括號說明），都沒有才只寫代號；總經名稱在 `config/macro-node-names.json`，前端 `macroLogicGraph.json` 新增或改名節點時要一起更新，沒列到的節點只寫「總經分析」，HTTPS 網址原樣列出 |
 | `enclosure` | `https://tymultiverse.cc/api/market/audio/daily/{id}/{revision}`，`length` 為 MP3 位元組數，`type=audio/mpeg` |
 | `guid` | 提案 id（`isPermaLink=false`），不會因重製音檔而變 |
 | `pubDate` | 音檔建立時間 |

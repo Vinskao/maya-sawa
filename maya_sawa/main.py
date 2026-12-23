@@ -210,6 +210,8 @@ from .databases.market_ai_analysis_db import market_ai_analysis_db
 from .databases.market_industry_db import market_industry_db
 from .api.market_audio import make_router as make_market_audio_router
 from .api.podcast import make_router as make_podcast_router
+from .services.company_names import company_names
+from .services.market_research import list_research
 from .services.azure_speech_rest import AzureSpeechRestProvider
 from .services.market_audio_worker import MarketAudioWorker, audio_autogen_is_configured
 from .services.market_presenters import presenter_for_day
@@ -528,7 +530,8 @@ async def _brief_mail_loop(mailer):
         except Exception:
             logger.exception('Brief mail loop failed')
         await asyncio.sleep(300)
-app.include_router(make_podcast_router(market_audio_db, daily_maya_db, stock_names=market_industry_db.names))
+app.include_router(make_podcast_router(market_audio_db, daily_maya_db, stock_names=lambda: company_names(
+    market_industry_db.names, lambda: list_research(market_ai_analysis_db))))
 app.include_router(admin_users_router)
 app.include_router(reader_events_router)
 app.include_router(site_photo_router)

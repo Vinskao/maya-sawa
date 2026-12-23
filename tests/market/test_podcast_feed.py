@@ -87,3 +87,16 @@ def test_describe_sources_covers_known_reference_types_and_keeps_unknown_text():
         'TY Multiverse 個股分析 聯亞（3081）（第 4 版）', 'TY Multiverse 個股分析 Broadcom（AVGO）（第 1 版）']
     assert describe_sources(['https://example.com/a?b=1']) == ['https://example.com/a?b=1']
     assert describe_sources(['something-else']) == ['something-else']
+
+
+def test_company_names_come_from_industry_groups_then_research_records_without_the_code():
+    from maya_sawa.services.company_names import company_names
+    research = [{'code': 'AVGO-US', 'name': 'Broadcom'}, {'code': '2383', 'name': '台光電 2383'}, {'code': '3081', 'name': '聯亞光電'},
+                {'code': '2308', 'name': '台達電 2308（電源與散熱／AI 資料中心）'}, {'code': 'JBL-US', 'name': 'Jabil（JBL-US）'}, {'code': '9999', 'name': None}]
+
+    def broken():
+        raise RuntimeError('down')
+    assert company_names(lambda: {'3081': '聯亞'}, lambda: research) == {
+        '3081': '聯亞', 'AVGO-US': 'Broadcom', '2383': '台光電', '2308': '台達電', 'JBL-US': 'Jabil'}
+    assert company_names(broken, lambda: research)['AVGO-US'] == 'Broadcom'
+    assert company_names(lambda: {'3081': '聯亞'}, broken) == {'3081': '聯亞'}
