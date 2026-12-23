@@ -361,6 +361,12 @@ spec:
               name: social-publish
               key: LINE_CHANNEL_ACCESS_TOKEN
               optional: true
+        - name: RUN_FILM_DISPATCH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: social-publish
+              key: RUN_FILM_DISPATCH_TOKEN
+              optional: true
         - name: BLS_API_KEY
           valueFrom:
             secretKeyRef:

@@ -40,13 +40,17 @@ def films() -> RunFilmDatabase:
     return RunFilmDatabase(market_dashboard_db.engine)
 
 
+async def routes() -> list[dict]:
+    async with httpx.AsyncClient(timeout=5) as client:
+        answer = await client.get(ROUTES_URL)
+        answer.raise_for_status()
+    return answer.json()["data"]
+
+
 async def public_runs() -> set[str]:
     global _known
     if time.monotonic() - _known[0] > 60 or not _known[1]:
-        async with httpx.AsyncClient(timeout=5) as client:
-            answer = await client.get(ROUTES_URL)
-            answer.raise_for_status()
-        _known = (time.monotonic(), {str(run["id"]) for run in answer.json()["data"]})
+        _known = (time.monotonic(), {str(run["id"]) for run in await routes()})
     return _known[1]
 
 
