@@ -250,8 +250,23 @@ class IbkrMarketService:
             }
             return to_twd, "live"
         except Exception as exc:  # noqa: BLE001 - fall back to a sane default
-            logger.warning("FX fetch failed (%s); using USD fallback only", exc)
+            logger.warning("FX fetch failed (%s); trying Yahoo", type(exc).__name__)
+        try:
+            return await self._yahoo_fx(client), "yahoo"
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Yahoo FX failed (%s); using USD fallback only", type(exc).__name__)
             return {"USD": _FX_FALLBACK_USD_TWD}, "fallback"
+
+    @staticmethod
+    async def _yahoo_fx(client: httpx.AsyncClient) -> dict[str, float]:
+        """Same shape as above for the currencies a position can be in; TWD is required."""
+        per_usd = {}
+        for code in ("TWD", "JPY", "KRW", "HKD", "EUR"):
+            resp = await client.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{code}=X",
+                                    params={"range": "5d", "interval": "1d"}, headers={"User-Agent": "Mozilla/5.0"})
+            resp.raise_for_status()
+            per_usd[code] = float(resp.json()["chart"]["result"][0]["meta"]["regularMarketPrice"])
+        return {"USD": per_usd["TWD"], **{code: per_usd["TWD"] / value for code, value in per_usd.items()}}
 
     async def _fetch_snapshot_live(self) -> dict[str, Any]:
         if not self.enabled:

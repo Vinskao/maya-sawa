@@ -1577,14 +1577,21 @@ class MarketMacroService:
                 if day.weekday() < 5 and (iso not in history or iso not in balances):
                     attempts += 1
                     compact = day.strftime("%Y%m%d")
-                    status, raw_margin = _request_free_cached(f"twse:margin:{compact}", TWSE_MARGIN_URL.format(day=compact))
-                    time.sleep(1)                         # TWSE throttles bursts
-                    margin = json.loads(raw_margin)
-                    balance = margin_loan_balance(margin)
+                    try:
+                        status, raw_margin = _request_free_cached(f"twse:margin:{compact}", TWSE_MARGIN_URL.format(day=compact))
+                        time.sleep(1)                     # TWSE throttles bursts
+                        margin = json.loads(raw_margin)
+                        balance = margin_loan_balance(margin)
+                    except Exception:
+                        # FinMind has the balance only; the maintenance ratio waits for TWSE.
+                        from .chip_fallback import margin_balance_yi
+                        balance, margin = margin_balance_yi(day), None
+                        if balance is None:
+                            raise
                     if balance is not None:               # None: holiday, so no price table either
                         balances[iso] = f"{balance:.2f}"
                         added += 1
-                        if iso not in history:
+                        if margin is not None and iso not in history:
                             status, prices = _request_free_cached(f"twse:prices:{compact}", TWSE_PRICE_URL.format(day=compact))
                             time.sleep(1)
                             result = margin_maintenance(margin, json.loads(prices))

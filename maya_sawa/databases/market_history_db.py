@@ -178,6 +178,15 @@ class MarketHistoryDatabase:
             rows = query.all()
         return {(row[0], row[1], row[2]) for row in rows}
 
+    def codes_with_data(self, source_key: str, codes: list[str]) -> set[str]:
+        if not self.sessions or not codes:
+            return set()
+        with self.sessions() as session:
+            rows = session.query(MarketDailyHistory.code).filter(
+                MarketDailyHistory.source_key == source_key,
+                MarketDailyHistory.code.in_([code.upper() for code in codes])).distinct().all()
+        return {row[0] for row in rows}
+
     @contextmanager
     def collection_lock(self):
         """Run only one backfill/daily collector across all Maya Sawa pods."""

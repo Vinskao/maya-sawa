@@ -151,7 +151,7 @@ def test_a_throttled_request_is_retried_once_and_a_real_failure_is_not_stored():
     async def run():
         db = _db()
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            stored = await it.collect(client, db, date(2026, 12, 4), days=2, gap=0, retry_wait=0)
+            stored = await it.collect(client, db, date(2026, 12, 4), days=2, gap=0, retry_wait=0, backup=lambda day: None)
         return stored, db
 
     stored, db = asyncio.run(run())

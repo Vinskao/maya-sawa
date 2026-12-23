@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 MARKET = 'CRYPTO'
 QUOTE_ASSET = 'USDT'
 API_BASE = 'https://api.binance.com'
+COINBASE_BASE = 'https://api.exchange.coinbase.com'   # backup for the same pairs
 DEFAULT_SYMBOLS = 'BTC,ETH'
 NAMES = {'BTC': 'Bitcoin', 'ETH': 'Ethereum', 'SOL': 'Solana', 'BNB': 'BNB', 'XRP': 'XRP'}
 BACKFILL_DAYS = 1000  # the klines maximum per request, about 2.7 years
@@ -106,13 +107,14 @@ def dashboard_quote(code: str, persisted: dict | None) -> dict | None:
                  if isinstance(stamp, (int, float)) else persisted.get('fetchedAt'))
     return {'symbol': code, 'name': NAMES.get(code, code), 'productType': 'crypto', 'currency': QUOTE_ASSET,
             **{key: values.get(key) for key in ('close', 'open', 'high', 'low', 'change', 'changePercent', 'volume', 'priceType')},
-            'timestamp': timestamp, 'fetchedAt': persisted.get('fetchedAt'), 'quoteSource': 'Binance'}
+            'timestamp': timestamp, 'fetchedAt': persisted.get('fetchedAt'), 'quoteSource': values.get('source') or 'Binance'}
 
 
 class BinanceMarketCollector:
-    def __init__(self, db=None, fetch=None):
+    def __init__(self, db=None, fetch=None, backup=None):
         self._db = db
         self._fetch = fetch or self._http_get
+        self._backup = backup or (None if fetch else self._coinbase_get)   # an injected fetch never reaches the network
         self._task: asyncio.Task | None = None
         self._read_cache = {}
         self.quote_seconds = 60
@@ -135,6 +137,53 @@ class BinanceMarketCollector:
             raise BinanceRegionRestricted(f'HTTP {response.status_code}')
         response.raise_for_status()
         return response.json()
+
+    @staticmethod
+    async def _coinbase_get(path: str, params: dict):
+        import httpx
+        async with httpx.AsyncClient(timeout=15, headers={'User-Agent': 'TY-Multiverse-MarketDashboard/1.0'}) as client:
+            response = await client.get(COINBASE_BASE + path, params=params)
+        response.raise_for_status()
+        return response.json()
+
+    async def _backup_quote(self, code: str) -> bool:
+        """Coinbase's last price for the same pair. Its volume is far smaller than Binance's, so it is left out."""
+        if not self._backup:
+            return False
+        try:
+            raw = await self._backup(f'/products/{code}-{QUOTE_ASSET}/stats', {})
+            close, opened = _number(raw.get('last')), _number(raw.get('open'))
+            if not close or close <= 0:
+                return False
+            quote = {'close': close, 'open': opened, 'high': _number(raw.get('high')), 'low': _number(raw.get('low')),
+                     'change': round(close - opened, 8) if opened else None,
+                     'changePercent': round((close / opened - 1) * 100, 3) if opened else None,
+                     'volume': None, 'priceType': 'last', 'source': 'Coinbase'}
+            period = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H')
+            await asyncio.to_thread(self.db.save, code, MARKET, 0, 'quote', quote, period=period)
+            self._read_cache.pop(code, None)
+            return True
+        except Exception as exc:
+            logger.warning('Coinbase quote failed: %s', type(exc).__name__)
+            return False
+
+    async def _backup_bars(self, code: str):
+        """Only the days Binance never delivered; its own candles are not overwritten."""
+        if not self._backup:
+            return
+        try:
+            raw = await self._backup(f'/products/{code}-{QUOTE_ASSET}/candles', {'granularity': 86400})
+            known = {row['payload']['date'] for row in await asyncio.to_thread(self.db.history, code, MARKET, 'daily', 400)}
+            for row in raw if isinstance(raw, list) else []:
+                moment = datetime.fromtimestamp(row[0], timezone.utc)
+                day = moment.date().isoformat()
+                if day not in known:
+                    await asyncio.to_thread(self.db.save, code, MARKET, 0, 'daily',
+                        {'date': day, 'timestamp': moment.isoformat(), 'open': row[3], 'high': row[2], 'low': row[1],
+                         'close': row[4], 'volume': None, 'source': 'Coinbase'}, period=day)
+            self._read_cache.pop(code, None)
+        except Exception as exc:
+            logger.warning('Coinbase candles failed: %s', type(exc).__name__)
 
     def _due(self, code: str, kind: str, seconds: float) -> bool:
         attempt = self.db.latest(code, MARKET, kind, successful=False)
@@ -168,7 +217,8 @@ class BinanceMarketCollector:
                     self._read_cache.pop(code, None)
             except Exception as exc:
                 for code in due_quotes:
-                    await asyncio.to_thread(self._save_failure, code, 'quote', exc)
+                    if not await self._backup_quote(code):
+                        await asyncio.to_thread(self._save_failure, code, 'quote', exc)
         for code in symbols:
             if not await asyncio.to_thread(self._due, code, 'history_raw', self.history_seconds):
                 continue
@@ -188,6 +238,7 @@ class BinanceMarketCollector:
                 self._read_cache.pop(code, None)
             except Exception as exc:
                 await asyncio.to_thread(self._save_failure, code, 'history_raw', exc)
+                await self._backup_bars(code)
 
     def read(self, code: str) -> dict:
         code = code.upper()

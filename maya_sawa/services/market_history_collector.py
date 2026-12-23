@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from ..databases.market_dashboard_db import market_dashboard_db
 from ..databases.market_history_db import market_history_db
 from ..services.shioaji_market import shioaji_market_service
+from .chip_fallback import PAGE_URL as FINMIND_URL, chip_rows
 
 logger = logging.getLogger(__name__)
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")
@@ -408,6 +409,11 @@ def parse_tdcc_distribution_html(document: str, expected_code: str) -> dict[str,
             "trading_date": trading_date, "values": {"tiers": tiers}}
 
 
+def is_recent(day: date) -> bool:
+    """The backup is only for catching up; an old backfill during an outage would spend the FinMind quota."""
+    return (datetime.now(TAIPEI_TZ).date() - day).days <= 7
+
+
 class MarketHistoryCollector:
     SOURCES = (
         "twse:daily-price", "twse:institutional", "twse:foreign-holding", "twse:margin-balance", "twse:borrow-short",
@@ -740,8 +746,14 @@ class MarketHistoryCollector:
                 json.JSONDecodeError, ValueError) as exc:
             logger.warning("Market history source failed: %s %s: %s", source_key, trading_date, exc)
             try:
-                market_history_db.write_source_day(source_key, trading_date, product_type, [], codes,
-                                                   status="error", detail=str(exc)[:300], source_url=url, unit=unit)
+                rows = []
+                if is_recent(trading_date):
+                    # Only codes this board has published before, so an OTC stock is never filed under TWSE.
+                    known = market_history_db.codes_with_data(source_key, codes)
+                    rows = chip_rows(source_key, trading_date, sorted(known))
+                market_history_db.write_source_day(source_key, trading_date, product_type, rows, codes,
+                                                   status="error", detail=str(exc)[:300],
+                                                   source_url=FINMIND_URL if rows else url, unit=unit)
             except Exception:
                 logger.exception("Could not record market source failure")
 

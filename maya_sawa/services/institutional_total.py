@@ -10,6 +10,8 @@ import logging
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from . import chip_fallback
+
 logger = logging.getLogger(__name__)
 TPE = ZoneInfo("Asia/Taipei")
 URL = "https://www.twse.com.tw/rwd/zh/fund/BFI82U"
@@ -104,7 +106,7 @@ def recent_points(today: date, days: int = 40) -> list[dict]:
 
 
 async def collect(client, db, today: date, days: int = 4, gap: float = REQUEST_GAP_SECONDS,
-                  retry_wait: float = RETRY_WAIT_SECONDS) -> int:
+                  retry_wait: float = RETRY_WAIT_SECONDS, backup=chip_fallback.institutional_total) -> int:
     """Fetch trading days (weekdays) not stored yet, today back `days` calendar days. Returns the rows stored."""
     stored_days = await asyncio.to_thread(db.days, today - timedelta(days=days), today)
     stored = 0
@@ -123,6 +125,11 @@ async def collect(client, db, today: date, days: int = 4, gap: float = REQUEST_G
                 logger.warning("TWSE institutional total %s failed (try %d): %s", day, attempt + 1, type(exc).__name__)
                 if attempt == 0:
                     await asyncio.sleep(retry_wait)
+                    continue
+                try:
+                    row = await asyncio.to_thread(backup, day)
+                except Exception as backup_error:
+                    logger.warning("FinMind institutional total %s failed: %s", day, type(backup_error).__name__)
         if row:
             await asyncio.to_thread(db.upsert, row)
             stored += 1
