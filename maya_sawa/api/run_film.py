@@ -1,0 +1,69 @@
+"""The finished 3D share video of a run: the owner's browser stores it once, everyone else reads it.
+
+Only runs that are public right now are answered, so hiding a run also hides its film.
+"""
+import asyncio
+import os
+import re
+import time
+from functools import lru_cache
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+
+from ..core.auth.keycloak import require_manage_users_request
+from ..databases.run_film_db import RunFilmDatabase
+
+MAX_BYTES = 30 * 1024 * 1024
+ROUTES_URL = os.getenv("RUN_ROUTES_URL", "http://ty-multiverse-backend/tymb/health-data/routes")
+router = APIRouter(prefix="/run-film", tags=["site"])
+_known: tuple[float, set[str]] = (0.0, set())
+
+
+@lru_cache(maxsize=1)
+def films() -> RunFilmDatabase:
+    from ..databases.market_dashboard_db import market_dashboard_db
+    return RunFilmDatabase(market_dashboard_db.engine)
+
+
+async def public_runs() -> set[str]:
+    global _known
+    if time.monotonic() - _known[0] > 60 or not _known[1]:
+        async with httpx.AsyncClient(timeout=5) as client:
+            answer = await client.get(ROUTES_URL)
+            answer.raise_for_status()
+        _known = (time.monotonic(), {str(run["id"]) for run in answer.json()["data"]})
+    return _known[1]
+
+
+async def _public(run_id: str, lang: str, v: str) -> None:
+    if lang not in {"zh", "en"} or not re.fullmatch(r"[\w.-]{1,60}", v) or len(run_id) > 100:
+        raise HTTPException(status_code=422, detail="Invalid film")
+    try:
+        known = await public_runs()
+    except (httpx.HTTPError, KeyError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Runs are unavailable") from exc
+    if run_id not in known:
+        raise HTTPException(status_code=404, detail="No such run")
+
+
+@router.get("/{run_id}/{lang}")
+async def get_film(run_id: str, lang: str, v: str):
+    await _public(run_id, lang, v)
+    found = await asyncio.to_thread(films().read, run_id, lang, v)
+    if not found:
+        raise HTTPException(status_code=404, detail="No film yet")
+    return Response(content=found, media_type="video/mp4", headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+
+
+@router.put("/{run_id}/{lang}")
+async def put_film(run_id: str, lang: str, v: str, request: Request, _claims: dict = Depends(require_manage_users_request)):
+    await _public(run_id, lang, v)
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > MAX_BYTES:
+            raise HTTPException(status_code=413, detail="Film must be 30 MB or smaller")
+    if data[4:8] != b"ftyp":
+        raise HTTPException(status_code=422, detail="Film must be an MP4")
+    return {"updatedAt": await asyncio.to_thread(films().save, run_id, lang, v, bytes(data))}

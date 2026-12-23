@@ -61,6 +61,7 @@ from .api.otel_usage import router as otel_usage_router
 from .api.market import router as market_router
 from .api.market_reports import router as market_reports_router
 from .api.admin_users import router as admin_users_router
+from .api.run_film import router as run_film_router
 from .api.site_photo import router as site_photo_router
 from .api.reader_events import router as reader_events_router
 from .api.ai_visibility import router as ai_visibility_router
@@ -535,6 +536,7 @@ app.include_router(make_podcast_router(market_audio_db, daily_maya_db, stock_nam
 app.include_router(admin_users_router)
 app.include_router(reader_events_router)
 app.include_router(site_photo_router)
+app.include_router(run_film_router)
 app.include_router(ai_visibility_router)
 app.include_router(linkedin_jobs_router)
 app.include_router(publisher_mcp_router)

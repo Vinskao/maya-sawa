@@ -215,7 +215,7 @@ class Config:
     # 2MB 上限，因此使用獨立的較大上限，而不是放寬全域限制。
     SECURITY_UPLOAD_PATH_PREFIXES = os.getenv(
         "SECURITY_UPLOAD_PATH_PREFIXES",
-        "/videos/,/maya-sawa/videos/,/maya-v2/videos/",
+        "/videos/,/maya-sawa/videos/,/maya-v2/videos/,/run-film/,/maya-sawa/run-film/",
     )
     SECURITY_MAX_UPLOAD_BYTES = int(
         os.getenv("SECURITY_MAX_UPLOAD_BYTES", str(1024 * 1024 * 1024))
