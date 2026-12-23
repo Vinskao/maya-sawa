@@ -20,7 +20,7 @@
 ## 2. 建立「後量子資安」分組（只做一次）
 題材：後量子密碼（PQC）與硬體信任根。候選：Lattice（LSCC-US）、力旺（3529）、信驊（5274）、新唐（4919）、瑞昱（2379）、中華資安（7765）、立端（6245），另查全景軟體與普鴻的正確代號。
 如果 `pqc-security` 已存在但成員少於 6 家，而且它這輪是 `due`，就把還沒放進去的候選再查一次，**一家一次搜尋**，不要幾家合在一句查。
-每一家都要先用公司官網、公開資訊觀測站、NIST 或新聞原文確認「公司真的有 PQC 相關產品或認證」且代號正確，查不到就不放。可靠的科技或財經媒體有寫出具體產品名稱就可以放，不一定要公司官網；概念股懶人包不算。然後
+每一家都要先用搜尋回傳的公司官網、公開資訊觀測站、NIST 或新聞文字確認「公司真的有 PQC 相關產品或認證」且代號正確，查不到就不放。可靠的科技或財經媒體有寫出具體產品名稱就可以放，不一定要公司官網；概念股懶人包不算。然後
 `curl -sS -X PUT https://tymultiverse.cc/maya-sawa/market/dashboard/industries/pqc-security -H "Content-Type: application/json" --data-binary @group.json`，
 body：`{"id":"pqc-security","name":{"zh":"後量子資安","en":"Post-quantum security"},"diagram":null,"members":[{"recordCode":"LSCC-US","name":"Lattice","market":"US","role":"15 字內的角色"},…]}`。台股 `recordCode` 是四位數、`market` 是 TW；海外是 `代號-US`／`-JP`／`-KR`。只能新增成員，不能移除既有成員。
 
@@ -28,9 +28,10 @@ body：`{"id":"pqc-security","name":{"zh":"後量子資安","en":"Post-quantum s
 對每一組：
 1. `curl -sS https://tymultiverse.cc/maya-sawa/market/dashboard/peers/{id}` 看成員、數字列與上一版內容。
 2. 分組成員不到 2 家，或缺了這個題材真正的龍頭時，補 1–3 家最直接的競爭對手（例：手機鏡頭補玉晶光、AI 資本支出補 Microsoft／Alphabet／Amazon）。補的公司寫進 `companies` 就好，不必改分組。全部最多 10 家。
-3. 每家公司先讀站內資料：`/dashboard/analysis/{recordCode}?productType=research` 與 `/reports/claims?code={代號}`；不足再用 WebSearch／WebFetch 查公司官網、年報、法說簡報、SEC 申報、認證機構名單（例：NIST CMVP／CAVP 清單）。優先一手來源，不用論壇、群組傳言與概念股懶人包。
-   **搜尋結果的摘要不是來源**：每家公司至少用 WebFetch 打開 1 個頁面讀內文，`sources` 只能列真的打開讀過的頁面；打不開就換一個。
-4. 產品型號、推出日期、認證名稱與客戶名稱，一定要在打開的來源內文看到才能寫成 `fact`，否則寫 `inference` 或 `unknown`。
+3. 每家公司先讀站內資料：`/dashboard/analysis/{recordCode}?productType=research` 與 `/reports/claims?code={代號}`；不足再用 WebSearch 查公司官網、年報、法說簡報、SEC 申報、認證機構名單（例：NIST CMVP／CAVP 清單）。優先一手來源，不用論壇、群組傳言與概念股懶人包。
+   **這個雲端環境連不到外部網站**：WebFetch 打公司官網會是 ENOTFOUND，這是正常的，不要試、不要因此停止。改用站內資料加 WebSearch 回傳的文字。
+   **每家公司至少 1 次單獨的搜尋**，關鍵字含公司名與具體產品或技術；不要一句查好幾家。`sources` 只列回傳文字真的支持表格內容的頁面。
+4. 產品型號、推出日期、認證名稱與客戶名稱，一定要在站內資料或搜尋回傳的文字裡**明白寫出**才能寫成 `fact`；只看到標題、或自己補上的，一律寫 `inference` 或 `unknown`。
 
 ## 4. 寫比較
 JSON 格式（缺一項伺服器會退回並說明是哪一項）：
