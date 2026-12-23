@@ -104,7 +104,7 @@ class DashboardCustomSelection(BaseModel):
 
 class MarketAiAnalysisUpdate(BaseModel):
     model: str = Field(min_length=1, max_length=120)
-    content: str = Field(min_length=1, max_length=20000)
+    content: str = Field(min_length=1, max_length=60000)   # 20000 except productType=peer, checked in the endpoint
     expectedRevision: int = Field(ge=0)
 
     @field_validator("model", "content")
@@ -118,7 +118,8 @@ class MarketAiAnalysisUpdate(BaseModel):
 
 def analysis_target(code: str, product_type: str):
     normalized = code.strip().upper()
-    if product_type not in {"stock", "futures", "crypto", "macro", "macro-node", "research", "outlook"} or not re.fullmatch(r"[A-Z0-9-]{1,24}", normalized):
+    if product_type not in {"stock", "futures", "crypto", "macro", "macro-node", "research", "outlook", "peer"} \
+            or not re.fullmatch(r"[A-Z0-9-]{1,48}" if product_type == "peer" else r"[A-Z0-9-]{1,24}", normalized):
         raise HTTPException(status_code=422, detail="Invalid instrument code or productType")
     # One shared macro commentary that every instrument analysis reads instead of restating.
     if product_type == "macro" and normalized != "US":
@@ -191,7 +192,7 @@ async def get_analysis_timestamp_proof(day: str):
 
 
 AGENT_EDITOR = "agent:scheduled-analysis"
-AGENT_PRODUCT_TYPES = {"stock", "futures", "macro", "macro-node", "research", "outlook"}
+AGENT_PRODUCT_TYPES = {"stock", "futures", "macro", "macro-node", "research", "outlook", "peer"}
 
 
 async def analysis_editor(request: Request) -> str:
@@ -219,6 +220,17 @@ async def put_market_ai_analysis(code: str, body: MarketAiAnalysisUpdate, produc
     target = analysis_target(code, productType)
     if editor == AGENT_EDITOR and target[0] not in AGENT_PRODUCT_TYPES:
         raise HTTPException(status_code=403, detail="The agent key cannot write this analysis type")
+    if target[0] != "peer" and len(body.content) > 20000:
+        raise HTTPException(status_code=422, detail="content must be at most 20000 characters")
+    if target[0] == "peer":
+        from ..services.peer_comparison import validate_comparison
+        group = await asyncio.to_thread(market_industry_db.group, target[1].lower())
+        if not group:
+            raise HTTPException(status_code=404, detail="Unknown industry group")
+        try:
+            validate_comparison(body.content, group["members"])
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     if target[0] == "research":
         try:
             validate_research_content(body.content)
@@ -803,6 +815,33 @@ async def list_market_industries(code: str | None = None):
         logger.exception("Industry groups unavailable")
         raise HTTPException(status_code=503, detail="Industry database unavailable") from exc
     return {"groups": groups}
+
+
+@router.get("/dashboard/peers", **public_data("同業比較：各產業分組與更新狀態", "AI 分析與研究"))
+async def list_peer_comparisons():
+    """Groups with a comparison table; due groups (new, a week old, or changed members) come first."""
+    from ..services.peer_comparison import peer_comparison
+    try:
+        return {"groups": await asyncio.to_thread(peer_comparison.overview)}
+    except Exception as exc:
+        logger.exception("Peer comparisons unavailable")
+        raise HTTPException(status_code=503, detail="Peer comparisons unavailable") from exc
+
+
+@router.get("/dashboard/peers/{group_id}", **public_data("單一產業分組的同業比較表", "AI 分析與研究"))
+async def get_peer_comparison(group_id: str):
+    """Figures from stored prices and filings plus the AI-written rows. Saved with PUT /dashboard/analysis/{group}?productType=peer."""
+    from ..services.peer_comparison import peer_comparison
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,47}", group_id):
+        raise HTTPException(status_code=422, detail="Invalid group id")
+    try:
+        found = await peer_comparison.group(group_id)
+    except Exception as exc:
+        logger.exception("Peer comparison unavailable")
+        raise HTTPException(status_code=503, detail="Peer comparison unavailable") from exc
+    if not found:
+        raise HTTPException(status_code=404, detail="Unknown industry group")
+    return found
 
 
 @router.get("/dashboard/industries/unclassified", **public_data("尚未歸入任何產業分組的持股", "AI 分析與研究"))

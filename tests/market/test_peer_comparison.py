@@ -1,0 +1,134 @@
+"""2026-12-23: holders of one stock want to see how it differs from its peers; the table is fixed, the text is written by a routine."""
+import asyncio
+import copy
+import json
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+
+from maya_sawa.api import market
+from maya_sawa.databases.market_ai_analysis_db import MarketAiAnalysisDatabase
+from maya_sawa.databases.market_industry_db import MarketIndustryDatabase
+from maya_sawa.services import peer_comparison as peers
+
+GROUP = {"id": "pqc-security", "name": {"zh": "後量子資安", "en": "Post-quantum security"}, "diagram": None,
+         "members": [{"recordCode": "3529", "name": "力旺", "market": "TW", "role": "PUF 矽智財"},
+                     {"recordCode": "LSCC-US", "name": "Lattice", "market": "US", "role": "控制與安全 FPGA"}]}
+TODAY = date(2026, 12, 23)
+both = lambda text: {"zh": text, "en": text}
+
+
+def comparison():
+    codes = ["3529", "LSCC-US", "5274"]   # 5274 is a peer outside the group
+    return {"asOf": "2026-12-23", "companies": [{"recordCode": code, "name": code} for code in codes], "summary": both("差在硬體能不能更新"),
+            "rows": {row: {code: {**both("說明"), "basis": "fact"} for code in codes} for row in peers.TEXT_ROWS},
+            "differences": [{"title": both("架構"), "body": both("一家可重寫電路，一家賣授權。")}] * 2,
+            "sources": [{"title": "10-K", "url": "https://www.sec.gov/a", "date": "2026-02-01"}, {"title": "年報", "url": "https://mops.twse.com.tw/b", "date": "2026-04-01"}]}
+
+
+def check(data):
+    return peers.validate_comparison(json.dumps(data, ensure_ascii=False), GROUP["members"], TODAY)
+
+
+def test_a_complete_comparison_is_accepted():
+    assert check(comparison())["asOf"] == "2026-12-23"
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda d: d["companies"].pop(0), "missing group members 3529"),
+    (lambda d: d["rows"].pop("moat"), "rows must be exactly"),
+    (lambda d: d["rows"]["risk"].pop("5274"), "one cell for every company"),
+    (lambda d: d["rows"]["risk"]["3529"].update(basis="sure"), "basis"),
+    (lambda d: d["rows"]["risk"]["3529"].update(zh="長" * 91), "longer than 90"),
+    (lambda d: d["summary"].update(en=" "), "summary.en is empty"),
+    (lambda d: d.update(sources=[]), "sources"),
+    (lambda d: d["sources"][0].update(url="javascript:alert(1)"), "https url"),
+    (lambda d: d.update(asOf="2027-01-05"), "future"),
+    (lambda d: d["differences"].pop(), "2 to 5"),
+])
+def test_the_first_problem_is_named_so_the_routine_can_fix_it(change, message):
+    data = copy.deepcopy(comparison())
+    change(data)
+    with pytest.raises(ValueError, match=message):
+        check(data)
+
+
+def test_figures_come_from_stored_prices_and_filings():
+    bars = [{"date": f"d{i:03d}", "close": 100 + i} for i in range(130)]
+    assert peers.price_figures(bars) == {"change1m": 9.6, "change6m": 110.1, "fromHigh": 0.0, "priceDate": "d129"}
+    assert peers.price_figures([]) == {}
+    assert peers.price_figures(bars[:5])["change1m"] is None   # too short is empty, never zero
+    assert peers.taiwan_figures({"monthly": [{"period": "2026-11", "yoyPercent": 58.56}], "quarterly": [{"period": "2026Q3", "grossMargin": 40.1, "operatingMargin": 12.2}]}) == {
+        "revenueYoY": 58.6, "revenuePeriod": "2026-11", "grossMargin": 40.1, "operatingMargin": 12.2, "marginPeriod": "2026Q3"}
+    quarters = [{"end": "2025-09-27", "revenue": 100}, {"end": "2026-06-30", "revenue": 120}, {"end": "2026-09-30", "revenue": 150, "grossProfit": 90, "operatingIncome": 30}]
+    assert peers.overseas_figures(quarters) == {"revenueYoY": 50.0, "grossMargin": 60.0, "operatingMargin": 20.0, "revenuePeriod": "2026-09-30", "marginPeriod": "2026-09-30"}
+    assert peers.overseas_figures([]) == {}
+
+
+@pytest.fixture
+def service(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'peers.db'}")
+    industries, analyses = MarketIndustryDatabase(engine), MarketAiAnalysisDatabase(engine)
+    industries.save_group(GROUP)
+
+    async def taiwan(code):
+        return {"monthly": [{"period": "2026-11", "yoyPercent": 10.0}], "quarterly": []}
+
+    async def overseas(code, market):
+        raise RuntimeError("not collected")
+    prices = lambda items: {key: {"bars": [{"date": "2026-12-22", "close": 5.0}]} for key in items}
+    return peers.PeerComparison(industries, analyses, prices, taiwan, overseas)
+
+
+def save(service, data, revision=0):
+    from maya_sawa.databases.market_ai_analysis_db import MarketAiAnalysis, MarketAiAnalysisRevision
+    now = datetime.now(timezone.utc)
+    common = dict(product_type="peer", code="PQC-SECURITY", revision=revision + 1, model="m", content=json.dumps(data), updated_by="a", updated_at=now)
+    with service.analyses.sessions.begin() as session:
+        session.merge(MarketAiAnalysis(**common, created_at=now))
+        session.merge(MarketAiAnalysisRevision(**common))
+
+
+def test_the_table_is_useful_before_the_ai_has_written_and_one_missing_source_only_empties_its_cells(service):
+    found = asyncio.run(service.group("pqc-security"))
+    assert found["analysis"] is None and [c["recordCode"] for c in found["companies"]] == ["3529", "LSCC-US"]
+    assert found["companies"][0]["figures"]["revenueYoY"] == 10.0
+    assert found["companies"][1]["figures"] == {"change1m": None, "change6m": None, "fromHigh": 0.0, "priceDate": "2026-12-22"}
+    assert asyncio.run(service.group("nothing")) is None
+
+
+def test_the_written_rows_and_added_peers_join_the_same_table(service):
+    save(service, comparison())
+    found = asyncio.run(service.group("pqc-security"))
+    assert [(c["recordCode"], c["member"]) for c in found["companies"]] == [("3529", True), ("LSCC-US", True), ("5274", False)]
+    assert found["revision"] == 1 and found["analysis"]["summary"]["zh"] == "差在硬體能不能更新"
+
+
+def test_new_old_and_changed_groups_are_due_first(service):
+    service.industries.save_group({**GROUP, "id": "aaa-new"})
+    save(service, comparison())
+    now = datetime.now(timezone.utc)
+    assert [(g["id"], g["due"]) for g in service.overview(now)] == [("aaa-new", True), ("pqc-security", False)]
+    assert all(g["due"] for g in service.overview(now + timedelta(days=8)))
+    service.industries.save_group(GROUP)   # saved again: its members may have changed
+    assert {g["id"]: g["due"] for g in service.overview(now)}["pqc-security"] is True
+
+
+def test_the_agent_may_save_a_checked_comparison_and_other_types_keep_their_limit(service, monkeypatch):
+    saved = []
+    monkeypatch.setattr(market, "market_industry_db", service.industries)
+    monkeypatch.setattr(market.market_ai_analysis_db, "save", lambda *args: saved.append(args) or {"revision": 1})
+    app = FastAPI()
+    app.include_router(market.router)
+    app.dependency_overrides[market.analysis_editor] = lambda: market.AGENT_EDITOR
+    client = TestClient(app)
+    put = lambda url, content: client.put(f"/market/dashboard/analysis/{url}", json={"model": "m", "content": content, "expectedRevision": 0})
+    good = json.dumps({**comparison(), "asOf": date.today().isoformat()}, ensure_ascii=False)
+    assert put("pqc-security?productType=peer", good).status_code == 200
+    assert saved[0][:2] == ("peer", "PQC-SECURITY")
+    assert put("pqc-security?productType=peer", "{}").status_code == 422
+    assert put("nothing?productType=peer", good).status_code == 404
+    assert put("2330?productType=stock", "字" * 20001).status_code == 422

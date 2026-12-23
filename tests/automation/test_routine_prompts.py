@@ -13,7 +13,7 @@ EXPECTED = {
     "market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md",
     "weekly-maintenance-frontend.md", "weekly-maintenance-maya-sawa.md", "weekly-maintenance-backend.md",
     "report-claim-extraction.md", "report-finder.md", "maya-daily-fallback.md", "maya-daily-review.md",
-    "ai-visibility-fix.md", "ai-visibility-codex.md", "benchmark-claim-extraction.md",
+    "ai-visibility-fix.md", "ai-visibility-codex.md", "benchmark-claim-extraction.md", "peer-comparison.md",
 }
 
 

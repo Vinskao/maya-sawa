@@ -227,12 +227,18 @@ def get_price_fallback() -> PriceFallback:
 
 
 def tracked() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
-    """(overseas holdings, stocks named in public reports, however old: the topic ranking counts them all)."""
+    """(overseas holdings, stocks named in public reports, however old, and every company in a peer comparison)."""
     from ..databases.market_dashboard_db import market_dashboard_db
     from ..databases.market_reports_db import market_reports_db
     held = {(str(item.get("market") or "TW").upper(), str(item["code"]).upper()) for item in market_dashboard_db.latest_auto().get("positions", [])
             if item.get("productType") == "stock" and str(item.get("market") or "TW").upper() in SUFFIXES.keys() - {"TW"}}
-    return held, report_instruments(market_reports_db.report_codes())
+    reported = report_instruments(market_reports_db.report_codes())
+    try:
+        from .peer_comparison import comparison_instruments
+        reported |= comparison_instruments()
+    except Exception:
+        logger.exception("Compared companies unavailable for price collection")
+    return held, reported
 
 
 async def price_fallback_loop():
