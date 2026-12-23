@@ -21,6 +21,13 @@ def test_every_migrated_routine_has_its_instruction_file():
     assert {path.name for path in FILES} == EXPECTED
 
 
+def test_peer_comparison_opens_its_sources_and_does_not_stop_early():
+    """2026-12-23, first run: one of thirteen groups written in 80 seconds, from search snippets alone."""
+    text = (ROOT / "routines" / "peer-comparison.md").read_text(encoding="utf-8")
+    for rule in ("這一輪要寫滿 4 組", "搜尋結果的摘要不是來源", "WebFetch", "回到第 3 節繼續"):
+        assert rule in text
+
+
 def test_no_instruction_file_names_the_retired_host_except_to_say_it_is_retired():
     """The one allowed mention is a sentence telling the routine not to use it."""
     for path in FILES:

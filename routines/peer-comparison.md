@@ -11,11 +11,16 @@
 ## 1. 挑分組
 1. `curl -sS https://tymultiverse.cc/maya-sawa/market/dashboard/peers`。清單已排好：`due` 為 true 的在最前面（沒寫過、超過 7 天、或成員有變）。
 2. 若清單裡沒有 `pqc-security`，先照第 2 節建立這個分組。
-3. 只處理 `due` 為 true 的。`updatedAt` 是 null（沒寫過）的一輪最多 4 組；已寫過要更新的一輪最多 2 組。都不 due 就跳到第 6 節。
+3. 只處理 `due` 為 true 的，做完一組、存好，再做下一組。
+   - 還有沒寫過的（`updatedAt` 是 null）：**這一輪要寫滿 4 組**（不足 4 組就全部寫完）。
+   - 都寫過了：更新最舊的 2 組。
+   - 都不 due：跳到第 6 節。
+   建立分組、查證花的時間不算在內；「這輪已經做很多」不是提早結束的理由。只有連續 3 次寫入錯誤或 401 才可提早停，並寫明原因。
 
 ## 2. 建立「後量子資安」分組（只做一次）
 題材：後量子密碼（PQC）與硬體信任根。候選：Lattice（LSCC-US）、力旺（3529）、信驊（5274）、新唐（4919）、瑞昱（2379）、中華資安（7765）、立端（6245），另查全景軟體與普鴻的正確代號。
-每一家都要先用公司官網、公開資訊觀測站、NIST 或新聞原文確認「公司真的有 PQC 相關產品或認證」且代號正確，查不到就不放。然後
+如果 `pqc-security` 已存在但成員少於 6 家，而且它這輪是 `due`，就把還沒放進去的候選再查一次，**一家一次搜尋**，不要幾家合在一句查。
+每一家都要先用公司官網、公開資訊觀測站、NIST 或新聞原文確認「公司真的有 PQC 相關產品或認證」且代號正確，查不到就不放。可靠的科技或財經媒體有寫出具體產品名稱就可以放，不一定要公司官網；概念股懶人包不算。然後
 `curl -sS -X PUT https://tymultiverse.cc/maya-sawa/market/dashboard/industries/pqc-security -H "Content-Type: application/json" --data-binary @group.json`，
 body：`{"id":"pqc-security","name":{"zh":"後量子資安","en":"Post-quantum security"},"diagram":null,"members":[{"recordCode":"LSCC-US","name":"Lattice","market":"US","role":"15 字內的角色"},…]}`。台股 `recordCode` 是四位數、`market` 是 TW；海外是 `代號-US`／`-JP`／`-KR`。只能新增成員，不能移除既有成員。
 
@@ -23,8 +28,9 @@ body：`{"id":"pqc-security","name":{"zh":"後量子資安","en":"Post-quantum s
 對每一組：
 1. `curl -sS https://tymultiverse.cc/maya-sawa/market/dashboard/peers/{id}` 看成員、數字列與上一版內容。
 2. 分組成員不到 2 家，或缺了這個題材真正的龍頭時，補 1–3 家最直接的競爭對手（例：手機鏡頭補玉晶光、AI 資本支出補 Microsoft／Alphabet／Amazon）。補的公司寫進 `companies` 就好，不必改分組。全部最多 10 家。
-3. 每家公司先讀站內資料：`/dashboard/analysis/{recordCode}?productType=research` 與 `/reports/claims?code={代號}`；不足再用 WebSearch／WebFetch 查公司官網、年報、法說簡報、SEC 申報、認證機構名單（例：NIST CMVP／CAVP 清單）。優先一手來源，不用論壇與群組傳言。
-4. 產品型號、推出日期、認證名稱與客戶名稱，一定要在來源原文看到才能寫成 `fact`。
+3. 每家公司先讀站內資料：`/dashboard/analysis/{recordCode}?productType=research` 與 `/reports/claims?code={代號}`；不足再用 WebSearch／WebFetch 查公司官網、年報、法說簡報、SEC 申報、認證機構名單（例：NIST CMVP／CAVP 清單）。優先一手來源，不用論壇、群組傳言與概念股懶人包。
+   **搜尋結果的摘要不是來源**：每家公司至少用 WebFetch 打開 1 個頁面讀內文，`sources` 只能列真的打開讀過的頁面；打不開就換一個。
+4. 產品型號、推出日期、認證名稱與客戶名稱，一定要在打開的來源內文看到才能寫成 `fact`，否則寫 `inference` 或 `unknown`。
 
 ## 4. 寫比較
 JSON 格式（缺一項伺服器會退回並說明是哪一項）：
@@ -52,6 +58,7 @@ JSON 格式（缺一項伺服器會退回並說明是哪一項）：
 - 存完重新 GET `/dashboard/peers/{id}`，確認 `revision` 有加一。
 
 ## 6. 回報與通知
+- 回報前先重新 GET `/dashboard/peers`：還有沒寫過的而且這輪不到 4 組，就回到第 3 節繼續，不要結束。
 - 最後回報：寫了哪幾組、每組幾家、`unknown` 幾格、來源幾個、還有幾組待寫。
 - 有寫入或有錯誤時，以 curl POST https://tymultiverse.cc/maya-sawa/market/notify，Content-Type application/json，body 為 {"kind":"update" 或 "attention","title":"同業比較","body":"更新 N 組：組名；剩 K 組待寫"}（用 python json.dump 產生）。沒事可做就不通知。
 
