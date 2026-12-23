@@ -27,3 +27,13 @@ def test_a_model_failure_is_reported_not_raised(monkeypatch):
     fake, _ = analyzer(monkeypatch)
     fake.qa_chain.llm.invoke = lambda p: (_ for _ in ()).throw(RuntimeError("quota"))
     assert fake.answer_question("q", "page", "chinese") == {"success": False}
+
+
+def test_a_follow_up_carries_the_last_two_turns_cut_short(monkeypatch):
+    fake, prompts = analyzer(monkeypatch)
+    turns = [{"question": f"q{i}", "answer": f"a{i}" + "x" * 5_000} for i in range(4)]
+    fake.answer_question("為什麼？", "page", "chinese", turns)
+    assert "q1" not in prompts[0] and "q2" in prompts[0] and "a3" in prompts[0]
+    assert len(prompts[0]) < 5_000
+    fake.answer_question("為什麼？", "page", "chinese")
+    assert "先前的對話" not in prompts[1]

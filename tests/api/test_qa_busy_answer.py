@@ -28,7 +28,7 @@ def client(monkeypatch):
 def test_failed_model_call_returns_the_soft_reply(monkeypatch):
     response = client(monkeypatch).post(f"{qa.router.prefix}/query", json={"text": "你好", "user_id": "u"})
     assert response.status_code == 200
-    assert response.json() == {"success": True, "answer": chat_settings.message("BUSY"), "data": []}
+    assert response.json() == {"success": True, "answer": chat_settings.message("BUSY"), "data": [], "busy": True}
     assert "上班" in chat_settings.message("BUSY")
 
 
@@ -42,3 +42,18 @@ def test_failed_document_search_also_gets_the_soft_reply(monkeypatch):
     test_client = client(monkeypatch)
     monkeypatch.setattr(qa, "get_vector_store", lambda: BrokenStore())
     assert test_client.post(f"{qa.router.prefix}/query", json={"text": "你好", "user_id": "u"}).json()["answer"] == chat_settings.message("BUSY")
+
+
+def test_page_questions_pass_the_earlier_turns_on(monkeypatch):
+    from maya_sawa.core import processing
+    seen = {}
+
+    class Analyzer:
+        def answer_question(self, question, page, language, history):
+            seen.update(question=question, history=history)
+            return {"success": False}
+    monkeypatch.setattr(processing, "PageAnalyzer", Analyzer)
+    body = {"text": "為什麼？", "user_id": "u", "analysis_type": "page_ask", "page_content": "p", "history": [{"question": "q", "answer": "a"}]}
+    answer = client(monkeypatch).post(f"{qa.router.prefix}/query", json=body).json()
+    assert seen == {"question": "為什麼？", "history": [{"question": "q", "answer": "a"}]}
+    assert answer["busy"] is True

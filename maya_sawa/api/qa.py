@@ -209,6 +209,11 @@ router = APIRouter(prefix="/qa", tags=["Q&A"])
 # ==================== 請求模型定義 ====================
 
 # 新增 self 角色名字，讓前端可動態指定
+class QaTurn(BaseModel):
+    """先前的一問一答；長度由 PageAnalyzer 截短"""
+    question: str = ""
+    answer: str = ""
+
 class QueryRequest(BaseModel):
     """
     查詢請求模型
@@ -224,6 +229,7 @@ class QueryRequest(BaseModel):
     page_url: Optional[str] = None         # 分析頁面的 URL (可選)
     content_length: Optional[int] = None   # 客戶端傳來的內容長度 (可選)
     page_content: Optional[str] = None     # analysis_type=page_ask 時，讀者所在頁面的文字（text 是問題）
+    history: List[QaTurn] = []             # analysis_type=page_ask 時，最近兩輪對話，讓追問有上下文
 
 class SyncRequest(BaseModel):
     """
@@ -510,6 +516,11 @@ def busy_answer(language: str) -> str:
     return chat_settings.message("BUSY_EN" if (language or "").lower() == "english" else "BUSY")
 
 
+def busy_reply(language: str) -> dict:
+    """`busy` lets the chat offer a way out whatever the wording is (the sheet can change it)."""
+    return {"success": True, "answer": busy_answer(language), "data": [], "busy": True}
+
+
 class ChatConfigBody(BaseModel):
     items: Dict[str, str]
 
@@ -561,9 +572,10 @@ async def query_document(request: QueryRequest, http_request: Request):
     from ..core.processing import PageAnalyzer
     if request.analysis_type == "page_ask":
         result = await asyncio.to_thread(PageAnalyzer().answer_question, request.text, request.page_content or "",
-                                         request.language)
-        answer = result["answer"] if result["success"] else busy_answer(request.language)
-        return {"success": True, "answer": answer, "data": []}
+                                         request.language, [turn.model_dump() for turn in request.history[-2:]])
+        if not result["success"]:
+            return busy_reply(request.language)
+        return {"success": True, "answer": result["answer"], "data": []}
     if request.analysis_type and request.analysis_type.startswith("page_"):
         logger.info(f"收到頁面分析請求: {request.analysis_type}")
         page_analyzer = PageAnalyzer()
@@ -608,7 +620,7 @@ async def query_document(request: QueryRequest, http_request: Request):
         chat_history_manager = get_chat_history()
     except Exception:
         logger.exception("QA components unavailable; replying with the busy message")
-        return {"success": True, "answer": busy_answer(request.language), "data": []}
+        return busy_reply(request.language)
     
     # 根據前端來源決定是否搜索文件
     if enable_article_qa:
@@ -621,7 +633,7 @@ async def query_document(request: QueryRequest, http_request: Request):
             documents = vector_store.similarity_search(request.text, k=initial_k, threshold=initial_threshold)
         except Exception:   # the embedding call needs the same paid allowance
             logger.exception("Document search failed; replying with the busy message")
-            return {"success": True, "answer": busy_answer(request.language), "data": []}
+            return busy_reply(request.language)
         logger.info(f"啟用文章QA功能，搜索到 {len(documents)} 個相關文檔 (k={initial_k}, threshold={initial_threshold})")
 
         # Fallback：若沒有找到文檔，放寬條件再試一次
@@ -646,7 +658,7 @@ async def query_document(request: QueryRequest, http_request: Request):
     except Exception:
         # Provider out of credit / down: answer softly instead of showing an error; the conversation is not saved.
         logger.exception("QA chain failed; replying with the busy message")
-        return {"success": True, "answer": busy_answer(request.language), "data": []}
+        return busy_reply(request.language)
 
     # 如果語言為英語，翻譯答案
     if request.language.lower() == "english":
