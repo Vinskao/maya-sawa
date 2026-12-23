@@ -17,7 +17,7 @@ from .mcp_core import McpServer, Tool
 
 router = APIRouter(prefix="/market/my-assets", tags=["Member assets"])
 SCOPE = "assets.propose"
-PAGE = "https://tymultiverse.cc/assets"
+PAGE = "https://tymultiverse.cc/my-assets"
 
 
 def get_db():

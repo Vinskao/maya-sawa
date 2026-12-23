@@ -1,6 +1,6 @@
 # 會員自己的資產
 
-每個登入的人都能記自己的持股與現金，網頁是 `https://tymultiverse.cc/assets`。不收券商帳號、密碼、交易金鑰，也不收截圖。產品決定與三階段規劃見技能 `member-product-principles`。
+每個登入的人都能記自己的持股與現金，網頁是 `https://tymultiverse.cc/my-assets`。不收券商帳號、密碼、交易金鑰，也不收截圖。產品決定與三階段規劃見技能 `member-product-principles`。
 
 ```mermaid
 flowchart TD
