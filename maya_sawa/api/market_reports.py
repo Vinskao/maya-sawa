@@ -379,7 +379,9 @@ async def pending_reports(x_market_agent_key: str | None = Header(None)):
 
 @router.get("/claim-proposals/sources")
 async def gpt_claim_sources():
-    return {"reports": await asyncio.to_thread(market_reports_db.public_pending_claim_ids)}
+    waiting = await asyncio.to_thread(market_report_claims_inbox_db.awaiting_review)
+    reports = await asyncio.to_thread(market_reports_db.public_pending_claim_ids)
+    return {"reports": [report for report in reports if report["id"] not in waiting]}
 
 
 @router.get("/claim-proposals/source/{report_id}")

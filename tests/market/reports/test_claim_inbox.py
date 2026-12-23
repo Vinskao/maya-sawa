@@ -153,6 +153,27 @@ def test_public_pending_index_excludes_private_and_processed_reports(monkeypatch
     assert response.json() == {"reports": [{"id": report_id}]}
 
 
+def test_a_report_waiting_for_review_is_not_offered_for_extraction_again(monkeypatch, tmp_path):
+    """2026-12-22: 11 empty proposals were left unreviewed, so GPT read the same 11 posts again on the next run."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from maya_sawa.api import market_reports
+
+    reports, engine, report_id = _reports(tmp_path)
+    inbox = ClaimInboxDatabase(engine)
+    monkeypatch.setattr(market_reports, "market_reports_db", reports)
+    monkeypatch.setattr(market_reports, "market_report_claims_inbox_db", inbox)
+    app = FastAPI()
+    app.include_router(market_reports.router)
+    offered = lambda: TestClient(app).get("/market/reports/claim-proposals/sources").json()["reports"]
+
+    proposal, _ = inbox.submit(report_id, [], reports)
+    assert offered() == []
+    inbox.claim(proposal["id"])
+    inbox.finish(proposal["id"], "rejected", {"note": "missed claims"})
+    assert offered() == [{"id": report_id}]  # a rejected extraction is tried again
+
+
 def test_keyed_claude_proposals_skip_the_anonymous_weekly_limit(monkeypatch, tmp_path):
     """2026-11-12: the anonymous GPT quota (100/week) was used up and benchmark annual reports waited behind 300 others."""
     import hashlib

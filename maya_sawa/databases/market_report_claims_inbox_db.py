@@ -97,6 +97,13 @@ class ClaimInboxDatabase:
         with self.sessions() as session:
             return session.query(ReportClaimProposal.id).filter_by(report_id=report_id).first() is not None
 
+    def awaiting_review(self) -> set[str]:
+        """Reports whose extraction is waiting for the reviewer; reading them again would only make a duplicate."""
+        self._require()
+        with self.sessions() as session:
+            return {report_id for (report_id,) in session.query(ReportClaimProposal.report_id)
+                    .filter(ReportClaimProposal.status.in_(("pending", "applying")))}
+
     def submit(self, report_id, claims, reports_db, now=None, limited=True):
         """`limited=False` is for keyed Claude routines; the weekly cap bounds anonymous GPT submissions only."""
         self._require()
