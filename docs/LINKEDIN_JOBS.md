@@ -31,13 +31,13 @@ stateDiagram-v2
 ```mermaid
 flowchart LR
     M[Muse 送出投遞] --> L[私有 repo：投遞總帳 SKILL.md]
-    L -->|sync.py 解析成欄位，不含信件原文| P[PUT /market/linkedin-jobs/applications<br/>X-LinkedIn-Apply-Key]
+    L -->|sync.py 解析成欄位，遮掉薪資、email、電話、本名| P[PUT /market/linkedin-jobs/applications<br/>X-LinkedIn-Apply-Key]
     P -->|整份取代，一次交易| T[(maya_job_application)]
     T --> A[analyse：各狀態、管道回覆率、有無推薦信、等超過 14 天]
     A -->|manage-users| U[/palais 投遞紀錄/]
 ```
 
-- 每筆只有：日期、公司、職稱、管道、狀態、一句狀態說明、推薦信有沒有留原文、有沒有附履歷、最後更新日。**信件原文、薪資、聯絡方式不送**，多送任何欄位會被 422 擋下。
+- 每筆只有：日期、公司、職稱、管道、狀態、一句狀態說明、推薦信有沒有留原文、有沒有附履歷、最後更新日。2026-12-25 使用者要求在面板展開看推薦信，所以再加三欄：推薦角度、落差說法、信件原文，只有站長登入後讀得到。**薪資數字、email、電話不送**：`sync.py` 先遮掉，伺服器看到還會用 422 擋下；多送任何欄位也一樣。
 - 狀態：`waiting` 等回覆、`progress` 有進展、`closed` 結案、`withdrawn` 自己婉拒或撤回、`unknown` 總帳寫法無法判斷。回覆率的分母不含 `withdrawn`。
 - 空的總帳會被拒絕，避免解析失敗時把紀錄清空。
 - 樣本少時只看個數，不要解讀成哪種寫法比較有效。
@@ -55,6 +55,7 @@ flowchart LR
 3. 以去除個資的 LinkedIn 郵件樣本測 MIME 職缺抽取與 Gmail 分頁。管理頁透過既有 Astro 內網代理呼叫 API。只在確認送出後寫入申請編號或平台回執文字，不存履歷或表單個資。
 
 4. 2026-12-24 投遞紀錄：先寫 `tests/job_alerts/test_job_applications.py`（分析、整份取代、只有金鑰能寫、只有擁有者能讀、信件原文與空清單被拒），再寫 `services/job_alerts/applications.py`。總帳的解析放在技能 repo，和它的格式在一起，公開的本 repo 不含任何投遞內容。
+5. 2026-12-25 推薦信內容：先改測試（站長讀得到、別人讀不到、四個文字欄位各塞薪資／email／電話都被擋、舊表自動補欄位），再改程式。遮蔽規則兩邊各有一份：`sync.py` 負責換字，伺服器的 `private_detail` 負責拒絕。測試只用虛構數字，不要貼總帳裡的真實金額。
 
 ## 測試
 

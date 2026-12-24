@@ -9,11 +9,11 @@ from functools import lru_cache
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..core.auth.keycloak import require_manage_users_request
 from ..databases.market_dashboard_db import market_dashboard_db
-from ..services.job_alerts.applications import ApplicationStore, analyse
+from ..services.job_alerts.applications import ApplicationStore, analyse, private_detail
 from ..services.job_alerts.linkedin import JobQueue
 from ..services.job_alerts.linkedin_gmail import collect
 
@@ -54,7 +54,7 @@ class Outcome(BaseModel):
 
 
 class Application(BaseModel):
-    """Facts about one application. Unknown fields are refused, so a letter's text can never slip in."""
+    """One application as the owner sees it. Unknown fields are refused, and so are pay and contact details in any text."""
     model_config = ConfigDict(extra="forbid")
     applied: date
     company: str = Field(min_length=1, max_length=200)
@@ -65,6 +65,16 @@ class Application(BaseModel):
     letter: Literal["saved", "lost", "none"]
     resume: bool | None = None
     updated: date | None = None
+    pitch: str = Field(default="", max_length=1000)
+    gap: str = Field(default="", max_length=1000)
+    letter_text: str = Field(default="", max_length=8000)
+
+    @field_validator("note", "pitch", "gap", "letter_text")
+    @classmethod
+    def nothing_private(cls, value: str) -> str:
+        if private_detail(value):
+            raise ValueError("pay, email addresses and phone numbers stay in the ledger")
+        return value
 
 
 class Ledger(BaseModel):
