@@ -11,7 +11,7 @@ tags:
   - D3.js
 ---
 
-As part of this certification, tianyikao built the following projects and got all automated test suites to pass:
+As part of this certification, Wavo built the following projects and got all automated test suites to pass:
 
 1. Visualize Data with a Bar Chart	
 2. Visualize Data with a Scatterplot Graph	

@@ -10,7 +10,7 @@ CONFIG = {
     'language': 'zh-tw',
     'author': 'Birch Investments',
     'ownerName': 'Birch Investments',
-    'ownerEmail': 'tianyikao@tymultiverse.cc',
+    'ownerEmail': 'postmaster@tymultiverse.cc',
     'imageUrl': 'https://tymultiverse.cc/images/podcast-cover.jpg',
     'category': 'Business',
     'subcategory': 'Investing',
@@ -37,7 +37,7 @@ def test_channel_has_the_fields_spotify_requires():
     assert channel.find('title').text == 'Birch Investments 每日市場精讀'
     assert channel.find('language').text == 'zh-tw'
     assert channel.find(ITUNES + 'explicit').text == 'false'
-    assert channel.find(ITUNES + 'owner/' + ITUNES + 'email').text == 'tianyikao@tymultiverse.cc'
+    assert channel.find(ITUNES + 'owner/' + ITUNES + 'email').text == 'postmaster@tymultiverse.cc'
     assert channel.find(ITUNES + 'image').get('href') == 'https://tymultiverse.cc/images/podcast-cover.jpg'
     category = channel.find(ITUNES + 'category')
     assert category.get('text') == 'Business' and category.find(ITUNES + 'category').get('text') == 'Investing'

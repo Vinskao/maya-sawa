@@ -10,7 +10,7 @@ tags:
   - Object Oriented Programming
 ---
 
-As part of this certification, tianyikao built the following projects and got all automated test suites to pass:
+As part of this certification, Wavo built the following projects and got all automated test suites to pass:
 
 1. Palindrome Checker	
 2. Roman Numeral Converter	

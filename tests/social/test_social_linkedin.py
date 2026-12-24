@@ -70,5 +70,5 @@ def test_expired_token_is_an_auth_error_server_errors_on_the_final_call_are_ambi
 def test_person_urn_comes_from_the_openid_userinfo_subject():
     def handler(request):
         assert request.url.path == '/v2/userinfo' and request.headers['authorization'] == 'Bearer tok'
-        return httpx.Response(200, json={'sub': 'abc123', 'name': 'Tianyi Kao'})
+        return httpx.Response(200, json={'sub': 'abc123', 'name': 'Some Member'})
     assert discover_person('tok', httpx.Client(transport=httpx.MockTransport(handler))) == 'urn:li:person:abc123'

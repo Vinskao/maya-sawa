@@ -45,6 +45,30 @@ def retitle(slug: str, title: str, description: str, service) -> str:
     return 'updated'
 
 
+# 2026-12-24: the site calls its owner Wavo; the text copied from the certificate page said otherwise.
+OWNER_LINE = re.compile(r'(?<=As part of this certification, )(?!Wavo )\S+(?= built)')
+OWNER_ARTICLES = ('javascript-algorithms-certification', 'data-visualization-certification')
+
+
+def name_owner(slug: str, service) -> str:
+    """'updated', 'skipped' (nothing to change / missing) or 'conflict', like `retitle`."""
+    try:
+        state = service.read(slug, admin=True)
+    except Missing:
+        return 'skipped'
+    draft = state['draft']
+    content = OWNER_LINE.sub('Wavo', draft.get('content') or '')
+    if content == draft.get('content'):
+        return 'skipped'
+    try:
+        saved = service.save(slug, {**draft, 'content': content}, state['etag'], EDITOR)
+        if state.get('published'):
+            service.action(slug, 'publish', saved['etag'], EDITOR)
+    except Conflict:
+        return 'conflict'
+    return 'updated'
+
+
 def sync_titles(service, titles: dict | None = None) -> dict:
     counts = {'updated': 0, 'skipped': 0, 'conflict': 0, 'failed': 0}
     for slug, (title, description) in (titles or load_titles()).items():

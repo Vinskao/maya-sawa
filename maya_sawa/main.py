@@ -494,10 +494,11 @@ def _retitle_blog_articles():
         return
     try:
         from .api.blog import get_blog
-        from .services.blog_retitle import sync_titles
+        from .services.blog_retitle import OWNER_ARTICLES, name_owner, sync_titles
         logger.warning('Blog retitle: %s', sync_titles(get_blog()))
         from .services.blog_consolidate import consolidate
         logger.warning('Blog consolidate: %s', consolidate(get_blog()))
+        logger.warning('Blog owner name: %s', [name_owner(slug, get_blog()) for slug in OWNER_ARTICLES])
     except Exception:
         logger.exception('Blog retitle/consolidate failed')
 

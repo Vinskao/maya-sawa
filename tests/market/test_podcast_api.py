@@ -13,7 +13,7 @@ from maya_sawa.databases.market_audio_db import MarketAudioDatabase
 
 NOW = datetime(2026, 11, 3, 1, 30, tzinfo=timezone.utc)
 CONFIG = {'title': 'Birch Investments 每日市場精讀', 'description': 'd', 'link': 'https://tymultiverse.cc/learn/',
-          'language': 'zh-tw', 'author': 'Birch', 'ownerName': 'Birch', 'ownerEmail': 'tianyikao@tymultiverse.cc',
+          'language': 'zh-tw', 'author': 'Birch', 'ownerName': 'Birch', 'ownerEmail': 'postmaster@tymultiverse.cc',
           'imageUrl': 'https://tymultiverse.cc/images/podcast-cover.jpg', 'category': 'Business',
           'subcategory': 'Investing', 'audioBaseUrl': 'https://tymultiverse.cc/api/market/audio', 'disclaimer': '非投資建議。'}
 
