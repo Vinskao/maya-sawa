@@ -7,6 +7,8 @@ from datetime import date, datetime, timezone
 from sqlalchemy import Boolean, Column, Date, DateTime, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from ..services.investor_conferences import clean_points
+
 Base = declarative_base()
 
 
@@ -31,7 +33,7 @@ class InvestorConference(Base):
 
 def _row(r: InvestorConference) -> dict:
     return {"code": r.code, "name": r.name, "heldOn": r.held_on, "time": r.time_text, "place": r.place, "summary": r.summary,
-            "resultsCall": bool(r.results_call), "deckZh": r.deck_zh or None, "deckEn": r.deck_en, "keyPoints": r.key_points,
+            "resultsCall": bool(r.results_call), "deckZh": r.deck_zh or None, "deckEn": r.deck_en, "keyPoints": clean_points(r.key_points),
             "summarisedAt": r.summarised_at}
 
 

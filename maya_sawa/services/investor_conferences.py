@@ -90,44 +90,104 @@ def reference_line(row: dict) -> str:
     return f"{row['heldOn'].isoformat()} 法說（{kind}）：{row.get('keyPoints') or row.get('summary') or '簡報尚未整理'}"
 
 
+_DISCLAIMER = re.compile(r"安全港|前瞻性(?:陳述|敘述|說明)|免責|Safe Harbor|forward-looking", re.I)
+_DECK_PREFIX = re.compile(r"(?:根據|依據?)(?:這份|本)?簡報(?:內容|資料)?(?:顯示|指出|所示)?[，,]\s*")
+_OTHER_CURRENCY = re.compile(r"[（(]約(?:合|當)?\s*(?:美金|美元|US\$|USD)[^）)]*[）)]")
+_MILLIONS = re.compile(r"([\d,]+(?:\.\d+)?)\s*[百佰]萬元|(?:NT\$|NTD)\s*([\d,]+(?:\.\d+)?)\s*(?:M(?:illion)?\b|[百佰]萬(?:元)?)")
+
+
+def _in_hundred_millions(match: re.Match) -> str:
+    millions = float((match[1] or match[2]).replace(",", ""))
+    if millions < 100:
+        return f"{millions * 100:,.0f}萬元"
+    return f"{millions / 100:,.2f}".rstrip("0").rstrip(".") + "億元"
+
+
+def clean_points(text: str | None) -> str | None:
+    """The deck's key points as a reader needs them: NT$ millions as 億元, no US-dollar aside (one was ten times too small), no
+    「根據簡報顯示」, no safe-harbour line. Code does this for old rows too, so no deck has to be read again."""
+    if not text:
+        return text
+    lines = [line for line in text.splitlines() if not _DISCLAIMER.search(line)]
+    return _MILLIONS.sub(_in_hundred_millions, _OTHER_CURRENCY.sub("", _DECK_PREFIX.sub("", "\n".join(lines)))).strip()
+
+
 def deck_prompt(code: str, name: str | None, held_on: date) -> str:
     return (f"這是 {code} {name or ''} 在 {held_on.isoformat()} 法說會的簡報。只根據這份簡報，用繁體中文寫 4 到 8 行重點，"
-            "每行一句、以「・」開頭，依序涵蓋簡報有提到的：營收與毛利等財務數字（含期間）、產品與需求展望、產能與資本支出、"
-            "新產品或客戶進度、公司給的指引或目標、公司具體點名的營運風險（安全港聲明、前瞻性陳述免責這類制式文字不算，沒有就省略）。只寫簡報上有的內容與數字，簡報沒提的項目就省略，"
-            "不要推測、不要評論股價、不要給投資建議。")
+            "每行一句、以「・」開頭。讀者想知道的是：這家公司現在賺多少、接下來會變好還是變差、公司憑什麼這樣說。\n"
+            "依序寫簡報有提到的：\n"
+            "1. 最近一季的營收、毛利率、每股盈餘，寫明期間與年增或季增；變化最大的一項放最前面。\n"
+            "2. 公司給的指引或目標（數字與時間）。\n"
+            "3. 需求、訂單與客戶進度；產能與資本支出（在哪裡、多少、何時完成）。\n"
+            "4. 新產品走到哪一步（送樣、認證、量產、出貨）。\n"
+            "5. 公司具體點名的營運風險。\n"
+            "規則：\n"
+            "- 數字與單位照簡報抄，不要換算，也不要加註其他幣別。\n"
+            "- 簡報沒提的項目就省略。不要寫產品清單、公司沿革、得獎、ESG 評比、據點清單，也不要寫安全港聲明、前瞻性陳述免責這類制式文字。\n"
+            "- 不要用「根據簡報」開頭。不要推測、不要評論股價、不要給投資建議。\n"
+            "範例（只學寫法，不可抄其中的事實）：\n"
+            "✗ ・簡報列出之主要產品涵蓋 A、B、C、D，並獲得最佳管理公司獎。\n"
+            "✗ ・公司持續深耕核心客戶，展望樂觀。\n"
+            "✓ ・第三季毛利率 25.9%，比上一季多 1.2 個百分點，公司說是高階電源出貨占比提高。\n"
+            "✓ ・目標 2027 年 AI 產品占營收 30%，靠的是第二季開始量產的新機櫃。")
+
+
+def deck_text(pdf: bytes) -> str:
+    """The deck's text layer, to compare numbers with; empty when the pages are pictures or the file cannot be read."""
+    from .market_reports import extract_pdf_pages
+    try:
+        text = "\n".join(extract_pdf_pages(pdf))
+    except Exception:
+        return ""
+    return text if len(re.findall(r"\d", text)) >= 100 else ""
 
 
 def summarise_deck(pdf: bytes, prompt: str, key: str, client=None) -> tuple[str, str] | None:
-    """(key points, model) from the deck PDF via Gemini, or None when every model fails."""
+    """(key points, model) from the deck PDF via Gemini, or None when every model fails. Numbers the PDF's text does not hold are
+    sent back once; they are not removed afterwards, because a deck may show some figures only inside a chart."""
     import httpx
-    from .news_digest import GEMINI_FALLBACK_MODELS, GEMINI_MODEL, plain_text
+    from .gemini_text import count_numbers, retry_prompt, unsupported_numbers
     own = client is None
     client = client or httpx.Client(timeout=180)
     data = base64.b64encode(pdf).decode("ascii")
     try:
-        for model in dict.fromkeys([GEMINI_MODEL, *GEMINI_FALLBACK_MODELS]):
-            try:
-                response = client.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                    headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                    json={"contents": [{"parts": [{"inline_data": {"mime_type": "application/pdf", "data": data}}, {"text": prompt}]}],
-                          "generationConfig": {"temperature": 0.1}})
-            except Exception as exc:
-                logger.warning("Deck summary %s failed: %s", model, type(exc).__name__)
-                continue
-            if response.status_code == 200:
-                parts = response.json()["candidates"][0]["content"]["parts"]
-                text = plain_text("".join(p.get("text", "") for p in parts).strip())
-                if text:
-                    return text, model
-                continue
-            logger.warning("Deck summary %s returned %s", model, response.status_code)
-            if response.status_code in (400, 401, 403, 429):
-                return None
-        return None
+        result = _read_deck(client, data, prompt, key)
+        source = deck_text(pdf) if result else ""
+        wrong = unsupported_numbers(result[0], source, table=True) if source else []
+        # Most numbers "wrong" means the PDF's table text is glued together (6285), not that the note is.
+        if wrong and len(wrong) * 2 <= count_numbers(result[0]):
+            logger.info("Deck summary sent back for %d numbers", len(wrong))
+            second = _read_deck(client, data, retry_prompt(prompt, result[0], wrong), key)
+            if second and len(unsupported_numbers(second[0], source, table=True)) < len(wrong):
+                result = second
+        return (clean_points(result[0]) or result[0], result[1]) if result else None
     finally:
         if own:
             client.close()
+
+
+def _read_deck(client, data: str, prompt: str, key: str) -> tuple[str, str] | None:
+    from .news_digest import GEMINI_FALLBACK_MODELS, GEMINI_MODEL, plain_text
+    for model in dict.fromkeys([GEMINI_MODEL, *GEMINI_FALLBACK_MODELS]):
+        try:
+            response = client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                json={"contents": [{"parts": [{"inline_data": {"mime_type": "application/pdf", "data": data}}, {"text": prompt}]}],
+                      "generationConfig": {"temperature": 0.1}})
+        except Exception as exc:
+            logger.warning("Deck summary %s failed: %s", model, type(exc).__name__)
+            continue
+        if response.status_code == 200:
+            parts = response.json()["candidates"][0]["content"]["parts"]
+            text = plain_text("".join(p.get("text", "") for p in parts).strip())
+            if text:
+                return text, model
+            continue
+        logger.warning("Deck summary %s returned %s", model, response.status_code)
+        if response.status_code in (400, 401, 403, 429):
+            return None
+    return None
 
 
 class InvestorConferenceCollector:

@@ -49,10 +49,10 @@ def timeline_voice(segments, prefix='trio'):
 def build_opening_prompt(names, personality, style, default):
     maya, left, right = names
     return (f"你是日本女研究員 {maya}，正在錄每日市場節目的開場。\n"
-            f"她的個性（取自人物設定表）：{personality}\n說話風格：{style}\n"
+            f"Maya 的個性（取自人物設定表）：{personality}\n說話風格：{style}\n"
             f"請用日文寫一段 2 到 4 句的開場白：打招呼並自我介紹，介紹向かって左的{left}和右的{right}"
             "（名字照原樣寫），最後說接下來由兩位用中文輪流解說。\n"
-            "每天的說法要自然變化，符合她的個性；不要提到任何市場數字或內容；不輕浮、不曖昧。\n"
+            "每天的說法要自然變化，符合這個個性；不要提到任何市場數字或內容；不輕浮、不曖昧。\n"
             f"參考範例（不要照抄）：{default}\n只輸出開場白本身。")
 
 
