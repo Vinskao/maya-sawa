@@ -32,19 +32,32 @@ FIGURE_ROWS = {
 BASIS = {"fact", "inference", "unknown"}   # stated by a source, concluded by the writer, or not found
 
 
-def _text(value, where: str, limit: int):
+# The instructions ask for these points; as a title they say nothing about the companies.
+EMPTY_TITLES = ("領先者的弱點", "落後者的優勢", "看起來像但其實不同")
+# How the search went is no fact about a company.
+OWN_WORDS = re.compile(r"本次(?=搜尋|查|資料)|本輪|這輪|站內|本站|查不到|未查到|未找到|沒有?查到|資料不足")
+SUMMARY_MIN = 60   # the summary is also the text of a social post (services/social/comparison_promo.py)
+
+
+def _text(value, where: str, limit: int) -> list[str]:
+    """Problems of one bilingual text, each with where it is."""
     if not isinstance(value, dict):
-        raise ValueError(f"{where} needs zh and en")
+        return [f"{where} needs zh and en"]
+    problems = []
     for lang, most in (("zh", limit), ("en", limit * 3)):
         text = value.get(lang)
         if not isinstance(text, str) or not text.strip():
-            raise ValueError(f"{where}.{lang} is empty")
-        if len(text) > most:
-            raise ValueError(f"{where}.{lang} is longer than {most} characters")
+            problems.append(f"{where}.{lang} is empty")
+        elif len(text) > most:
+            problems.append(f"{where}.{lang} is longer than {most} characters")
+        elif lang == "zh" and (own := OWN_WORDS.search(text)):
+            problems.append(f"{where}.zh 寫了查資料的過程（{own.group(0)}）：讀者只需要事實；查不到就寫「公開資料沒有說明…」並用 unknown")
+    return problems
 
 
 def validate_comparison(content: str, members: list[dict], today: date | None = None) -> dict:
-    """Checks one comparison against its group; raises ValueError naming the first problem, for the routine to fix."""
+    """Checks one comparison against its group. Raises ValueError: the first problem of the structure, or every problem of the
+    texts at once (one per line), so the routine can fix them in one go."""
     if len(content) > MAX_CONTENT:
         raise ValueError(f"Comparison must be at most {MAX_CONTENT} characters")
     try:
@@ -73,29 +86,37 @@ def validate_comparison(content: str, members: list[dict], today: date | None = 
     missing = [m["recordCode"] for m in members if m["recordCode"] not in codes]
     if missing and len(members) <= MAX_COMPANIES:
         raise ValueError(f"companies is missing group members {', '.join(missing)}")
-    _text(data.get("summary"), "summary", 200)
     rows = data.get("rows")
     if not isinstance(rows, dict) or set(rows) != set(TEXT_ROWS):
         raise ValueError(f"rows must be exactly {', '.join(TEXT_ROWS)}")
-    for key, cells in rows.items():
-        if not isinstance(cells, dict) or set(cells) != set(codes):
-            raise ValueError(f"rows.{key} needs one cell for every company")
-        for code, cell in cells.items():
-            _text(cell, f"rows.{key}.{code}", 90)
-            if cell.get("basis") not in BASIS:
-                raise ValueError(f"rows.{key}.{code}.basis must be fact, inference or unknown")
     differences = data.get("differences")
     if not isinstance(differences, list) or not 2 <= len(differences) <= 5:
         raise ValueError("differences must have 2 to 5 items")
+    for key, cells in rows.items():
+        if not isinstance(cells, dict) or set(cells) != set(codes):
+            raise ValueError(f"rows.{key} needs one cell for every company")
+    problems = _text(data.get("summary"), "summary", 200)
+    if not problems and len(data["summary"]["zh"].strip()) < SUMMARY_MIN:
+        problems.append(f"summary.zh 只有 {len(data['summary']['zh'].strip())} 字，至少 {SUMMARY_MIN} 字：先講差在哪，再講這個差別對獲利的意思")
+    for key, cells in rows.items():
+        for code, cell in cells.items():
+            problems += _text(cell, f"rows.{key}.{code}", 90)
+            if isinstance(cell, dict) and cell.get("basis") not in BASIS:
+                problems.append(f"rows.{key}.{code}.basis must be fact, inference or unknown")
     for i, item in enumerate(differences):
-        _text((item or {}).get("title"), f"differences[{i}].title", 40)
-        _text((item or {}).get("body"), f"differences[{i}].body", 320)
+        item = item if isinstance(item, dict) else {}
+        found = _text(item.get("title"), f"differences[{i}].title", 40)
+        if not found and (empty := next((words for words in EMPTY_TITLES if words in item["title"]["zh"]), None)):
+            found.append(f"differences[{i}].title.zh 是指示裡的話（{empty}），不是結論：寫出是哪一家、差在哪")
+        problems += found + _text(item.get("body"), f"differences[{i}].body", 320)
     sources = data.get("sources")
     if not isinstance(sources, list) or not 2 <= len(sources) <= 30:
         raise ValueError("sources must have 2 to 30 items")
     for i, source in enumerate(sources):
         if not isinstance(source, dict) or not str(source.get("title", "")).strip() or not re.match(r"^https://[^\s\"'<>]+$", str(source.get("url", ""))):
             raise ValueError(f"sources[{i}] needs a title and an https url")
+    if problems:
+        raise ValueError("\n".join(problems))
     return data
 
 

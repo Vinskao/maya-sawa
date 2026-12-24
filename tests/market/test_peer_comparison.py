@@ -19,11 +19,12 @@ GROUP = {"id": "pqc-security", "name": {"zh": "後量子資安", "en": "Post-qua
                      {"recordCode": "LSCC-US", "name": "Lattice", "market": "US", "role": "控制與安全 FPGA"}]}
 TODAY = date(2026, 12, 23)
 both = lambda text: {"zh": text, "en": text}
+SUMMARY = "三家都賣防量子破解的產品，收錢的時間卻不同。Lattice 賣晶片，出貨就有營收；力旺賣設計授權，要等客戶的晶片量產才收得到錢，所以題材再熱，財報也不會同時反映。"
 
 
 def comparison():
     codes = ["3529", "LSCC-US", "5274"]   # 5274 is a peer outside the group
-    return {"asOf": "2026-12-23", "companies": [{"recordCode": code, "name": code} for code in codes], "summary": both("差在硬體能不能更新"),
+    return {"asOf": "2026-12-23", "companies": [{"recordCode": code, "name": code} for code in codes], "summary": both(SUMMARY),
             "rows": {row: {code: {**both("說明"), "basis": "fact"} for code in codes} for row in peers.TEXT_ROWS},
             "differences": [{"title": both("架構"), "body": both("一家可重寫電路，一家賣授權。")}] * 2,
             "sources": [{"title": "10-K", "url": "https://www.sec.gov/a", "date": "2026-02-01"}, {"title": "年報", "url": "https://mops.twse.com.tw/b", "date": "2026-04-01"}]}
@@ -54,6 +55,51 @@ def test_the_first_problem_is_named_so_the_routine_can_fix_it(change, message):
     change(data)
     with pytest.raises(ValueError, match=message):
         check(data)
+
+
+def test_the_words_of_the_instructions_are_not_a_conclusion():
+    """2026-12-25: 11 of the 13 published comparisons had the title 「領先者的弱點與落後者的優勢」, copied from the routine's own prompt."""
+    data = comparison()
+    data["differences"] = [{"title": both("領先者的弱點與落後者的優勢"), "body": both("台達電規模最大，但出貨晚。")},
+                           {"title": both("看起來像但其實不同：展示不等於出貨"), "body": both("都有展示，只有一家出貨。")}]
+    with pytest.raises(ValueError) as refused:
+        check(data)
+    assert "differences[0].title" in str(refused.value) and "differences[1].title" in str(refused.value)      # both named at once
+    data["differences"] = [{"title": both("台達電最大，但要等下一代機櫃才放量"), "body": both("領先者的弱點是時程。")}] * 2
+    assert check(data)
+
+
+def test_a_reader_is_not_told_how_the_search_went():
+    """Real cells: 「本次搜尋未找到具體光連接技術說明」, 「站內數字顯示兩家毛利率都超過 83%」."""
+    data = comparison()
+    data["rows"]["technology"]["3529"].update(zh="本次搜尋未找到具體光連接技術說明。", basis="unknown")
+    data["differences"][0] = {"title": both("毛利率一樣高"), "body": both("站內數字顯示兩家毛利率都超過 83%。")}
+    with pytest.raises(ValueError) as refused:
+        check(data)
+    message = str(refused.value)
+    assert "rows.technology.3529" in message and "公開資料沒有說明" in message and "differences[0].body" in message and "站內" in message
+    data = comparison()
+    data["rows"]["technology"]["3529"].update(zh="公開資料沒有說明產品規格。", basis="unknown")
+    assert check(data)
+
+
+def test_the_summary_is_a_post_of_its_own_so_one_short_line_is_not_enough():
+    data = comparison()
+    data["summary"]["zh"] = "三家賣的東西不同。"
+    with pytest.raises(ValueError, match="summary.zh"):
+        check(data)
+
+
+def test_every_text_problem_comes_back_in_one_answer():
+    """The routine may resend three times; one problem per answer was not enough for the daily reading."""
+    data = comparison()
+    data["summary"]["en"] = " "
+    data["rows"]["risk"]["3529"].update(zh="長" * 91)
+    data["rows"]["moat"]["5274"].update(basis="sure")
+    data["differences"][1] = {"title": both("長" * 41), "body": both("一家賣晶片。")}
+    with pytest.raises(ValueError) as refused:
+        check(data)
+    assert len(str(refused.value).split("\n")) == 4
 
 
 def test_figures_come_from_stored_prices_and_filings():
@@ -104,7 +150,7 @@ def test_the_written_rows_and_added_peers_join_the_same_table(service):
     save(service, comparison())
     found = asyncio.run(service.group("pqc-security"))
     assert [(c["recordCode"], c["member"]) for c in found["companies"]] == [("3529", True), ("LSCC-US", True), ("5274", False)]
-    assert found["revision"] == 1 and found["analysis"]["summary"]["zh"] == "差在硬體能不能更新"
+    assert found["revision"] == 1 and found["analysis"]["summary"]["zh"] == SUMMARY
 
 
 def test_new_old_and_changed_groups_are_due_first(service):

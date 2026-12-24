@@ -58,6 +58,21 @@ def test_peer_comparison_does_not_name_companies_in_english_from_memory():
     assert "英文公司名不要憑記憶寫" in text and "所有已寫過的分組" in text and "逐家和 `nameEn` 對照" in text
 
 
+def test_peer_comparison_says_what_the_server_refuses_and_its_examples_pass():
+    """2026-12-25: 11 of 13 comparisons used the instruction's own words as a title; the summary is posted as it is."""
+    from maya_sawa.services import peer_comparison as peers
+    text = (ROOT / "routines" / "peer-comparison.md").read_text(encoding="utf-8")
+    for words in peers.EMPTY_TITLES:
+        assert f"「{words}」" in text, words
+    assert "公開資料沒有說明" in text and f"{peers.SUMMARY_MIN + 20} 到 200 字" in text and "社群貼文" in text
+    good = re.findall(r"^- ✓(摘要|標題) 「(.+)」$", text, re.M)
+    assert {kind for kind, _ in good} == {"摘要", "標題"}
+    for kind, example in good:
+        assert peers._text({"zh": example, "en": "x"}, kind, 200 if kind == "摘要" else 40) == [], example
+        assert kind == "標題" or len(example) >= peers.SUMMARY_MIN + 20, example
+        assert not any(words in example for words in peers.EMPTY_TITLES), example
+
+
 def test_no_instruction_file_names_the_retired_host_except_to_say_it_is_retired():
     """The one allowed mention is a sentence telling the routine not to use it."""
     for path in FILES:
