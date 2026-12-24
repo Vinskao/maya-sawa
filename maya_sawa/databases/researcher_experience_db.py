@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 import hashlib
 
-from sqlalchemy import Column, DateTime, Index, MetaData, Table, Text, func, insert, select
+from sqlalchemy import Column, DateTime, Index, MetaData, Table, Text, func, insert, inspect, select, text, update
 
 metadata = MetaData()
 table = Table(
@@ -12,6 +12,7 @@ table = Table(
     Column("skill", Text, nullable=False),
     Column("day", Text, nullable=False),
     Column("subject", Text, nullable=False),
+    Column("subject_en", Text, nullable=False, server_default=""),
     Column("title_zh", Text, nullable=False),
     Column("title_en", Text, nullable=False),
     Column("lesson_zh", Text, nullable=False),
@@ -31,8 +32,14 @@ def row_id(row: dict) -> str:
     return hashlib.sha256("|".join((row["researcher"], row["skill"], row["source"])).encode()).hexdigest()[:24]
 
 
+def _words(row: dict) -> dict:
+    return {f"{part}{'_' + language if (part, language) != ('subject', 'zh') else ''}": row[part][language]
+            for part in ("subject", "title", "lesson") for language in ("zh", "en")}
+
+
 def public(row) -> dict:
-    return {"id": row.id, "skill": row.skill, "day": row.day, "subject": row.subject, "source": row.source,
+    return {"id": row.id, "skill": row.skill, "day": row.day, "source": row.source,
+            "subject": {"zh": row.subject, "en": row.subject_en or row.subject},
             "title": {"zh": row.title_zh, "en": row.title_en}, "lesson": {"zh": row.lesson_zh, "en": row.lesson_en}}
 
 
@@ -41,6 +48,9 @@ class ResearcherExperienceDatabase:
         self.engine = engine
         if engine:
             metadata.create_all(engine)
+            if "subject_en" not in {column["name"] for column in inspect(engine).get_columns(table.name)}:
+                with engine.begin() as connection:  # the first version kept the subject in one language
+                    connection.execute(text(f"ALTER TABLE {table.name} ADD COLUMN subject_en TEXT NOT NULL DEFAULT ''"))
 
     def add(self, row: dict, editor: str) -> str:
         key = row_id(row)
@@ -48,9 +58,8 @@ class ResearcherExperienceDatabase:
             if connection.execute(select(table.c.id).where(table.c.id == key)).first():
                 raise AlreadyRecorded(key)
             connection.execute(insert(table).values(
-                id=key, researcher=row["researcher"], skill=row["skill"], day=row["day"], subject=row["subject"],
-                title_zh=row["title"]["zh"], title_en=row["title"]["en"], lesson_zh=row["lesson"]["zh"],
-                lesson_en=row["lesson"]["en"], source=row["source"], created_at=datetime.now(timezone.utc), created_by=editor))
+                id=key, researcher=row["researcher"], skill=row["skill"], day=row["day"], source=row["source"],
+                created_at=datetime.now(timezone.utc), created_by=editor, **_words(row)))
         return key
 
     def seed(self, rows: list[dict]) -> int:
@@ -59,8 +68,9 @@ class ResearcherExperienceDatabase:
             try:
                 self.add(row, "seed:published-readings")
                 added += 1
-            except AlreadyRecorded:
-                pass
+            except AlreadyRecorded:  # a corrected wording in the file reaches the rows it wrote, never anybody else's
+                with self.engine.begin() as connection:
+                    connection.execute(update(table).where(table.c.id == row_id(row), table.c.created_by.like("seed:%")).values(**_words(row)))
         return added
 
     def recent(self, researcher: str, skill: str | None = None, limit: int = 20) -> list[dict]:

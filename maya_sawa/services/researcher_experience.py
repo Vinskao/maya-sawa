@@ -14,7 +14,7 @@ from .market_presenters import ANALYSIS_OWNERS_FROM, CONTENT_OWNERS_FROM, PRESEN
 
 RESEARCHERS = ("maya", "chin", "uiobbeci")
 PER_DAY = 3
-LIMITS = {("title", "zh"): (6, 40), ("title", "en"): (6, 110), ("lesson", "zh"): (20, 200), ("lesson", "en"): (20, 480)}
+LIMITS = {("subject", "zh"): (1, 40), ("subject", "en"): (1, 60), ("title", "zh"): (6, 40), ("title", "en"): (6, 110), ("lesson", "zh"): (20, 200), ("lesson", "en"): (20, 480)}
 # Owner, 2026-12-25: a researcher is called by name, never by a pronoun. 其他 and 吉他 are other words.
 PRONOUN = re.compile(r"她|(?<![其吉])他(?!人)|\b(?:she|her|hers|herself|he|him|his|himself)\b", re.IGNORECASE)
 _WORK = re.compile(r"([a-z-]+):([A-Z0-9-]{1,48}):(\d{1,6})")

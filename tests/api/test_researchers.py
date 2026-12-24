@@ -43,7 +43,7 @@ def client():
 
 
 def lesson(**changed):
-    return {"skill": "accounts", "subject": "3081 聯亞", "source": "stock:3081:7",
+    return {"skill": "accounts", "subject": {"zh": "3081 聯亞", "en": "3081 LandMark"}, "source": "stock:3081:7",
             "title": {"zh": "營收成長，存貨也要一起看", "en": "Revenue grew; check inventory too"},
             "lesson": {"zh": "營收年增三倍，但存貨天數同時拉長，先確認存貨變成現金，再說需求被驗證。",
                        "en": "Revenue tripled while inventory days grew, so cash collection has to be confirmed first."}, **changed}
@@ -69,6 +69,7 @@ def test_a_lesson_is_stored_once_and_counts_for_its_skill(client):
     ({"source": "stock:3081:99"}, 422),                                # no such version
     ({"source": "macro:US:40"}, 422),                                  # Chin's analysis
     ({"source": "https://example.com"}, 422),
+    ({"subject": {"zh": "聯亞", "en": ""}}, 422),
     ({"title": {"zh": "營收成長", "en": ""}}, 422),                       # both languages
     ({"lesson": {"zh": "她發現存貨天數同時拉長，營收成長不等於現金進來了。", "en": "Inventory days grew while revenue rose."}}, 422),
     ({"lesson": {"zh": "存貨天數同時拉長，營收成長不等於現金進來了。", "en": "She noticed that inventory days grew while revenue rose."}}, 422),
@@ -119,6 +120,28 @@ def test_the_starting_experience_comes_from_published_readings_and_is_added_once
         for (part, language), (least, most) in LIMITS.items():
             assert least <= len(row[part][language]) <= most, (row["source"], part, language)
     assert db.seed(rows) == len(rows) and db.seed(rows) == 0
+
+
+def test_a_corrected_starting_text_replaces_the_old_one_but_not_what_a_researcher_wrote(client):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    db, first = ResearcherExperienceDatabase(engine), seeds()[0]
+    db.seed([first])
+    db.add({**first, "source": "daily:2026-12-01"}, AGENT)
+    changed = {**first, "title": {"zh": "改過的標題文字", "en": "A corrected title"}}
+    db.seed([changed, {**changed, "source": "daily:2026-12-01"}])
+    assert sorted(row["title"]["en"] for row in db.recent("maya")) == sorted(["A corrected title", first["title"]["en"]])
+
+
+def test_the_first_table_without_an_english_subject_is_completed():
+    from sqlalchemy import text
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    ResearcherExperienceDatabase(engine).seed(seeds())
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE maya_researcher_experience DROP COLUMN subject_en"))
+    db = ResearcherExperienceDatabase(engine)
+    assert db.recent("chin")[0]["subject"] == {"zh": "美國 M2", "en": "美國 M2"}
+    db.seed(seeds())
+    assert db.recent("chin")[0]["subject"]["en"] == "U.S. M2"
 
 
 def test_no_pronouns_for_the_researchers_in_what_the_site_and_the_writers_read():

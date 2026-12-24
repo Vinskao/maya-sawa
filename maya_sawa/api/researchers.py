@@ -22,7 +22,7 @@ class Both(BaseModel):
 
 class Lesson(BaseModel):
     skill: str = Field(max_length=40)
-    subject: str = Field(min_length=1, max_length=60)
+    subject: Both
     source: str = Field(max_length=80)
     title: Both
     lesson: Both
