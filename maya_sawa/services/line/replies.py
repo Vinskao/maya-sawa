@@ -50,7 +50,7 @@ def analysis_reply(source: dict) -> str:
         # Without the plain-words section the next line is working notes: keep the conclusion only.
         source = {**source, "content": source["content"].strip().split("\n", 1)[0] + "\n\n【給讀者】這檔的白話說明還沒寫好，依據請看完整內容。"}
     text = build_post(source, "line").replace("更多請至我的網站：https://tymultiverse.cc/", "").rstrip()
-    query = {"stock": source["code"], **({"name": source["name"]} if source.get("name") else {})}
+    query = {"stock": source["code"]}   # no name: encoded Chinese filled three lines of the chat; the page looks it up
     link = "https://tymultiverse.cc/macro/" if source["productType"] == "macro" else f"https://tymultiverse.cc/stocks/?{urlencode(query)}"
     return f"{text}\n\n更新日期：{day:%Y-%m-%d}\n完整內容：{link}\n以上是研究整理，不是投資建議。"
 

@@ -82,7 +82,7 @@ def build(stocks: list[dict], comparison: dict | None, macro: dict | None, now: 
     if changed:
         parts.append("▍結論改變\n" + "\n\n".join(f"{title(s)}：{s['before']} → {s['verdict']}\n{s['text']}" for s in changed))
     if fresh:
-        parts.append("▍有新進展\n" + "\n\n".join(f"{title(s)}（{s['verdict']}）\n{s['text']}" for s in fresh))
+        parts.append("▍這週更新\n" + "\n\n".join(f"{title(s)}（{s['verdict']}）\n{s['text']}" for s in fresh))
     if comparison:
         parts.append(f"▍同業比較：{comparison['name']}\n{comparison['text']}")
     if macro and now - _at(macro["updatedAt"]) <= WEEK and reader(macro["content"]):

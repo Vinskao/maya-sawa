@@ -48,9 +48,11 @@ flowchart LR
    - Messaging API：發行 **Channel access token (long-lived)**。
 4. 在 Jenkins 的 **vinskao 資料夾**（`/jenkins/job/vinskao/credentials/`，不是系統的 Global，那裡是空的）新增兩個 Secret text：`LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`。金鑰只貼進 Jenkins，不貼到聊天、Git 或截圖。
 5. 重新部署。webhook 網址由服務自己設定；同一頁把 **Use webhook** 打開（沒開會收到 Telegram 提醒）。
-6. LINE Official Account Manager → 回應設定：關掉「自動回應訊息」，不然會回兩次。
+6. LINE Official Account Manager → 設定 → 回應設定：**Webhook 開**、**加入好友的歡迎訊息關**（服務自己會歡迎，不然會有兩則）、**自動回應訊息關**。若開了「聊天」，自動回應的開關會消失，改成關掉「回應時間」並選「手動聊天」，否則非回應時間仍會多回一則。
 
 確認：`GET /maya-sawa/line/status`（擁有者）回傳帳號、剩餘則數、webhook 狀態與**下一則精選的預覽**。之後把加好友連結放進網站頁尾（前端 `src/scripts/socialLinks.ts`）。
+
+2026-12-24 實測：傳「台積電」同一分鐘內回覆正確。同日修正：回覆的連結不再帶公司名（中文編碼後佔三行，網頁會自己查名稱）；精選小標「有新進展」改為「這週更新」，因為新的是分析，內文引用的可能是較早公布的數字。
 
 兩個金鑰沒設定時，整個功能關閉：webhook 回 404、不會群發。
 

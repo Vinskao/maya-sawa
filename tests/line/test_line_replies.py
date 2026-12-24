@@ -20,7 +20,7 @@ def test_codes_and_names_find_the_company_in_any_usual_spelling():
 
 def test_the_reply_is_the_reader_text_with_its_date_a_link_and_no_raw_data():
     text = replies.answer("台積電", lambda: NAMES, read)
-    for part in ("2330 台積電", "【結論】買（維持）", "營收成長。", "2030-06-08", "stocks/?stock=2330", "不是投資建議"):
+    for part in ("2330 台積電", "【結論】買（維持）", "營收成長。", "2030-06-08", "stocks/?stock=2330\n", "不是投資建議"):
         assert part in text
     assert "9,502" not in text
 

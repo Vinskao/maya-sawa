@@ -52,3 +52,9 @@ def test_a_week_without_news_sends_nothing_and_the_macro_note_alone_is_not_news(
     whole = digest.build(digest.pick_stocks([stock("1", "買", before="中立"), stock("2", "買")], NOW), {"id": "A", "name": "散熱", "text": "差異"}, macro, NOW)
     for part in ("公司1：中立 → 買", "2 公司2（買）", "同業比較：散熱", "殖利率上升。", "不是投資建議", "06/02–06/08"):
         assert part in whole
+
+
+def test_unchanged_stocks_are_called_updated_not_new():
+    """2026-12-24: the preview said 有新進展 above a figure published two months earlier; only the analysis was from this week."""
+    built = digest.build(digest.pick_stocks([stock("1", "買")], NOW), None, None, NOW)
+    assert "▍這週更新" in built and "新進展" not in built
