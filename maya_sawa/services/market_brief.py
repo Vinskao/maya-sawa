@@ -84,11 +84,13 @@ def summarize_stock(code: str, daily: list[dict], ownership: list[dict], metrics
                            "change5dPct": _pct(closes[-1], closes[-6] if len(closes) > 5 else None),
                            "change20dPct": _pct(closes[-1], closes[-21] if len(closes) > 20 else None)}
     quote_source = (quote or {}).get("quoteSource")
-    if (quote and quote_source in {"live", "snapshot"}
+    quote_date = str((quote or {}).get("timestamp") or "")[:10]
+    # A stock held only as futures gets no fresh stock quote, so its last snapshot can be weeks older than the official close.
+    stale = bool(quote_date and price_dates and quote_date < price_dates[-1])
+    if (quote and quote_source in {"live", "snapshot"} and not stale
             and isinstance(quote.get("close"), (int, float)) and quote["close"] > 0):
         # The Shioaji snapshot is the latest-price authority. Keep the official daily
         # history only as the baseline for multi-session returns.
-        quote_date = str(quote.get("timestamp") or "")[:10]
         prior_closes = [_value(point, PRICE, "close") for point in daily
                         if quote_date and point.get("date", "") < quote_date
                         and _value(point, PRICE, "close") is not None]

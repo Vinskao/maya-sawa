@@ -40,6 +40,22 @@ def test_summary_reports_streaks_holder_shifts_and_no_account_values():
     assert "quantity" not in markdown.lower()
 
 
+def test_a_quote_older_than_the_official_close_does_not_replace_it():
+    """2026-12-25: 台積電 and 台達電 are held only as futures, so nothing refreshed their stock quote. The brief kept giving
+    every AI writer the 12/11 and 12/04 quotes (2,010 and 1,200 元) while the official closes of 12/24 were in the table."""
+    daily = [_day(f"2026-12-{d:02d}", 2000 + d, 0, 1000) for d in range(1, 25)]
+    stale = {"quoteSource": "snapshot", "close": 2010.0, "changePercent": -4.73, "timestamp": "2026-12-11T14:30:00+08:00"}
+    summary = summarize_stock("2330", daily, [], {}, stale)
+    assert summary["asOf"] == "2026-12-24"
+    assert summary["price"]["close"] == 2024 and summary["price"]["change1dPct"] == 0.05
+    assert "quoteSource" not in summary["price"]                       # the reader must not think it is the live quote
+
+    today = {**stale, "timestamp": "2026-12-24T13:30:00+08:00"}        # same day: the quote stays the authority
+    assert summarize_stock("2330", daily, [], {}, today)["price"]["close"] == 2010.0
+    newer = {**stale, "timestamp": "2026-12-25T10:00:00+08:00"}
+    assert summarize_stock("2330", daily, [], {}, newer)["asOf"] == "2026-12-25"
+
+
 def test_brief_follows_the_live_selection_and_maps_futures_to_their_stock(monkeypatch):
     from maya_sawa.services import market_brief, market_selection
 

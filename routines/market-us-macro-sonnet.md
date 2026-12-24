@@ -42,7 +42,7 @@
 - PUT 後逐一用 GET https://tymultiverse.cc/maya-sawa/market/dashboard/market-sizes?code={CODE}-CRYPTO 回讀。確認共用市場 ID、來源和日期後回報結果。失敗就回報 HTTP 狀態及未補代碼，讓下輪重試。
 
 ## 2. 總經評論（先做）
-- GET https://tymultiverse.cc/maya-sawa/market/dashboard/macro 與目前評論 GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/US?productType=macro。
+- GET https://tymultiverse.cc/maya-sawa/market/dashboard/macro 與目前評論 GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/US?productType=macro。金額與人數直接用回應裡換算好的 valueZh、previousZh、changeZh（例：CSP_CAPEX 是「2,304 億美元」），不要自己換算 unit。舊文若寫「230.42 億美元」或「198.6 億」，是少了十倍的錯，這次改正。
 - 逐項比對各序列的參考期間與公布日；只有出現比評論更新的公布（不是只有 fetchedAt 變新）、修正值或新的相關研究報告主張時才更新。寫明本次檢查的期間、新公布的數據、對 AI 資本支出需求與利率評價的影響，以及下一個重要公布日。
 
 ## 3. 美國持股

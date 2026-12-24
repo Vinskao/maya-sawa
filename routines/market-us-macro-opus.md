@@ -53,7 +53,7 @@
 - 最後回報與通知：寫了就在通知加一行「年度格局：第 N 版，主軸變動一句話」。
 
 ## 2. 總經評論（先做）
-- GET https://tymultiverse.cc/maya-sawa/market/dashboard/macro 與目前評論 GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/US?productType=macro。
+- GET https://tymultiverse.cc/maya-sawa/market/dashboard/macro 與目前評論 GET https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/US?productType=macro。金額與人數直接用回應裡換算好的 valueZh、previousZh、changeZh（例：CSP_CAPEX 是「2,304 億美元」），不要自己換算 unit。舊文若寫「230.42 億美元」或「198.6 億」，是少了十倍的錯，這次改正；年度長線格局裡的同一個錯也一併改正。
 - 逐項比對各序列的參考期間與公布日；只有出現比評論更新的公布（不是只有 fetchedAt 變新）、修正值或新的相關研究報告主張時才更新。寫明本次檢查的期間、新公布的數據、對 AI 資本支出需求與利率評價的影響，以及下一個重要公布日。
 
 ## 3. 美國持股

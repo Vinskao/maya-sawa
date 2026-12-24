@@ -25,6 +25,7 @@ from html.parser import HTMLParser
 from zoneinfo import ZoneInfo
 
 from ..databases.market_macro_db import MacroFetchRun, MacroSeries, market_macro_db
+from .chinese_amounts import with_chinese_amounts
 
 logger = logging.getLogger(__name__)
 UTC = timezone.utc
@@ -2379,6 +2380,7 @@ class MarketMacroService:
         for source in {item["source"] for item in local_indicators} - known_sources:
             result.setdefault("sources", []).append({"source": source, "availability": "success", "stale": False,
                 "lastSuccessAt": next(item["fetchedAt"] for item in local_indicators if item["source"] == source)})
+        result["indicators"] = [with_chinese_amounts(item) for item in result["indicators"]]
         result["asOf"] = datetime.now(UTC).isoformat()
         return result
 

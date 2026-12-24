@@ -62,3 +62,16 @@ flowchart LR
 - 額外序列跟原本的 5 個放在同一個請求，所以需要 `BLS_API_KEY`（沒有金鑰時只抓原本 5 個，解讀只剩標題數字）。
 - 純函式測試：`tests/market/test_macro_interpretation.py`（修正、分產業、勞參率、兼職、時薪、CPI 分項、期貨反應、預期值、提示結構、去重）。
 - 去重 key `bls-interpretation:{jobs|cpi}:{period}`；Telegram 失敗會釋放，但解讀只在快訊當下排程一次，不會自動重試。
+
+## 金額由程式換算成中文單位（2026-12-25）
+
+`GET /market/dashboard/macro` 的金額與人數另附 `valueZh`、`previousZh`、`changeZh`（`services/chinese_amounts.py`）。起因：五大雲端業者資本支出是 230.42「USD billion」，總經評論卻連續二十版寫成「230.42 億美元」，少了十倍；正確是 2,304 億美元。AI 不再自己換算單位。
+
+```mermaid
+flowchart LR
+  DB[指標表與快取] --> M[market_macro.get] --> Z[with_chinese_amounts] --> A[valueZh 等欄位] --> W[AI 撰稿直接引用]
+```
+
+同一天修正持股摘要：只以期貨持有的股票沒有新的現股報價，舊快照（台積電 12/11、台達電 12/4）蓋掉了較新的官方收盤價。報價日早於最後一個官方收盤日時，現在改用官方收盤價。
+
+開發方法：新單位加在 `_UNITS`，先在 `tests/market/test_chinese_amounts.py` 補一列實際數值；不是金額的單位（百分比、點數）回傳 `None`，欄位不會出現。
