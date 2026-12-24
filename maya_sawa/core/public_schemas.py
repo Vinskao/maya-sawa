@@ -54,7 +54,7 @@ OVERSEAS = _obj({
 
 ANALYSIS = _obj({
     "code": _str, "productType": {"type": "string", "enum": ["stock", "futures", "crypto", "macro", "macro-node", "research", "outlook"]},
-    "analysis": {"type": ["object", "null"], "description": "目前版本（model、content、revision、updatedAt）；尚未撰寫時為 null"},
+    "analysis": {"type": ["object", "null"], "description": "目前版本（model、content、revision、updatedAt、researcher 負責的研究員或 null）；尚未撰寫時為 null"},
     "history": _arr({"type": "object"}), "historyLimit": {"type": "integer"},
     "writeMethod": _str, "writeAccess": _str, "instructions": _str,
 }, "AI 分析的目前版本與最近歷史版本")

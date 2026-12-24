@@ -277,7 +277,7 @@ flowchart TD
   D --> E[相鄰同一人合併成一輪<br/>各自加語助詞、第一次開口報名字與領域]
   E --> F[逐輪合成、接成一支 MP3]
   F --> G{幾個人}
-  G -- 一人 --> H[voice＝她的聲音]
+  G -- 一人 --> H[voice＝這位研究員的聲音]
   G -- 兩人 --> I["cast:chin@0.0,uiobbeci@70.2"]
   G -- 三人 --> J["trio:maya@0.0,chin@…"]
   H & I & J --> K[Learn 頁與 YouTube 依秒數切到說話的人]

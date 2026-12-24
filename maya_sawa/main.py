@@ -528,6 +528,22 @@ app.include_router(make_daily_maya_router(daily_maya_db,
                                          changes=analysis_timestamp_db.revisions_between))
 app.include_router(make_market_audio_router(market_audio_db, daily_maya_db))
 
+# What each researcher has learned; shown on /about and read by the routines before they write.
+from .api.market import analysis_editor as _analysis_editor
+from .api.researchers import make_router as make_researchers_router
+from .databases.researcher_experience_db import ResearcherExperienceDatabase
+
+researcher_experience_db = ResearcherExperienceDatabase(market_dashboard_db.engine)
+app.include_router(make_researchers_router(researcher_experience_db, market_ai_analysis_db, daily_maya_db, _analysis_editor))
+
+
+def _seed_researcher_experience():
+    from .services.researcher_experience import seeds
+    try:
+        logger.info('Researcher experience: %s added', researcher_experience_db.seed(seeds()))
+    except Exception:
+        logger.exception('Researcher experience could not be seeded')
+
 # Daily reading by email: sign-ups are stored at once; mail goes out only once SMTP is configured.
 from .api.brief_subscriptions import make_router as make_brief_subscriptions_router
 from .services.brief_mailer import smtp_configured as _brief_smtp_configured
@@ -590,6 +606,7 @@ async def _startup_event():
     try:
         # Backfill: approved readings that predate the blog copy (idempotent, one article per day).
         asyncio.get_running_loop().run_in_executor(None, _backfill_daily_reading_blog)
+        asyncio.get_running_loop().run_in_executor(None, _seed_researcher_experience)
         await _start_market_audio_worker_if_configured()
         asyncio.create_task(_youtube_daily_loop())
         asyncio.create_task(_insider_transfer_loop())

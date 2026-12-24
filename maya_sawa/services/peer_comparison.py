@@ -158,7 +158,8 @@ def read_analysis(row: dict | None) -> dict | None:
         content = json.loads(row["content"])
     except (TypeError, ValueError):
         return None
-    return {"revision": row["revision"], "model": row["model"], "updatedAt": row["updatedAt"], **content}
+    return {"revision": row["revision"], "model": row["model"], "updatedAt": row["updatedAt"], **content,
+            "researcher": row.get("researcher")}
 
 
 class PeerComparison:

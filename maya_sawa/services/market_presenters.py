@@ -1,5 +1,5 @@
 """Shared presenter schedule loaded from the checked-in JSON configuration."""
-from datetime import date
+from datetime import date, datetime
 import json
 from pathlib import Path
 
@@ -17,6 +17,9 @@ WEEKLY_PRESENTER_IDS = tuple(_SETTINGS['weeklyPresenterIds'])
 # From this day the content decides who speaks (daily_maya_cast.py); the weekday table only describes older episodes.
 CONTENT_OWNERS_FROM = date.fromisoformat(_SETTINGS['contentOwnersFrom'])
 CAST_CLIPS = _SETTINGS['castClips']
+# Whose field each kind of AI analysis is (analysis_researcher.py).
+ANALYSIS_OWNERS = _SETTINGS['analysisOwners']
+ANALYSIS_OWNERS_FROM = datetime.fromisoformat(_SETTINGS['analysisOwnersFrom'])
 
 
 def _japanese_speaker(presenter):

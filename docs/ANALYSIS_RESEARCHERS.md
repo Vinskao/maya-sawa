@@ -1,0 +1,59 @@
+# 三位研究員：分工與經驗
+
+2026-12-25 使用者決定：個股、總經與同業比較也照三位研究員分工，網站標出是誰寫的。每日精讀的分工見 [MARKET_AUDIO.md](MARKET_AUDIO.md)「誰的內容就誰說」。
+
+| 種類（productType） | 負責 |
+|---|---|
+| `macro`、`macro-node` | 陳子晴 |
+| `macro-node` 的 `FOCUS-LEVERAGE`（融資、成交量、期貨轉倉） | Maya |
+| `stock`、`research`、`peer` | Uiobbeci |
+| `futures`、`crypto`、`outlook` | Maya |
+
+正本是 `config/market-presenters.json` 的 `analysisOwners`；例外寫成 `種類:代碼`。
+
+```mermaid
+flowchart LR
+  C[config/market-presenters.json<br/>analysisOwners、covers、leavesToOthers] --> R[routines/*.md<br/>「由誰負責」一節]
+  R --> W[Claude 分析排程<br/>用負責人的角度寫] --> D[(分析與版本)]
+  C --> O[analysis_researcher.py]
+  D --> O
+  O -->|這一版由排程寫，而且在分工開始之後| N[API 的 researcher：id、name、role]
+  O -->|舊版，或站長自己寫的| X[researcher：null]
+  N --> S[網站顯示「某某 · 模型 · 時間」]
+```
+
+- 分工只決定角度與範圍。格式、評級、檢查與來源規則不變，文章裡不署名、不加口吻。
+- 名字由伺服器依種類算出，不請模型填，所以不會寫錯人，也不用改資料表。
+- `analysisOwnersFrom` 之前的版本不掛名，因為不是照這個分工寫的。
+
+## 經驗與技能發展
+
+2026-12-25 使用者決定：三人的角色與技能不同，經驗也會不同，所以記進資料庫，並顯示在關於頁。
+
+```mermaid
+flowchart LR
+  P[過去的經驗<br/>GET /market/researchers/人/experience] -->|動筆前先讀| W[排程寫分析或精讀]
+  W --> S[(分析版本、已核准的精讀)]
+  W -->|有學到才記，每人每天最多 3 筆| C{來源存在、屬於這個人<br/>雙語、沒有代名詞}
+  S --> C
+  C -->|不符合| R[422，說明原因]
+  C -->|符合| D[(maya_researcher_experience)]
+  J[config/researcher-experience.json<br/>19 筆：取自已發布的精讀] -->|啟動時補一次| D
+  D --> P
+  D --> O[GET /market/researchers]
+  S -->|寫過幾份、念過幾集| O
+  O --> A[關於頁：技能發展與經驗]
+```
+
+- 一筆經驗＝一項技能＋一份真的存在的作品（`stock:3081:12` 或 `daily:2026-12-24`）。同一份作品的同一項技能只記一次。
+- 技能發展只算「累積幾筆、最近哪一天」，不給等級或分數，因為沒有東西能量出分數。
+- 起始的 19 筆逐條對照過精讀原文。之後只由排程或站長新增。
+- 提到研究員一律寫名字，不用「她」或 she／her；伺服器會退回。
+
+## 開發方法
+
+1. 改分工：改 JSON，再對一次五份排程指示的「由誰負責」。新增分析種類時沒有指定負責人，`tests/market/test_analysis_researcher.py` 會失敗。
+2. 前端名字與職稱的中英文在 `src/storages/researchers.json`，只用 API 的 `id` 對照。
+3. 技能清單在 `config/market-presenters.json` 各人的 `skills`。改名可以，`id` 不要改，舊經驗靠 `id` 對應。
+4. 規則是純函式（`services/researcher_experience.py` 的 `problem`），測試 `tests/api/test_researchers.py` 用假的分析與精讀，不連網。
+5. 驗證：`python -m pytest tests/market/test_analysis_researcher.py tests/automation/test_routine_prompts.py`；上線後看下一輪排程存的版本有沒有 `researcher`。

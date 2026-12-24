@@ -3,10 +3,11 @@ from datetime import datetime, timezone
 import logging
 import re
 
-from sqlalchemy import Column, DateTime, Integer, Text, update
+from sqlalchemy import Column, DateTime, Integer, Text, func, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from ..services.analysis_researcher import researcher_of
 from .market_dashboard_db import market_dashboard_db
 
 Base = declarative_base()
@@ -41,7 +42,8 @@ class AnalysisConflict(Exception):
 
 def public_analysis(row):
     return {"code": row.code, "productType": row.product_type, "revision": row.revision,
-            "model": row.model, "content": row.content, "updatedAt": row.updated_at.isoformat()}
+            "model": row.model, "content": row.content, "updatedAt": row.updated_at.isoformat(),
+            "researcher": researcher_of(row.product_type, row.code, row.updated_at, row.updated_by)}
 
 
 class MarketAiAnalysisDatabase:
@@ -60,6 +62,17 @@ class MarketAiAnalysisDatabase:
                 MarketAiAnalysisRevision.revision.desc()).limit(20).all()
             return {"analysis": public_analysis(current) if current else None,
                     "history": [public_analysis(row) for row in history]}
+
+    def exists(self, product_type, code, revision):
+        with self.sessions() as session:
+            return session.get(MarketAiAnalysisRevision, (product_type, code, revision)) is not None
+
+    def work(self, since):
+        """[(product type, code, versions)] the scheduled routines wrote since then."""
+        row = MarketAiAnalysisRevision
+        with self.sessions() as session:
+            return [tuple(found) for found in session.query(row.product_type, row.code, func.count()).filter(
+                row.updated_at >= since, row.updated_by.like("agent:%")).group_by(row.product_type, row.code)]
 
     def last_editor(self, product_type, code):
         if not self.sessions:
