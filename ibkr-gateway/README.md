@@ -37,8 +37,39 @@ IBKR has **no headless login** for retail accounts. Each time the session lapses
 
 From Windows, double-click `ibkr-gateway\IB登入.cmd` (a desktop shortcut to it works too). It runs the same script as the
 command below, keeps the window open and tells you whether the login finished. You still type your IB user name and
-password and approve 2FA on your phone: IBKR has no headless login, and the gateway has no public address, so nothing on
-the website can start it for you.
+password and approve 2FA on your phone: IBKR has no headless login, and the gateway has no public address.
+
+### The button on the website (2026-12-25)
+When IB is signed out, the owner sees "登入 IB" on the home page. It opens an `ib-login:` link, which starts the same
+script on this computer. Install it once per computer (current user only, no administrator rights; `-Remove` undoes it):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File ibkr-gateway\install-button.ps1
+```
+
+```mermaid
+sequenceDiagram
+  actor O as Owner
+  participant W as Website (owner only)
+  participant P as ib-login-button.cmd on this PC
+  participant G as ibkr-gw (no public address)
+  O->>W: press 登入 IB
+  W->>P: ib-login: link, no parameters
+  P->>G: oke-tunnel (phone code the first time)
+  P->>O: opens the IB login page
+  O->>G: user name, password, approval on the phone
+  P->>G: opens the market-data session, closes the tunnel
+  loop every 20 s, 12 minutes at most
+    W->>W: POST /market/automation/check until IB is connected
+  end
+```
+
+Why not a login page on the website: a signed-in gateway can place orders, so it stays unreachable from the internet,
+and the IB password never passes through our servers.
+
+**開發方法**: the button is `ty-multiverse-frontend/src/scripts/market/ibLogin.ts` (test `tests/market/ibLogin.test.ts`);
+the program is `ib-login-button.cmd`, which must never read its arguments, because any website could open an `ib-login:`
+link (test `tests/infrastructure/test_ib_login_button.py`). Try the installer with `-WhatIf` first.
 
 The short form, from any terminal on the owner's PC (a one-line `ib-login.cmd` on the PATH; setup in the `ib-login` skill):
 
