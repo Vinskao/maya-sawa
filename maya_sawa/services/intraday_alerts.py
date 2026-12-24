@@ -428,12 +428,16 @@ def taiwan_history(code: str, today: date) -> list[float]:
     return pcts_from_points(points, today.isoformat())
 
 
+# How a price alert is told: what needs a look rings, an ordinary rise or bounce does not.
+RING = {"attention": "move", "update": "move_quiet"}
+
+
 def notify(alerts: list[dict]) -> int:
     """Send every alert to Telegram; one failing message never blocks the rest. Returns how many were sent."""
     sent = 0
     for alert in alerts:
         try:
-            if telegram_notify.send(alert["telegram"], alert["title"], alert["body"]).get("sent"):
+            if telegram_notify.send(RING.get(alert["telegram"], alert["telegram"]), alert["title"], alert["body"]).get("sent"):
                 sent += 1
         except Exception:
             logger.warning("Intraday alert could not be sent: %s", alert["title"], exc_info=True)
@@ -623,7 +627,7 @@ class IntradayAlertMonitor:
         claim = f"after-close:{kind}"
         if store is not None and not await asyncio.to_thread(store.record, claim, local.date(), ""):
             return []  # another pod, or this pod before a restart, already sent today's message
-        alert = {"telegram": "attention", "kind": kind, "title": re.split("[；：]", item["zh"])[0], "body": item["zh"].replace("；", "\n")}
+        alert = {"telegram": "read", "kind": kind, "title": re.split("[；：]", item["zh"])[0], "body": item["zh"].replace("；", "\n")}
         if not await asyncio.to_thread(notify, [alert]) and store is not None:
             await asyncio.to_thread(store.release, claim, local.date())
             days.pop(kind, None)

@@ -137,7 +137,7 @@ def test_announce_sends_once_and_keeps_a_bell_copy():
     send = lambda kind, title, body: sent.append((kind, title, body)) or {"sent": True}
     assert mr.announce(store, "k1", "美國 FOMC 利率決策", "維持", send=send, history=lambda *a: bell.append(a))
     assert not mr.announce(store, "k1", "美國 FOMC 利率決策", "維持", send=send, history=lambda *a: bell.append(a))
-    assert sent == [("news", "美國 FOMC 利率決策", "維持")] and len(bell) == 1
+    assert sent == [("move", "美國 FOMC 利率決策", "維持")] and len(bell) == 1
 
 
 def test_announce_retries_when_telegram_fails():

@@ -332,11 +332,12 @@ async def notify_owner(body: NotifyBody, request: Request):
                                        "body": telegram_notify.name_codes(body.body, names)})
     except Exception:
         logger.exception("Instrument names unavailable; sending the notification as written")
-    try:  # keep a copy for the site's bell; a storage failure must not stop the Telegram message
-        await asyncio.to_thread(market_notification_db.add, body.kind, telegram_notify.mask(body.title),
-                                telegram_notify.mask(body.body))
-    except Exception:
-        logger.exception("Notification history save failed")
+    if telegram_notify.category(body.kind, body.title) != "log":  # a work report is kept by `send`, for the evening digest
+        try:  # keep a copy for the site's bell; a storage failure must not stop the Telegram message
+            await asyncio.to_thread(market_notification_db.add, body.kind, telegram_notify.mask(body.title),
+                                    telegram_notify.mask(body.body))
+        except Exception:
+            logger.exception("Notification history save failed")
     return await asyncio.to_thread(telegram_notify.send, body.kind, body.title, body.body)
 
 
@@ -695,7 +696,7 @@ async def nominate_us_watch(body: UsWatchNomination, request: Request):
         logger.exception("US watch list save failed")
         raise HTTPException(status_code=503, detail="US watch list unavailable") from exc
     for row in entered:
-        await asyncio.to_thread(telegram_notify.send, "attention", *us_watch.entry_message(row))
+        await asyncio.to_thread(telegram_notify.send, "move_quiet", *us_watch.entry_message(row))
     symbol = body.symbol.upper()
     return {"symbol": symbol, "entered": any(row["symbol"] == symbol for row in entered),
             "watching": [row["symbol"] for row in rows]}

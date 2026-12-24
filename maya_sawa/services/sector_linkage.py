@@ -61,7 +61,7 @@ def find_links(sectors: list[dict], us_moves: dict, tw_moves: dict, held: set = 
         def lines(rows):
             return "\n".join(f"　{label} {pct:+.1f}%" for label, pct in sorted(rows, key=lambda r: -r[1]))
         mine = any(label.startswith("★") for label, _ in us + tw)
-        alerts.append({"telegram": "news", "sector": sector["id"], "held": mine, "title": f"重點：{sector['name']} 美股大漲、台股同步上漲",
+        alerts.append({"telegram": "move_quiet", "sector": sector["id"], "held": mine, "title": f"重點：{sector['name']} 美股大漲、台股同步上漲",
                        "body": f"美股（上一交易日）\n{lines(us)}\n台股（今天盤中）\n{lines(tw)}"})
     return sorted(alerts, key=lambda a: not a["held"])
 
@@ -70,7 +70,7 @@ def compose(alerts: list[dict]) -> dict:
     """Sectors found in the same check go out as one message."""
     if len(alerts) == 1:
         return alerts[0]
-    return {"telegram": "news", "title": f"重點：{len(alerts)} 個類股美股大漲、台股同步上漲",
+    return {"telegram": "move_quiet", "title": f"重點：{len(alerts)} 個類股美股大漲、台股同步上漲",
             "body": "\n\n".join(f"{a['title']}\n{a['body']}" for a in alerts)}
 
 

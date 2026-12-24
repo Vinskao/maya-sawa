@@ -568,7 +568,7 @@ def deliver(store, session: str, day: date, title: str, body: str, send: Callabl
     if send is None:
         from . import telegram_notify
         send = telegram_notify.send
-    if not send("news", title, body).get("sent"):
+    if not send("read", title, body).get("sent"):
         store.release(key, day)
         return False
     try:

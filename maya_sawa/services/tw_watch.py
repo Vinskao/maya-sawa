@@ -171,7 +171,7 @@ class TwWatchMonitor:
         movers = [{**item, "pct": live[item["symbol"]]["changePercent"], "price": live[item["symbol"]]["close"]}
                   if item["symbol"] in live else item for item in movers]
         rows, fresh = update(self._db.load(), movers, covered, now)
-        if fresh and not self._send("attention", *message(fresh)).get("sent"):
+        if fresh and not self._send("move_quiet", *message(fresh)).get("sent"):
             logger.warning("Taiwan strong-stock message failed; the next scan sends it again")
             return []
         self._db.save(rows)

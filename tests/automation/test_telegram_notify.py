@@ -6,9 +6,9 @@ from maya_sawa.services import telegram_notify as tn
 
 def test_format_marks_attention_and_trims_long_body():
     update = tn.format_message("update", "台股分析", "更新 12 檔")
-    assert update.startswith("✅ 台股分析") and "更新 12 檔" in update
+    assert update.startswith("📰 定時閱讀｜台股分析") and "更新 12 檔" in update
     attention = tn.format_message("attention", "週報文章", "需要登入 Claude")
-    assert attention.startswith("⚠️ 需要處理 · 週報文章")
+    assert attention.startswith("🔴 要你處理｜週報文章")
     assert len(tn.format_message("update", "t", "x" * 9000)) <= tn.MAX_LENGTH
 
 
@@ -18,9 +18,9 @@ def test_unknown_kind_is_rejected():
 
 
 def test_overflow_preserves_complete_lines_and_marks_omission(monkeypatch):
-    monkeypatch.setattr(tn, "MAX_LENGTH", 65)
+    monkeypatch.setattr(tn, "MAX_LENGTH", 78)
     text = tn.format_message("update", "台股", "法人：連買五日\n來源：https://example.com/" + "x" * 90)
-    assert text == "✅ 台股\n法人：連買五日\n…（後續內容省略）"
+    assert text == "📰 定時閱讀｜台股\n法人：連買五日\n…（後續內容省略）\n#定時閱讀"
 
 
 def test_secret_looking_text_is_masked():
@@ -46,7 +46,7 @@ def test_send_posts_only_to_the_owner_chat(monkeypatch):
     result = tn.send("update", "標題", "內容", client=httpx.Client(transport=httpx.MockTransport(handler)))
     assert result == {"sent": True}
     assert seen["url"] == "https://api.telegram.org/bot123:abc/sendMessage"
-    assert seen["json"]["chat_id"] == "42" and seen["json"]["text"] == "✅ 標題\n內容"
+    assert seen["json"]["chat_id"] == "42" and seen["json"]["text"] == "📰 定時閱讀｜標題\n內容\n#定時閱讀"
 
 
 def test_send_failure_is_reported_without_leaking_token(monkeypatch):

@@ -57,7 +57,7 @@ def notify_margin_drops(store, metrics_by_code: dict[str, list[dict]], send, nam
             continue
         name = (names or {}).get(code)
         title = alert["title"].replace(code, f"{code} {name}", 1) if name else alert["title"]
-        result = send("attention", title, alert["body"])
+        result = send("move", title, alert["body"])
         if not result.get("sent"):
             store.release(key, _ALERT_DAY)  # not configured or failed: try again on the next pass
             continue

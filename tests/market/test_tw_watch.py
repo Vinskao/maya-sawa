@@ -114,7 +114,7 @@ def test_the_scan_confirms_with_exchange_prices_announces_once_and_follows():
     asyncio.run(monitor.refresh(set(), WED))
     asyncio.run(monitor.refresh(set(), WED + timedelta(minutes=1)))   # too soon for both the scan and the follow-up
     asyncio.run(monitor.refresh(set(), WED + timedelta(minutes=16)))  # nothing new
-    assert len(sent) == 1 and "6550" in sent[0][1] and sent[0][0] == "attention"
+    assert len(sent) == 1 and "6550" in sent[0][1] and sent[0][0] == "move_quiet"
     assert asked[0] == ["6550", "2349"] and alerts.marked == [("6550", 6.4)]
     assert [q["symbol"] for q in alerts.checked[-1]] == ["6550"]
     assert "台股漲多" in alerts.checked[-1][0]["context"] and alerts.checked[-1][0]["priceOnly"] is True

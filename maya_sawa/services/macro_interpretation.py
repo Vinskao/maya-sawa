@@ -237,7 +237,7 @@ def deliver(store, kind: str, period: str, body: str, send: Callable | None = No
         from . import telegram_notify
         send = telegram_notify.send
     title = f"📊 {TITLES[kind]}解讀（{period}）"
-    if not send("news", title, body).get("sent"):
+    if not send("read", title, body).get("sent"):
         store.release(key, _DAY)
         return False
     try:

@@ -243,13 +243,13 @@ def release_key(*parts: str) -> str:
 
 
 def announce(store, key: str, title: str, body: str, send: Callable | None = None, history: Callable | None = None) -> bool:
-    """Telegram 'news' message plus a bell copy, once per key. A failed send is released for the next poll."""
+    """Telegram 'move' message plus a bell copy, once per key. A failed send is released for the next poll."""
     if not store.record(key, _DAY, ""):
         return False
     if send is None:
         from . import telegram_notify
         send = telegram_notify.send
-    result = send("news", title, body)
+    result = send("move", title, body)
     if not result.get("sent"):
         store.release(key, _DAY)
         return False

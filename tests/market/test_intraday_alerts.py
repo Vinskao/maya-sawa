@@ -319,7 +319,7 @@ def test_monitor_alerts_japanese_stocks_through_the_fetcher_and_attaches_a_strea
     monkeypatch.setattr(ia.telegram_notify, "send", lambda kind, title, body="": sent.append((kind, title)) or {"sent": True})
     monitor = ia.IntradayAlertMonitor(fetch_japan=lambda items, today: [jq(5.6, history=[6.0])])
     alerts = asyncio.run(monitor.check_japan([{"code": "6834", "name": "精工電子", "productType": "stock", "market": "JP"}], JP_MON_10AM))
-    assert len(alerts) == 1 and alerts[0]["streak"] == 2 and sent and sent[0][0] == "attention"
+    assert len(alerts) == 1 and alerts[0]["streak"] == 2 and sent and sent[0][0] == "move"
     # throttled: asking again right away does not hit Yahoo again
     monitor2 = ia.IntradayAlertMonitor(fetch_japan=lambda items, today: (_ for _ in ()).throw(AssertionError("fetched twice")))
     monitor2._last_japan = JP_MON_10AM
@@ -350,7 +350,7 @@ def test_synchronised_move_is_sent_once_after_the_taiwan_close(monkeypatch):
     after_close = datetime(2026, 11, 30, 14, 0, tzinfo=ia.TAIPEI)
     assert asyncio.run(monitor.check_resonance(before_close)) == [] and not calls
     assert len(asyncio.run(monitor.check_resonance(after_close))) == 1
-    assert sent[0][0] == "attention" and "同步帶量上揚" in sent[0][1]
+    assert sent[0][0] == "read" and "同步帶量上揚" in sent[0][1]
     assert asyncio.run(monitor.check_resonance(after_close)) == [] and len(sent) == 1       # once a day
     assert asyncio.run(monitor.check_resonance(datetime(2026, 11, 28, 14, 0, tzinfo=ia.TAIPEI))) == []   # Saturday
 

@@ -235,7 +235,7 @@ class UsWatchMonitor:
             from .telegram_notify import send
         for row in entered:
             try:
-                send("attention", *entry_message(row))
+                send("move_quiet", *entry_message(row))
             except Exception:
                 logger.warning("US watch entry message failed: %s", row["symbol"], exc_info=True)
 

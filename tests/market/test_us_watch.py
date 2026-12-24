@@ -182,7 +182,7 @@ def test_monitor_announces_new_entries_once_and_keeps_the_calendar_for_the_day()
     asyncio.run(monitor.refresh(THU + timedelta(minutes=5)))   # too soon: not screened again
     asyncio.run(monitor.refresh(THU + timedelta(minutes=20)))  # screened again, nothing new
     assert sorted(a[1].split("：")[1].split()[0] for a in sent) == ["NVDA", "ORCL"]
-    assert all(a[0] == "attention" for a in sent) and calendar_calls == [THU.date()]
+    assert all(a[0] == "move_quiet" for a in sent) and calendar_calls == [THU.date()]
     items = asyncio.run(monitor.items())
     assert {i["code"] for i in items} == {"AVGO", "NVDA", "ORCL"}
 

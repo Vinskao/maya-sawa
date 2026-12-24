@@ -72,6 +72,7 @@ from .api.line import router as line_router
 from .api.social_publishing import router as social_publishing_router
 from .services import film_wake
 from .services.line import runner as line_runner
+from .services import notice_digest
 from .services.social import runner as social_runner
 from .services.social_publish_queue import start_monitor as start_publishing_monitor, stop_monitor as stop_publishing_monitor
 from .api.runpod import router as runpod_router
@@ -596,6 +597,7 @@ async def _startup_event():
         asyncio.create_task(member_assets_loop())
         asyncio.create_task(_social_metrics_loop())
         asyncio.create_task(line_runner.loop())
+        asyncio.create_task(notice_digest.loop())
         asyncio.create_task(film_wake.loop())
         asyncio.create_task(linkedin_gmail_loop())
         global _brief_mail_task

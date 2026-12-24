@@ -2,11 +2,50 @@
 
 排程（Claude 雲端 routine）寫完資料、或卡在需要登入時，透過 maya-sawa 發 Telegram 訊息給本人。
 
+## 訊息分四類（2026-12-24，先讀這節）
+
+使用者反映通知太亂。原因是十多個來源各自決定標頭，「股價大跌」和「要登入」都標成「⚠️ 需要處理」，排程的工作回報又和重要新聞混在一起。現在每則訊息只屬於一類，由 `telegram_notify.category` 決定：
+
+| 類別 | 程式用的 kind | 內容 | 何時送、會不會響 |
+|---|---|---|---|
+| 🔴 要你處理 | `action` | 登入失效、排程失敗、等你上傳 | 立即，會響；同一件事一天一次（只有數字不同也算同一件） |
+| 📈 市場即時 | `move`／`move_quiet` | 股價與成交量異動、財報毛利率下滑、總經數據與利率公布 | 立即；`move` 會響，一般上漲與反彈、類股連動、新增追蹤用 `move_quiet` 不響 |
+| 📰 定時閱讀 | `read` | 盤前與週末摘要、收盤後 AI 分析、數據解讀、收盤策略 | 固定時段，不響 |
+| 🗂 工作回報 | `log` | 每週維護、主張萃取、機會池審核、同業比較、LINE 已發出、貼文有人回覆 | 不單獨送；每晚 22:40 合成一則，不響 |
+
+- 台北 00:00–07:00 全部不響，訊息照送。
+- 每則最後有標籤（例如 `#市場即時`），在 Telegram 點它就只看那一類。
+- 排程照舊送 `update`／`attention`：`attention` 一律是「要你處理」；`update` 依標題分到定時閱讀或工作回報（`_WORK`），標題含「待你／需要你」算要你處理。沒列到的標題算定時閱讀，不會消失。
+- 工作回報存進通知歷史（kind＝`log`），網站鈴鐺只有擁有者看得到。存不進資料庫時改成立即送出。
+- 前一晚沒送成的彙整，隔天會一起補上（最多回看 7 天）。當天沒有回報就不送。
+
+```mermaid
+flowchart TD
+  R[雲端排程 update／attention] --> C{category}
+  S[盤中警報、總經、摘要、社群、LINE] --> C
+  C -->|action| D{今天講過同一件事？}
+  D -->|是| X[不送]
+  D -->|否| T1[🔴 立即，會響]
+  C -->|move| T2[📈 立即，深夜不響]
+  C -->|read| T3[📰 不響]
+  C -->|log| H[(通知歷史 kind=log)]
+  H -->|每晚 22:40 notice_digest| T4[🗂 合成一則，不響]
+```
+
+**新增會發通知的功能時**：從上表選一個 kind，不要自己加圖示或標頭；工作完成的回報一律用 `log`。
+
+### 開發方法
+
+1. 先用正式站的通知歷史統計各標題的筆數與時段，再定分類；分類規則是純函式，每個現有標題都有一個測試案例。
+2. `tests/automation/test_notice_categories.py` 先寫失敗測試：分類、標頭、響不響、深夜、同一問題一天一次、送失敗會重試、資料庫斷線仍送得出去、彙整合併與補送。
+3. 舊測試裡寫死的 `attention`／`news` 依新分類更新，內容斷言不變。
+4. 指令：`poetry run python -m pytest tests/automation tests/market tests/social tests/line -q`。
+
 ## 運作方式
 - 排程結束時呼叫 `POST /maya-sawa/market/notify`，帶 `X-Market-Agent-Key`（和寫分析同一把限縮金鑰，不另開權限）。
 - body：`{"kind": "update" | "attention", "title": "...", "body": "..."}`
-  - `update`：資料已存好（✅）。
-  - `attention`：需要你處理，例如要登入、被擋、連續失敗（⚠️ 需要處理）。
+  - `update`：資料已存好。
+  - `attention`：需要你處理，例如要登入、被擋、連續失敗。
 - 後端用 `TELEGRAM_BOT_TOKEN` 呼叫 `sendMessage`，只送到 `TELEGRAM_CHAT_ID`。單向發送，沒有 webhook，也不讀任何訊息。
 - 沒設定 token 或 chat id 時，介面回 `{"sent": false, "reason": "not configured"}`，排程不會失敗。
 - 訊息內形似 token／金鑰的字串會被遮蔽，所以不要在 `body` 放憑證；`attention` 只寫「哪個排程、卡在哪」。

@@ -37,7 +37,7 @@ def test_a_nomination_enters_once_is_announced_and_is_public(monkeypatch):
     first = web.post("/market/us-watch", json=BODY, headers={"x-market-agent-key": "k"}).json()
     again = web.post("/market/us-watch", json=BODY, headers={"x-market-agent-key": "k"}).json()
     assert first["entered"] is True and again["entered"] is False
-    assert len(sent) == 1 and "PLTR Palantir" in sent[0][1] and sent[0][0] == "attention"
+    assert len(sent) == 1 and "PLTR Palantir" in sent[0][1] and sent[0][0] == "move_quiet"
     watching = web.get("/market/us-watch").json()["watching"]
     assert {row["symbol"] for row in watching} == {"AVGO", "PLTR"}
     pltr = next(row for row in watching if row["symbol"] == "PLTR")

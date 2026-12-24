@@ -112,7 +112,7 @@ def test_interpretation_is_sent_once_per_release():
     send = lambda kind, title, body: sent.append((kind, title, body)) or {"sent": True}
     assert mi.deliver(store, "jobs", "2026-11", "解讀內容", send=send, history=lambda t, b: None)
     assert not mi.deliver(store, "jobs", "2026-11", "解讀內容", send=send, history=lambda t, b: None)
-    assert sent == [("news", "📊 美國就業報告解讀（2026-11）", "解讀內容")]
+    assert sent == [("read", "📊 美國就業報告解讀（2026-11）", "解讀內容")]
 
 
 def test_policy_facts_state_the_current_range_and_the_last_move():

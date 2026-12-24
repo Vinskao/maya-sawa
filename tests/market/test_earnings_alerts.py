@@ -62,7 +62,7 @@ def test_each_report_is_announced_once_and_named():
 
     assert notify_margin_drops(store, metrics, send, {"4979": "聯亞"}) == ["4979"]
     assert notify_margin_drops(store, metrics, send, {"4979": "聯亞"}) == []
-    assert sent == [("attention", "4979 聯亞 毛利率下滑（2026Q2）")]
+    assert sent == [("move", "4979 聯亞 毛利率下滑（2026Q2）")]
 
 
 def test_failed_send_is_retried_next_pass():
