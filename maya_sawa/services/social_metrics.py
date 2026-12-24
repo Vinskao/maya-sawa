@@ -27,7 +27,7 @@ LABELS = {
     ("youtube", "subscribers"): "YouTube 訂閱", ("youtube", "views"): "YouTube 總觀看",
 }
 YOUTUBE_CHANNEL = "UC_8izP1QknOejSYVHE-6lJw"
-UNAVAILABLE = {"linkedin": "LinkedIn 只讓登記公司的應用程式讀個人追蹤數，個人申請不到",
+UNAVAILABLE = {"linkedin": "LinkedIn 個人追蹤數要用的 API，官方文件寫只開放給登記公司申請",
                "youtube_subscribers": "YouTube 訂閱數需要一把 API 金鑰，還沒設定"}
 
 
