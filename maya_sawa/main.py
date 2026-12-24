@@ -74,6 +74,8 @@ from .services import film_wake
 from .services.line import runner as line_runner
 from .services import notice_digest
 from .services.social import runner as social_runner
+from .services.share_card_sources import loop as share_card_loop
+from .api.share_cards import router as share_cards_router
 from .services.social_publish_queue import start_monitor as start_publishing_monitor, stop_monitor as stop_publishing_monitor
 from .api.runpod import router as runpod_router
 from .api.research_pipeline import router as research_pipeline_router
@@ -576,6 +578,7 @@ app.include_router(linkedin_jobs_router)
 app.include_router(publisher_mcp_router)
 app.include_router(research_mcp_router)
 app.include_router(member_assets_router)
+app.include_router(share_cards_router)
 app.include_router(social_publishing_router)
 app.include_router(line_router)
 
@@ -614,6 +617,7 @@ async def _startup_event():
         asyncio.create_task(price_fallback_loop())
         asyncio.create_task(member_assets_loop())
         asyncio.create_task(_social_metrics_loop())
+        asyncio.create_task(share_card_loop())
         asyncio.create_task(line_runner.loop())
         asyncio.create_task(notice_digest.loop())
         asyncio.create_task(film_wake.loop())

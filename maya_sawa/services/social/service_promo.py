@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from . import comparison_promo
+from . import card_promo, comparison_promo
 from .meta import GRAPH, THREADS, PublishError, _call
 
 logger = logging.getLogger(__name__)
@@ -124,7 +124,8 @@ def tool_visits() -> dict:
     return {row["tool"]: row for row in reader_events_db.tool_visits(days=90)}
 
 
-def sources(outbox, now, fetch=fetch_services, visits=tool_visits, comparisons=comparison_promo.read_comparisons) -> list[dict]:
+def sources(outbox, now, fetch=fetch_services, visits=tool_visits, comparisons=comparison_promo.read_comparisons,
+            cards=card_promo.read_cards) -> list[dict]:
     """The posts of the last week for the outbox; chooses today's first. Trouble here never blocks the other posts."""
     if not enabled():
         return []
@@ -145,6 +146,14 @@ def sources(outbox, now, fetch=fetch_services, visits=tool_visits, comparisons=c
                 save_plan(outbox, rows)
         except Exception as exc:
             logger.warning("Service promotion skipped this run: %s", type(exc).__name__)
+    if card_promo.enabled() and now.astimezone(TAIPEI).hour in card_promo.HOURS:
+        try:
+            entry = card_promo.pick(cards(), rows, now)
+            if entry:
+                rows.append(entry)
+                save_plan(outbox, rows)
+        except Exception as exc:
+            logger.warning("Data card promotion skipped this run: %s", type(exc).__name__)
     return [as_source(row) for row in rows if now - datetime.fromisoformat(row["at"]) < timedelta(days=7)]
 
 
@@ -153,6 +162,8 @@ def current(outbox, code):
     if not enabled():
         return None
     found = [row for row in plan(outbox) if row["code"] == code]
+    if found and found[-1].get("series") == card_promo.SERIES and not card_promo.enabled():
+        return None
     return as_source(found[-1]) if found else None
 
 
@@ -219,7 +230,7 @@ def refresh_reactions(outbox, tokens, now, notify, client=None) -> int:
     return read
 
 
-def summary(outbox, services, visits, now) -> dict:
+def summary(outbox, services, visits, now, cards=()) -> dict:
     """The owner's view: every post with its numbers, newest first, and what goes out next."""
     states, reactions, rows = {}, _reactions(outbox), plan(outbox)
     for post in outbox.posts():
@@ -233,7 +244,8 @@ def summary(outbox, services, visits, now) -> dict:
                       "visitors": (visits.get(tool) or {}).get("posts", {}).get(angle, 0), "channels": states.get(as_source(row)["id"], {})})
     found = _best(services, rows, visits, now)
     upcoming = _entry(found, now) if found else None
-    return {"enabled": enabled(), "posts": posts[:30], "next": upcoming and {"title": upcoming["title"], "text": upcoming["text"], "path": upcoming["path"]}}
+    return {"enabled": enabled(), "posts": posts[:30], "next": upcoming and {"title": upcoming["title"], "text": upcoming["text"], "path": upcoming["path"]},
+            "cards": card_promo.summary(cards, rows, now)}
 
 
 def owner_view(outbox) -> dict:
@@ -241,7 +253,11 @@ def owner_view(outbox) -> dict:
         services = fetch_services()
     except Exception:
         services = []
-    return summary(outbox, services, tool_visits(), datetime.now(timezone.utc))
+    try:
+        cards = card_promo.read_cards()
+    except Exception:
+        cards = []
+    return summary(outbox, services, tool_visits(), datetime.now(timezone.utc), cards)
 
 
 def refresh_now(outbox) -> int:

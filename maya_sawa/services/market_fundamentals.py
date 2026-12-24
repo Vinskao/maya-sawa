@@ -294,6 +294,11 @@ class MarketFundamentalsService:
                 "source": "TWSE OpenAPI / MOPS / FinMind", "checkedAt": datetime.now(TZ).isoformat(),
                 "staleSources": sorted(self._stale_sources), "errors": errors}
 
+    async def warm_monthly(self) -> None:
+        """Loads the two monthly-revenue files, so cached_official can answer for any stock."""
+        for key in ("monthly:listed", "monthly:otc"):
+            await self._official(key)
+
     def cached_official(self, code: str) -> tuple[list[dict], list[dict]]:
         """Official monthly/income rows for one stock from the in-memory feeds only; never blocks on TWSE."""
         def cached(key: str) -> Any:

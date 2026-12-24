@@ -13,6 +13,7 @@ flowchart TD
   P -->|還沒| K[service_promo.pick<br/>挑一篇]
   V[(近 90 天訪客<br/>tool_open)] --> K
   Q[(同業比較的結論<br/>market_ai_analysis: peer)] -->|台北 8–12 點，一天一組| M[comparison_promo.pick] --> O
+  S[(資料卡快照<br/>maya_sawa_share_card)] -->|台北 18–22 點，一天一張| N[card_promo.pick] --> O
   K --> O[(outbox<br/>service:服務.角度:輪次)]
   O --> T[Threads] & F[Facebook] & I[Instagram] & L[LinkedIn]
   T & F & I & L -->|連結帶 utm| E[獨立入口]
@@ -41,11 +42,16 @@ flowchart TD
 4. 圖片由 `GET /market/publishing/comparisons/{組}/post.png`（貼文）與 `preview.png`（分享連結的預覽）即時畫出；`GET /market/publishing/cards/stock/{代號}/latest.png` 是單檔股票的預覽。前端 `/api/share-image` 轉接，畫不出來時用固定圖。
 5. 開關同 `SERVICE_PROMOTION_ENABLED`。LINE 週報提到的那一組也附上比較表連結。
 
+## 資料卡系列
+
+2026-12-25 使用者指示：把整個產品掃一遍，能發文的內容都做成模組、能分享、放進推廣名單。每一種資料卡（`/tools/cards/<種類>/<期別>`）一天發一張，和服務、同業比較分開排。種類、規則與開發方法見 [SHARE_CARDS.md](SHARE_CARDS.md)。開關是 `SHARE_CARD_PROMOTION_ENABLED`，使用者看過文字與圖片後才開。
+
 ## 開關與設定
 
 | 名稱 | 說明 |
 |---|---|
 | `SERVICE_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會挑新貼文。關掉後，已排入的也不再送。使用者看過 21 則文字後，2026-12-24 同意開啟 |
+| `SHARE_CARD_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會發資料卡。關著的時候，資料卡照樣每天做、可以分享，只是不自動發 |
 | `SOCIAL_PUBLISH_ENABLED` | 整個發文系統的總開關（Jenkins） |
 | `SERVICE_PROMOTION_SITE` | 測試用，預設正式站 |
 
