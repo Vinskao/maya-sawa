@@ -46,11 +46,40 @@ flowchart TD
 
 2026-12-25 使用者指示：把整個產品掃一遍，能發文的內容都做成模組、能分享、放進推廣名單。每一種資料卡（`/tools/cards/<種類>/<期別>`）一天發一張，和服務、同業比較分開排。種類、規則與開發方法見 [SHARE_CARDS.md](SHARE_CARDS.md)。開關是 `SHARE_CARD_PROMOTION_ENABLED`，使用者看過文字與圖片後才開。
 
+## 有影片的服務
+
+2026-12-25 使用者指示：介紹影片也要可分享、可推廣。前端 `promos.json` 裡的服務多一個 `video`（只准本站 `/assets/media/*.mp4`），那個服務的貼文就用**真的影片**發，不用圖片。
+
+```mermaid
+flowchart TD
+  P[promos.json<br/>服務有 video] --> S{影片開關}
+  S -->|關| W[這個服務跳過，先挑別的]
+  S -->|開| O[(outbox)]
+  O --> T[Threads<br/>VIDEO 容器] & I[Instagram<br/>REELS 容器]
+  T & I --> Z{處理好了嗎<br/>每 10 秒看一次，最多 5 分鐘}
+  Z -->|FINISHED| G[發布]
+  Z -->|ERROR 或太久| R[沒有發出，下一輪再試]
+  O --> F[Facebook<br/>/videos 帶影片網址] --> G
+  O --> L[LinkedIn<br/>下載影片再上傳] --> G
+```
+
+| 平台 | 發法 | 檔案規定（官方文件，2026-12-25 查） |
+|---|---|---|
+| Threads | `media_type=VIDEO`、`video_url`、`text`，等 `status` 變 `FINISHED` | MP4、不能有 edit list、moov 在檔頭、H.264 4:2:0、23–60 fps、5 分鐘內 |
+| Instagram | `media_type=REELS`、`video_url`、`caption`、`share_to_feed`；封面用 `thumb_offset`（`cover_url` 只收 JPEG） | 同上，3 秒到 15 分鐘、300 MB 內 |
+| Facebook 粉專 | `POST /{page}/videos`，`file_url` 與 `description` 一次完成 | 文件沒寫大小與處理時間；逾時算「結果不明」，不重送 |
+| LinkedIn | `/v2/assets` 用 `feedshare-video`，`PUT` 上傳且不帶 token，貼文 `shareMediaCategory: VIDEO` | 文件沒寫 `/v2` 的影片上限；新版是 `/rest/videos` |
+
+- 影片節點沒有 `shares` 欄位，Facebook 影片的分享數讀不到，記為 0。
+- 還沒真的發過。第一次發出後要到四個平台各看一次，並用 `tests/social/test_social_video.py` 補上真實回應。
+- 後端要比前端先上線：不認得 `video` 的舊版會把它當圖片貼文。
+
 ## 開關與設定
 
 | 名稱 | 說明 |
 |---|---|
 | `SERVICE_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會挑新貼文。關掉後，已排入的也不再送。使用者看過 21 則文字後，2026-12-24 同意開啟 |
+| `SERVICE_PROMOTION_VIDEO_ENABLED` | `k8s/deployment.yaml`，`true` 才會發有影片的服務。關著時那個服務不排，其他服務照發；已排入還沒送的也不再送 |
 | `SHARE_CARD_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會發資料卡。關著的時候，資料卡照樣每天做、可以分享，只是不自動發 |
 | `SOCIAL_PUBLISH_ENABLED` | 整個發文系統的總開關（Jenkins） |
 | `SERVICE_PROMOTION_SITE` | 測試用，預設正式站 |
@@ -70,4 +99,5 @@ flowchart TD
 2. 平台與網站以假物件代替，測試不連網。前端給的清單先驗證（只准本站路徑、長度限制）才會發。
 3. 新增服務不用改這個倉庫；只改前端的 `catalog.ts` 與 `promos.ts`。
 4. 同業比較的規則與圖片在 `comparison_promo.py`，測試是 `tests/social/test_comparison_promo.py`；換行、字級用假的量字函式測，成品再用真實資料畫一張人工看。
-5. 改挑選規則前，先看 `promotion` 的實際數字。
+5. 影片發法的測試是 `tests/social/test_social_video.py`：處理中要等、處理失敗要寫出原因、逾時不重送、沒有影片的貼文和以前一樣。
+6. 改挑選規則前，先看 `promotion` 的實際數字。

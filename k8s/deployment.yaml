@@ -304,6 +304,9 @@ spec:
         # One post a day about one standalone service (docs/SERVICE_PROMOTION.md). Off until the owner has seen the texts.
         - name: SERVICE_PROMOTION_ENABLED
           value: "true"
+        # Services with a film are posted as a video. Off until the owner has seen the texts.
+        - name: SERVICE_PROMOTION_VIDEO_ENABLED
+          value: "false"
         # One data card a day in the evening (docs/SHARE_CARDS.md). Off until the owner has seen the texts and pictures.
         - name: SHARE_CARD_PROMOTION_ENABLED
           value: "false"

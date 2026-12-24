@@ -32,11 +32,11 @@ class Ambiguous(PublishError):
     pass
 
 
-def _call(client, method, endpoint, token, final=False, **fields):
+def _call(client, method, endpoint, token, final=False, wait=30, **fields):
     params = {**fields, 'access_token': token}
     try:
-        response = (client.post(endpoint, data=params, timeout=30) if method == 'POST'
-                    else client.get(endpoint, params=params, timeout=30))
+        response = (client.post(endpoint, data=params, timeout=wait) if method == 'POST'
+                    else client.get(endpoint, params=params, timeout=wait))
     except httpx.HTTPError as exc:
         raise (Ambiguous if final else Rejected)(type(exc).__name__) from exc
     try:
@@ -62,14 +62,21 @@ def _permalink(client, base, media_id, token, field):
         return None  # the post is live; a missing link must not turn it into a retry
 
 
-def _wait_ready(client, base, container, token, field, sleep, tries=10):
+PICTURE_WAIT, VIDEO_WAIT = (10, 3), (30, 10)  # looks and seconds between them; a film may be processed for up to five minutes
+COVER_AT = 1500  # ms into the film: the presenter with a name
+
+
+def _wait_ready(client, base, container, token, fields, sleep, wait=PICTURE_WAIT):
+    """`fields`: the status first, then what explains an error."""
+    tries, seconds = wait
     for _ in range(tries):
-        status = _call(client, 'GET', f'{base}/{container}', token, fields=field).get(field)
+        found = _call(client, 'GET', f'{base}/{container}', token, fields=fields)
+        status = found.get(fields.split(',')[0])
         if status in {'FINISHED', None}:
             return
         if status in {'ERROR', 'EXPIRED'}:
-            raise Rejected(f'Container {status}')
-        sleep(3)
+            raise Rejected(f"Container {status} {found.get('error_message') or ''}".strip())
+        sleep(seconds)
     raise Rejected('Container not ready')
 
 
@@ -86,14 +93,16 @@ class Threads:
     def __init__(self, user_id, token, client=None, sleep=time.sleep):
         self.user_id, self.token, self.client, self.sleep = user_id, token, client or httpx.Client(), sleep
 
-    def _container(self, **fields):
+    def _container(self, wait=PICTURE_WAIT, **fields):
         container = _call(self.client, 'POST', f'{THREADS}/{self.user_id}/threads', self.token, **fields)['id']
-        _wait_ready(self.client, THREADS, container, self.token, 'status', self.sleep)
+        _wait_ready(self.client, THREADS, container, self.token, 'status,error_message', self.sleep, wait)
         return container
 
-    def publish(self, text, images=None):
+    def publish(self, text, images=None, video=None):
         images = _urls(images)[:self.MAX_ITEMS]
-        if len(images) > 1:  # carousel: item containers first, then one carousel container holding the text
+        if video:
+            container = self._container(VIDEO_WAIT, media_type='VIDEO', video_url=video, text=text)
+        elif len(images) > 1:  # carousel: item containers first, then one carousel container holding the text
             children = [self._container(media_type='IMAGE', image_url=url, is_carousel_item='true') for url in images]
             container = self._container(media_type='CAROUSEL', children=','.join(children), text=text)
         elif images:
@@ -111,7 +120,15 @@ class FacebookPage:
     def __init__(self, page_id, token, client=None):
         self.page_id, self.token, self.client = page_id, token, client or httpx.Client()
 
-    def publish(self, text, images=None):
+    def _film(self, text, video):
+        """The Page fetches the film itself and shows the post when it is processed. The Video node gives a path as its address."""
+        film = _call(self.client, 'POST', f'{GRAPH}/{self.page_id}/videos', self.token, final=True, wait=180, file_url=video, description=text)['id']
+        address = _permalink(self.client, GRAPH, film, self.token, 'permalink_url') or f'/{self.page_id}/videos/{film}'
+        return {'id': film, 'url': f'https://www.facebook.com{address}' if address.startswith('/') else address}
+
+    def publish(self, text, images=None, video=None):
+        if video:
+            return self._film(text, video)
         images = _urls(images)[:self.MAX_PHOTOS]
         if images:  # unpublished photos first (nothing is live), then one feed post attaching them, so it shows under Posts
             photos = [_call(self.client, 'POST', f'{GRAPH}/{self.page_id}/photos', self.token, url=url,
@@ -131,14 +148,17 @@ class Instagram:
         self.user_id, self.token, self.client, self.sleep = user_id, token, client or httpx.Client(), sleep
         self.base = base
 
-    def _container(self, **fields):
+    def _container(self, wait=PICTURE_WAIT, **fields):
         container = _call(self.client, 'POST', f'{self.base}/{self.user_id}/media', self.token, **fields)['id']
-        _wait_ready(self.client, self.base, container, self.token, 'status_code', self.sleep)
+        _wait_ready(self.client, self.base, container, self.token, 'status_code', self.sleep, wait)
         return container
 
-    def publish(self, caption, images):
+    def publish(self, caption, images, video=None):
         images = _urls(images)[:self.MAX_ITEMS]
-        if len(images) > 1:
+        if video:
+            container = self._container(VIDEO_WAIT, media_type='REELS', video_url=video, caption=caption, share_to_feed='true',
+                                        thumb_offset=COVER_AT)
+        elif len(images) > 1:
             children = [self._container(image_url=url, is_carousel_item='true') for url in images]
             container = self._container(media_type='CAROUSEL', children=','.join(children), caption=caption)
         else:

@@ -1,4 +1,4 @@
-"""LinkedIn personal-profile posting via "Share on LinkedIn" (scope w_member_social): text, or text plus images.
+"""LinkedIn personal-profile posting via "Share on LinkedIn" (scope w_member_social): text, or text plus images or one film.
 
 Same error classes as meta.py: AuthError (401, token expired: nothing posted), Rejected (failed before the final post
 call: safe to retry), Ambiguous (the post call timed out or returned 5xx: it may be live, never resend)."""
@@ -27,29 +27,32 @@ class LinkedIn:
     def _headers(self):
         return {'Authorization': f'Bearer {self.token}', **HEADERS}
 
-    def _send(self, method, url, final=False, **kwargs):
+    def _send(self, method, url, final=False, headers=None, **kwargs):
         try:
-            return _check(self.client.request(method, url, headers=self._headers(), timeout=60, **kwargs), final)
+            return _check(self.client.request(method, url, headers=headers or self._headers(), timeout=60, **kwargs), final)
         except httpx.HTTPError as exc:
             raise (Ambiguous if final else Rejected)(type(exc).__name__) from exc
 
-    def _upload(self, image_url):
+    def _upload(self, address, kind='image'):
         try:
-            image = self.client.get(image_url, timeout=30)
-            image.raise_for_status()
+            file = self.client.get(address, timeout=60)
+            file.raise_for_status()
         except httpx.HTTPError as exc:
-            raise Rejected(f'image fetch failed: {type(exc).__name__}') from exc
+            raise Rejected(f'{kind} fetch failed: {type(exc).__name__}') from exc
         registered = self._send('POST', f'{API}/v2/assets', params={'action': 'registerUpload'}, json={
-            'registerUploadRequest': {'recipes': ['urn:li:digitalmediaRecipe:feedshare-image'], 'owner': self.author,
+            'registerUploadRequest': {'recipes': [f'urn:li:digitalmediaRecipe:feedshare-{kind}'], 'owner': self.author,
                                       'serviceRelationships': [{'relationshipType': 'OWNER',
                                                                 'identifier': 'urn:li:userGeneratedContent'}]}}).json()['value']
         target = registered['uploadMechanism']['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']['uploadUrl']
-        self._send('POST', target, content=image.content)
+        if kind == 'video':  # LinkedIn's documents: PUT, and no token on this one
+            self._send('PUT', target, headers={'Content-Type': 'application/octet-stream'}, content=file.content)
+        else:
+            self._send('POST', target, content=file.content)
         return registered['asset']
 
-    def publish(self, text, image_urls=()):
-        assets = [self._upload(url) for url in image_urls]
-        content = {'shareCommentary': {'text': text}, 'shareMediaCategory': 'IMAGE' if assets else 'NONE'}
+    def publish(self, text, image_urls=(), video=None):
+        assets = [self._upload(video, 'video')] if video else [self._upload(url) for url in image_urls]
+        content = {'shareCommentary': {'text': text}, 'shareMediaCategory': 'VIDEO' if video else 'IMAGE' if assets else 'NONE'}
         if assets:
             content['media'] = [{'status': 'READY', 'media': asset} for asset in assets]
         response = self._send('POST', f'{API}/v2/ugcPosts', final=True, json={

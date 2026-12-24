@@ -170,6 +170,13 @@ def image_urls(source, read_research=None, read_article=None):
     return urls[:10]  # Instagram carousels hold at most 10 images
 
 
+def post_parts(source, channel):
+    """What a publisher gets: the text for this channel, its pictures, and the film when the post is one."""
+    from . import service_promo
+    from .post_text import build_post
+    return build_post(source, channel), image_urls(source), service_promo.video_url(source)
+
+
 def _blog_service():
     if os.getenv('BLOG_ENABLED', 'false').lower() != 'true':
         return None
@@ -234,7 +241,6 @@ def build_publishers(outbox, notify=None):
 
     `notify(channel, reason)` is told once when the Page has no linked Instagram account, until that is fixed."""
     from . import meta
-    from .post_text import build_post
     publishers = {}
     page_token = os.getenv('META_PAGE_ACCESS_TOKEN', '').strip()
     if page_token:
@@ -253,10 +259,10 @@ def build_publishers(outbox, notify=None):
         _instagram_link_alert(outbox, notify, linked=bool(ig_user), checked=looked_up or bool(ig_user))
         if page_id:
             page = meta.FacebookPage(page_id, page_token)
-            publishers['facebook'] = lambda source: page.publish(build_post(source, 'facebook'), image_urls(source))
+            publishers['facebook'] = lambda source: page.publish(*post_parts(source, 'facebook'))
         if page_id and ig_user:
             ig = meta.Instagram(ig_user, page_token)
-            publishers['instagram'] = lambda source: ig.publish(build_post(source, 'instagram'), image_urls(source))
+            publishers['instagram'] = lambda source: ig.publish(*post_parts(source, 'instagram'))
     ig_login_token = instagram_token(outbox)
     if ig_login_token:  # Instagram Login API: independent of the Page link, so it replaces the Page-based publisher
         try:
@@ -265,7 +271,7 @@ def build_publishers(outbox, notify=None):
             logger.warning('Instagram Login lookup failed; Instagram skipped this run')
         else:
             ig_direct = meta.Instagram(login_user, ig_login_token, base=meta.INSTAGRAM_LOGIN)
-            publishers['instagram'] = lambda source: ig_direct.publish(build_post(source, 'instagram'), image_urls(source))
+            publishers['instagram'] = lambda source: ig_direct.publish(*post_parts(source, 'instagram'))
             outbox.delete('alerted:instagram_link')
     token = threads_token(outbox)
     if token:
@@ -279,7 +285,7 @@ def build_publishers(outbox, notify=None):
                 _lookup_alert(outbox, notify, 'threads', str(exc))
         if threads_user:
             threads = meta.Threads(threads_user, token)
-            publishers['threads'] = lambda source: threads.publish(build_post(source, 'threads'), image_urls(source))
+            publishers['threads'] = lambda source: threads.publish(*post_parts(source, 'threads'))
     linkedin_token = os.getenv('LINKEDIN_ACCESS_TOKEN', '').strip()
     if linkedin_token:
         author = os.getenv('LINKEDIN_PERSON_URN', '').strip()
@@ -290,7 +296,7 @@ def build_publishers(outbox, notify=None):
                 logger.warning('LinkedIn member lookup failed; LinkedIn skipped this run')
         if author:
             profile = linkedin.LinkedIn(author, linkedin_token)
-            publishers['linkedin'] = lambda source: profile.publish(build_post(source, 'linkedin'), image_urls(source))
+            publishers['linkedin'] = lambda source: profile.publish(*post_parts(source, 'linkedin'))
     return publishers
 
 

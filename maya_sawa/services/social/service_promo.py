@@ -26,10 +26,16 @@ QUIET_POSTS, REST = 3, timedelta(days=28)  # nobody came after three posts: try 
 REPEAT_AFTER = timedelta(days=30)
 KEEP_PLAN = 800
 _ID = re.compile(r"[a-z0-9-]{1,24}")
+_FILM = re.compile(r"/assets/media/[a-z0-9-]+\.mp4(\?v=\d+)?")
 
 
 def enabled() -> bool:
     return os.getenv("SERVICE_PROMOTION_ENABLED", "false").lower() == "true"
+
+
+def videos_enabled() -> bool:
+    """A service with a film is posted as a video, or not at all: it waits until the owner has seen the texts and said yes."""
+    return os.getenv("SERVICE_PROMOTION_VIDEO_ENABLED", "false").lower() == "true"
 
 
 def valid_services(body) -> list[dict]:
@@ -38,6 +44,7 @@ def valid_services(body) -> list[dict]:
         return (isinstance(item, dict) and _ID.fullmatch(str(item.get("id"))) and item.get("path") == f"/tools/{item['id']}"
                 and re.fullmatch(r"/assets/tools/[a-z0-9-]+\.png", str(item.get("image"))) and isinstance(item.get("title"), str)
                 and isinstance(item.get("note"), str) and isinstance(item.get("posts"), list) and item["posts"]
+                and ("video" not in item or _FILM.fullmatch(str(item["video"])))
                 and all(isinstance(post, dict) and _ID.fullmatch(str(post.get("id"))) and isinstance(post.get("text"), str)
                         and 0 < len(post["text"]) <= MAX_TEXT for post in item["posts"]))
     return [item for item in (body or {}).get("services", []) if ok(item)]
@@ -84,7 +91,8 @@ def _best(services, rows, visits, now):
         """People who came from somewhere: opening the page directly says nothing about the posts."""
         return sum(people for source, people in (visits.get(service["id"]) or {}).get("sources", {}).items() if source != "direct")
 
-    for service in sorted(services, key=lambda item: (len(used(item)), -visitors(item) if used(item) else 0)):  # first posts: the site's order
+    ready = [item for item in services if "video" not in item or videos_enabled()]
+    for service in sorted(ready, key=lambda item: (len(used(item)), -visitors(item) if used(item) else 0)):  # first posts: the site's order
         earlier = used(service)
         if len(earlier) >= QUIET_POSTS and not visitors(service) and now - datetime.fromisoformat(earlier[-1]["at"]) < REST:
             continue
@@ -103,7 +111,8 @@ def _best(services, rows, visits, now):
 def _entry(found, now):
     service, angle, turn = found
     return {"code": f"{service['id']}.{angle['id']}", "round": turn, "at": now.astimezone(timezone.utc).isoformat(), "title": service["title"],
-            "text": angle["text"], "path": service["path"], "image": service["image"], "note": service["note"]}
+            "text": angle["text"], "path": service["path"], "image": service["image"], "note": service["note"],
+            **({"video": service["video"]} if "video" in service else {})}
 
 
 def pick(services, rows, visits, now):
@@ -164,6 +173,8 @@ def current(outbox, code):
     found = [row for row in plan(outbox) if row["code"] == code]
     if found and found[-1].get("series") == card_promo.SERIES and not card_promo.enabled():
         return None
+    if found and "video" in found[-1] and not videos_enabled():
+        return None
     return as_source(found[-1]) if found else None
 
 
@@ -178,6 +189,10 @@ def image_url(source) -> str:
     return f"{SITE}{source['image']}"
 
 
+def video_url(source) -> str | None:
+    return f"{SITE}{source['video']}" if source.get("productType") == KIND and source.get("video") else None
+
+
 # ---- how it went ----
 
 def _sum(answer, name):
@@ -189,7 +204,8 @@ def _read(channel, post_id, token, client):
         data = _call(client, "GET", f"{THREADS}/{post_id}/insights", token, metric="views,likes,replies,reposts")["data"]
         return {item["name"]: (item.get("values") or [{}])[0].get("value", (item.get("total_value") or {}).get("value")) for item in data}
     if channel == "facebook":
-        found = _call(client, "GET", f"{GRAPH}/{post_id}", token, fields="likes.summary(true).limit(0),comments.summary(true).limit(0),shares")
+        fields = "likes.summary(true).limit(0),comments.summary(true).limit(0)" + (",shares" if "_" in post_id else "")   # a film's id has no "_" and no shares
+        found = _call(client, "GET", f"{GRAPH}/{post_id}", token, fields=fields)
         return {"likes": _sum(found, "likes"), "replies": _sum(found, "comments"), "reposts": (found.get("shares") or {}).get("count", 0)}
     if channel == "instagram":
         found = _call(client, "GET", f"{GRAPH}/{post_id}", token, fields="like_count,comments_count")
