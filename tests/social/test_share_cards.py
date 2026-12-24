@@ -319,7 +319,7 @@ def test_cards_are_public_and_unknown_ones_are_not_found(monkeypatch):
     app.include_router(api.router)
     client = TestClient(app)
     listed = client.get("/market/share-cards").json()["kinds"]
-    assert [(row["kind"], row["issues"]) for row in listed] == [("volume-week", ["2026-12-25"])]
+    assert [(row["kind"], row["issues"], row["more"]) for row in listed] == [("volume-week", ["2026-12-25"], "/stocks/")]
     body = client.get("/market/share-cards/volume-week/latest").json()
     assert body["issue"] == "2026-12-25" and "post" not in body
     assert client.get("/market/publishing/share-cards/volume-week/2026-12-25/preview.png").headers["content-type"] == "image/png"

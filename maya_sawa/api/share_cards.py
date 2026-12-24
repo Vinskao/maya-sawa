@@ -33,7 +33,7 @@ async def list_share_cards():
     """Every kind that has an issue: its title, who made it and the newest issues, in the site's order."""
     def read():
         found = {card["kind"]: card for card in database().latest()}
-        return [{"kind": kind.id, "researcher": kind.researcher, "title": found[kind.id]["title"], "lead": found[kind.id]["lead"], "dated": found[kind.id]["dated"],
+        return [{"kind": kind.id, "researcher": kind.researcher, "title": found[kind.id]["title"], "lead": found[kind.id]["lead"], "dated": found[kind.id]["dated"], "more": kind.more,
                  "issues": database().issues(kind.id)} for kind in KINDS if kind.id in found]
     try:
         return {"kinds": await asyncio.to_thread(read)}
