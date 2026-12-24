@@ -23,7 +23,7 @@ flowchart LR
 |---|---|
 | `visitor` | 網站是瀏覽器自己產生的隨機代號；LINE 是單向代碼，**每項內容都不同**，看不出兩則回饋是不是同一個人 |
 | `channel` | `site`、`line`、`threads`、`facebook`、`instagram`、`linkedin`、`youtube`、`podcast`、`email` |
-| `kind`、`target` | 看的是什麼：精讀日期、`2330@7`（個股與第幾版分析）、影片名稱… |
+| `kind`、`target` | 看的是什麼：精讀日期、`2330.7`（個股與第幾版分析；不用 `@`，Threads 會當成提及）、`volume-week.2026-12-25`（資料卡與期別）、影片名稱。字串與前端 `src/scripts/feedback/feedback.ts` 一致，兩邊都有測試 |
 | `answer` | `useful` 有幫助、`okay` 普通、`unclear` 不太懂；空的代表按鈕出現過但沒有按 |
 | `reason` | 只在後兩個答案後問：太長、太難、都知道了、內容有誤、聲音不清楚。可以不答 |
 | `votes` | 平常是 1；從平台讀回來的總數（投票、按讚）一列存一個數字 |

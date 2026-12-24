@@ -39,7 +39,7 @@ def test_macro_help_and_uncovered_codes():
 
 
 def test_a_reply_says_what_it_was_about_so_it_can_be_judged():
-    assert replies.answer("台積電", lambda: NAMES, read)[1] == ("stock", "2330@1") and replies.answer("總經", lambda: NAMES, read)[1] == ("macro", "US@3")
+    assert replies.answer("台積電", lambda: NAMES, read)[1] == ("stock", "2330.1") and replies.answer("總經", lambda: NAMES, read)[1] == ("macro", "US.3")
     for asked in ("怎麼用", "9999", "早安"):
         assert replies.answer(asked, lambda: NAMES, read)[1] is None
 

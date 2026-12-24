@@ -144,3 +144,11 @@ def test_the_dashboard_is_for_the_palais_and_lists_every_channel_even_without_da
     assert [row["channel"] for row in found["channels"]] == list(api.CHANNELS)
     assert {row["channel"]: row["answered"] for row in found["channels"]}["line"] == 1
     assert next(row for row in found["channels"] if row["channel"] == "podcast")["lastAt"] is None
+
+
+def test_the_words_are_the_same_as_on_the_website():
+    """Written down again in the frontend's src/scripts/feedback/feedback.ts; a word that is missing here would be refused."""
+    from maya_sawa.databases import feedback_db as words
+    assert words.CHANNELS == ("site", "line", "threads", "facebook", "instagram", "linkedin", "youtube", "podcast", "email")
+    assert words.KINDS == ("reading", "stock", "macro", "research", "peer", "card", "tool", "report", "article", "video", "post", "test")
+    assert words.REASONS == ("long", "hard", "known", "wrong", "sound")

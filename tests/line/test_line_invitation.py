@@ -277,8 +277,8 @@ def test_after_every_analysis_the_buttons_are_there_and_help_has_none(chat):
     line, _ = chat
     runner.handle([say("2330"), say("總經"), say("怎麼用")], line)
     taps = [[invite.read_tap(action["data"]) for action in actions(message) if action["type"] == "postback"] for _, message in line.told]
-    assert taps[0] == [("stock", "2330@7", answer, None) for answer in ("useful", "okay", "unclear")]
-    assert taps[1][0] == ("macro", "US@7", "useful", None) and taps[2] == []
+    assert taps[0] == [("stock", "2330.7", answer, None) for answer in ("useful", "okay", "unclear")]
+    assert taps[1][0] == ("macro", "US.7", "useful", None) and taps[2] == []
 
 
 def test_asking_for_todays_reading_gets_the_invitation_for_free(chat, monkeypatch):

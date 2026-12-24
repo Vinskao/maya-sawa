@@ -17,7 +17,7 @@ TAIPEI = timezone(timedelta(hours=8))
 VISITOR_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
 TARGET_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,79}$"
 CHANNELS = ("site", "line", "threads", "facebook", "instagram", "linkedin", "youtube", "podcast", "email")
-KINDS = ("reading", "stock", "macro", "peer", "card", "report", "article", "video", "post", "test")
+KINDS = ("reading", "stock", "macro", "research", "peer", "card", "tool", "report", "article", "video", "post", "test")
 ANSWERS = ("useful", "okay", "unclear")
 REASONS = ("long", "hard", "known", "wrong", "sound")   # asked only when it was not useful
 LIKE = "like"                                           # read from a platform; not an answer to our question

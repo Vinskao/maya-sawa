@@ -69,7 +69,7 @@ def answer(text: str, names, read) -> tuple[str, tuple[str, str] | None]:
     kind, code = ("macro", "US") if asked.lower() in MACRO_WORDS else ("stock", find_code(asked, names()))
     source = read(kind, code) if code else None
     if source:
-        return analysis_reply(source), (kind, f"{code}@{source['revision']}")
+        return analysis_reply(source), (kind, f"{code}.{source['revision']}")
     if unknown_code(asked) and kind == "stock":
         return f"目前還沒有「{asked[:12]}」的分析。\n已經有的個股在這裡：https://tymultiverse.cc/stocks/", None
     return HELP, None
