@@ -276,7 +276,7 @@ def test_better_words_for_a_post_reach_an_issue_that_exists_but_its_table_stays(
     db.save({**card, "post": {**card["post"], "hook": "舊的開頭"}}, EVENING)
     assert db.save(card, EVENING + timedelta(hours=3)) is False
     found = db.read("sector-pairs", card["issue"])
-    assert found["post"] == card["post"] and found["rows"] == card["rows"] and found["createdAt"] == EVENING.isoformat()
+    assert found["post"] == card["post"] and found["rows"] == card["rows"] and datetime.fromisoformat(found["createdAt"]) == EVENING
     # Another table under the same name: the words belong to that one, so nothing is touched.
     assert db.save({**card, "rows": card["rows"][:3], "post": {**card["post"], "hook": "別的表"}}, EVENING) is False
     assert db.read("sector-pairs", card["issue"])["post"] == card["post"]

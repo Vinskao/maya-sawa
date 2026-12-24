@@ -1,7 +1,7 @@
 """Issues of the data cards (docs/SHARE_CARDS.md). An issue is a snapshot: what was shared or posted never changes afterwards.
 One made with a rule that turned out to be wrong (Kind.revision was raised since) counts as withdrawn: nobody sees it any more."""
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 
 from sqlalchemy import Column, DateTime, MetaData, Table, Text, insert, select, update
@@ -21,8 +21,8 @@ NEWEST = (table.c.created_at.desc(), table.c.issue.desc())
 
 
 def _card(row) -> dict:
-    created = row.created_at
-    return {**json.loads(row.content), "createdAt": (created if created.tzinfo else created.astimezone()).isoformat()}
+    created = row.created_at   # always written in UTC; SQLite gives it back without saying so
+    return {**json.loads(row.content), "createdAt": (created if created.tzinfo else created.replace(tzinfo=timezone.utc)).isoformat()}
 
 
 class ShareCardDatabase:
@@ -42,13 +42,13 @@ class ShareCardDatabase:
             if found := connection.execute(select(table.c.content).where(where)).scalar():
                 kept = json.loads(found)
                 if not self._valid(card["kind"], kept) and self._valid(card["kind"], card):
-                    connection.execute(update(table).where(where).values(as_of=card["asOf"], content=json.dumps(card, ensure_ascii=False), created_at=now))
+                    connection.execute(update(table).where(where).values(as_of=card["asOf"], content=json.dumps(card, ensure_ascii=False), created_at=now.astimezone(timezone.utc)))
                     return True
                 if kept.get("post") != card.get("post") and all(kept.get(part) == card.get(part) for part in SHOWN):
                     connection.execute(update(table).where(where).values(content=json.dumps({**kept, "post": card["post"]}, ensure_ascii=False)))
                 return False
             connection.execute(insert(table).values(kind=card["kind"], issue=card["issue"], as_of=card["asOf"],
-                                                    content=json.dumps(card, ensure_ascii=False), created_at=now))
+                                                    content=json.dumps(card, ensure_ascii=False), created_at=now.astimezone(timezone.utc)))
         return True
 
     def read(self, kind: str, issue: str) -> dict | None:
