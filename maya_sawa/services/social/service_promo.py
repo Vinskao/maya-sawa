@@ -75,9 +75,10 @@ def _best(services, rows, visits, now):
         return [row for row in rows if row["code"].split(".")[0] == service["id"]]
 
     def visitors(service):
-        return (visits.get(service["id"]) or {}).get("visitors", 0)
+        """People who came from somewhere: opening the page directly says nothing about the posts."""
+        return sum(people for source, people in (visits.get(service["id"]) or {}).get("sources", {}).items() if source != "direct")
 
-    for service in sorted(services, key=lambda item: (len(used(item)), -visitors(item))):
+    for service in sorted(services, key=lambda item: (len(used(item)), -visitors(item) if used(item) else 0)):  # first posts: the site's order
         earlier = used(service)
         if len(earlier) >= QUIET_POSTS and not visitors(service) and now - datetime.fromisoformat(earlier[-1]["at"]) < REST:
             continue

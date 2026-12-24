@@ -48,6 +48,11 @@ def test_every_service_gets_its_first_post_before_any_gets_a_second():
     assert len({entry["code"] for entry in plan}) == 6
 
 
+def test_first_posts_follow_the_order_of_the_site_whoever_visited_before():
+    services = [service("a"), service("b")]
+    assert promo.pick(services, [], {"b": {"visitors": 50, "sources": {"threads": 50}, "posts": {}}}, NOON)["code"] == "a.a-0"
+
+
 def test_a_new_service_goes_to_the_front_of_the_line():
     plan = days([service("a"), service("b")], 4)
     entry = promo.pick([service("a"), service("b"), service("new")], plan, {}, NOON + timedelta(days=4))
@@ -66,12 +71,12 @@ def test_one_post_a_day_and_only_when_people_are_awake():
 def test_after_equal_turns_the_service_that_brings_people_goes_first():
     services = [service("a"), service("b")]
     plan = days(services, 2)
-    assert promo.pick(services, plan, {"b": {"visitors": 9, "posts": {}}}, NOON + timedelta(days=2))["code"].startswith("b.")
+    assert promo.pick(services, plan, {"b": {"visitors": 9, "sources": {"threads": 9}, "posts": {}}}, NOON + timedelta(days=2))["code"].startswith("b.")
 
 
 def test_a_service_nobody_opens_after_three_posts_rests():
     services = [service("quiet", 5), service("loud", 5)]
-    visits = {"loud": {"visitors": 4, "posts": {}}}
+    visits = {"loud": {"visitors": 4, "sources": {"facebook": 4}, "posts": {}}, "quiet": {"visitors": 30, "sources": {"direct": 30}, "posts": {}}}
     plan = days(services, 6, visits)
     entry = promo.pick(services, plan, visits, NOON + timedelta(days=6))
     assert entry["code"].startswith("loud.")
@@ -81,12 +86,12 @@ def test_a_service_nobody_opens_after_three_posts_rests():
 
 def test_only_a_post_that_brought_people_is_repeated_and_not_within_thirty_days():
     services = [service("a", 3)]
-    visits = {"a": {"visitors": 5, "posts": {"a-1": 5}}}
+    visits = {"a": {"visitors": 5, "sources": {"threads": 5}, "posts": {"a-1": 5}}}
     plan = days(services, 3, visits)
     assert promo.pick(services, plan, visits, NOON + timedelta(days=10)) is None
     again = promo.pick(services, plan, visits, NOON + timedelta(days=32))
     assert (again["code"], again["round"]) == ("a.a-1", 2)
-    assert promo.pick(services, plan, {"a": {"visitors": 5, "posts": {}}}, NOON + timedelta(days=32)) is None
+    assert promo.pick(services, plan, {"a": {"visitors": 5, "sources": {"threads": 5}, "posts": {}}}, NOON + timedelta(days=32)) is None
 
 
 def test_the_site_list_is_checked_before_anything_is_posted():
