@@ -238,3 +238,22 @@ def test_writer_reviewer_and_gpt_draft_share_one_division_of_work():
     for text in texts:
         assert "每一段只屬於一位研究員" in text and "speakers" in text
         assert "Maya 只念日文" not in text
+
+
+def test_every_address_in_the_instructions_exists():
+    """2026-12-25: the daily reading was told to read /market/macro/nodes, which answers 404, and nothing noticed."""
+    from maya_sawa.main import app
+
+    served = [re.sub(r"\{[^}]+\}", "[^/]+", path) for path in app.openapi()["paths"] if "/market" in path]
+    served += [re.sub(r"\{[^}]+\}", "[^/]+", route.path) for route in app.routes if "/market" in getattr(route, "path", "")]
+    assert len(served) > 50
+    named = {}
+    for file in [*ROOT.glob("routines/**/*.md"), ROOT / "docs/GPT_DAILY_DRAFT_PROMPT.md"]:
+        text = re.sub(r"\{[^{}\n]*\}", "{id}", file.read_text(encoding="utf-8"))
+        # /api/market/… is the website's own address, not this service's.
+        for path in re.findall(r"(?<!/api)/market/[\w\-/{}.]*[\w}]", text, re.ASCII):
+            if path != "/market/X":  # the placeholder the instructions use to explain the address
+                named.setdefault(path, set()).add(file.name)
+    missing = {path: sorted(files) for path, files in named.items()
+               if not any(re.fullmatch(f"(/maya-sawa)?{pattern}", path) for pattern in served)}
+    assert missing == {}
