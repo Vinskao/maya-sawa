@@ -8,7 +8,9 @@ from zoneinfo import ZoneInfo
 from ..social.post_text import READER, build_post
 
 TAIPEI = ZoneInfo("Asia/Taipei")
-CHOICES = ("總經", "2330", "怎麼用")
+# LINE's own "Share with" screen: the reader picks friends or groups and LINE sends them this account's card. Phones only.
+SHARE_URL = "https://line.me/R/nv/recommendOA/%40432zqufw"
+CHOICES = ("總經", "2330", "怎麼用", ("分享給好友", SHARE_URL))
 HELP = ("你好，我是 Birch 的自動回覆。\n\n"
         "・傳股票代號或名稱（例：2330、台積電、AVGO）：回你最新的分析結論\n"
         "・傳「總經」：回你目前的總體經濟重點\n"

@@ -36,3 +36,10 @@ def test_macro_help_and_uncovered_codes():
     assert replies.answer("怎麼用", lambda: NAMES, read) == replies.HELP
     assert "還沒有「9999」" in replies.answer("9999", lambda: NAMES, read)
     assert replies.answer("我想問一下你們的服務內容", lambda: NAMES, read) == replies.HELP
+
+
+def test_every_reply_offers_to_share_the_account_card_with_friends():
+    from maya_sawa.services.line.client import text_message
+    buttons = [row["action"] for row in text_message("x", replies.CHOICES)["quickReply"]["items"]]
+    assert buttons[0] == {"type": "message", "label": "總經", "text": "總經"}
+    assert buttons[-1] == {"type": "uri", "label": "分享給好友", "uri": "https://line.me/R/nv/recommendOA/%40432zqufw"}

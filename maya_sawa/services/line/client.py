@@ -25,10 +25,17 @@ def signed(secret: str, body: bytes, signature: str | None) -> bool:
     return hmac.compare_digest(expected.encode(), signature.encode())
 
 
+def _button(choice) -> dict:
+    """A plain word is sent back as a message; a (label, address) pair opens that address."""
+    if isinstance(choice, tuple):
+        return {"type": "action", "action": {"type": "uri", "label": choice[0][:20], "uri": choice[1]}}
+    return {"type": "action", "action": {"type": "message", "label": choice[:20], "text": choice}}
+
+
 def text_message(text: str, choices=()) -> dict:
     message = {"type": "text", "text": text[:MAX_TEXT]}
     if choices:
-        message["quickReply"] = {"items": [{"type": "action", "action": {"type": "message", "label": c[:20], "text": c}} for c in choices]}
+        message["quickReply"] = {"items": [_button(c) for c in choices]}
     return message
 
 

@@ -35,6 +35,7 @@ flowchart LR
 ## 自動回覆（`services/line/replies.py`）
 
 代號、全形數字、公司名、句子裡唯一一家公司都認得；一次提到兩家不猜，回使用說明。沒有白話段落的舊分析只回結論與連結。
+每則回覆下方有「分享給好友」按鈕，開啟 LINE 的分享畫面（`https://line.me/R/nv/recommendOA/%40432zqufw`），讓讀者把官方帳號的名片傳給好友或群組；只支援手機版 LINE。換成專屬 ID 時，這個網址（`replies.SHARE_URL`）和網站的加好友連結要一起改。
 只回一對一聊天，不回群組。不保存也不記錄傳訊者與內容。`/line/webhook` 只接受用 channel secret 簽章的內容。
 
 ## 開通（只有擁有者能做的部分）
