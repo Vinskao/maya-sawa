@@ -14,7 +14,9 @@ Base = declarative_base()
 TAIPEI = timezone(timedelta(hours=8))
 # Opening research, an AI analysis or a report's claims is reading research; the other events are secondary numbers.
 READING_EVENTS = ("research_open", "analysis_open", "claims_open")
-EVENTS = READING_EVENTS + ("hero_search", "topic_pick")
+# tool_open: a standalone entry was opened, target "<tool>:<source>[:<post>]"; tool_use: it was used, "<tool>[:share]" (docs/SERVICE_PROMOTION.md).
+TOOL_EVENTS = ("tool_open", "tool_use")
+EVENTS = READING_EVENTS + ("hero_search", "topic_pick") + TOOL_EVENTS
 VISITOR_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
 TARGET_LIMIT = 80
 RETURN_WINDOW_DAYS = 28
@@ -99,6 +101,30 @@ class ReaderEventDatabase:
             result.append({"weekStart": start.isoformat(), "weekEnd": end.isoformat(), "activeReaders": len(active),
                            "returningReaders": len(returning), "events": dict(sorted(events.items()))})
         return result
+
+    def tool_visits(self, days: int = 7, now: datetime | None = None) -> list[dict]:
+        """People on each standalone entry in the last `days` days, most visited first: how many came, from where, by which
+        post, and how many of them used it."""
+        self._require()
+        first = _taipei_day(now) - timedelta(days=max(1, min(days, 90)) - 1)
+        with self.sessions() as session:
+            rows = session.query(ReaderEvent.visitor, ReaderEvent.event, ReaderEvent.target).filter(
+                ReaderEvent.day >= first.isoformat(), ReaderEvent.event.in_(TOOL_EVENTS)).all()
+        came, used = defaultdict(set), defaultdict(set)
+        sources, posts = defaultdict(lambda: defaultdict(set)), defaultdict(lambda: defaultdict(set))
+        for visitor, event, target in rows:
+            tool, _, rest = target.partition(":")
+            if event == "tool_use":
+                used[tool].add(visitor)
+                continue
+            source, _, post = rest.partition(":")
+            came[tool].add(visitor)
+            sources[tool][source or "direct"].add(visitor)
+            if post:
+                posts[tool][post].add(visitor)
+        count = lambda groups: {name: len(people) for name, people in sorted(groups.items(), key=lambda item: (-len(item[1]), item[0]))}
+        return [{"tool": tool, "visitors": len(came[tool]), "users": len(used[tool]), "sources": count(sources[tool]), "posts": count(posts[tool])}
+                for tool in sorted(came, key=lambda name: (-len(came[name]), name))]
 
     def row_count(self) -> int:
         self._require()

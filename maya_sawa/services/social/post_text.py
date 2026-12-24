@@ -62,6 +62,9 @@ def build_post(source, platform):
     if source['productType'] == 'blog':
         from .blog_social import post_text
         return _fit(post_text(source), LIMITS[platform])
+    if source['productType'] == 'service':
+        from .service_promo import post_text
+        return post_text(source, platform)
     text = _with_identity(source)
     trimmed = reader_text(source['content']) != source['content'].strip() or (source['productType'] == 'macro' and READER.search(source['content']))
     if trimmed and SITE not in text:
@@ -74,7 +77,7 @@ def postable(sources, report_codes=None):
     data dump) and, for a stock, at least one research report behind it (`report_codes` = codes with report claims; None
     skips that check). Macro needs no per-stock report and blog articles are not analyses: both skip the report check."""
     def ready(source):
-        if source['productType'] == 'blog':
+        if source['productType'] in ('blog', 'service'):
             return True
         section = READER.search(source['content'])
         if not (section and section.group(1).strip()):

@@ -7,6 +7,7 @@
 - **讀者**：瀏覽器自己產生的一組隨機代號（UUID），存在該瀏覽器的 localStorage。沒有帳號，也不是 Keycloak 的 `sub`。
 - **閱讀事件**：`research_open`（開啟個股研究分頁）、`analysis_open`（開啟 AI 分析分頁）、`claims_open`（展開一份報告的主張）。
 - **次要事件**：`hero_search`（用了首頁搜尋，不含輸入的文字）、`topic_pick`（點了研究主題）。只計次數，不算閱讀。
+- **獨立入口事件**：`tool_open`（開啟 `/tools/*`，對象是「服務:來源:貼文」）、`tool_use`（真的用了）。不算閱讀，見 [SERVICE_PROMOTION.md](SERVICE_PROMOTION.md)。
 - **一週**：台北時間週一到週日。
 - **活躍讀者**：該週至少有一次閱讀事件的讀者數。
 - **回訪讀者（北極星）**：該週活躍，而且在該週開始前的 28 天內也有閱讀事件的讀者數。同一週內讀兩次不算回訪。
@@ -46,7 +47,7 @@ flowchart LR
 | 方法與路徑 | 誰能用 | 說明 |
 |---|---|---|
 | `POST /market/internal/reader-events` | 前端伺服器（`X-Internal-Secret`） | 內容：`visitor`、`event`、`target`（可省略）。格式不合回 422 |
-| `GET /market/admin/north-star?weeks=8` | 擁有者（`manage-users`） | 回傳各週 `weekStart`、`weekEnd`、`activeReaders`、`returningReaders`、`events`，最新一週在前 |
+| `GET /market/admin/north-star?weeks=8` | 擁有者（`manage-users`） | 回傳各週 `weekStart`、`weekEnd`、`activeReaders`、`returningReaders`、`events`，最新一週在前；另有 `tools`（獨立入口近 7 天）與 `promotion`（推廣貼文） |
 
 憑證沿用既有的 `MARKET_INTERNAL_SECRET`，沒有新增金鑰。資料表在服務啟動時由 `create_all` 建立，不需要手動執行 SQL。
 

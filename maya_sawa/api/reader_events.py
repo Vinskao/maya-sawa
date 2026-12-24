@@ -36,10 +36,23 @@ async def report_reader_event(body: ReaderEventReport):
     return {"recorded": recorded}
 
 
+def _promotion():
+    """Posts about the standalone entries and what goes out next; the visit numbers must not depend on it."""
+    from ..databases.market_dashboard_db import market_dashboard_db
+    from ..services.social import service_promo
+    from ..services.social.outbox import SocialOutbox
+    try:
+        return service_promo.owner_view(SocialOutbox(market_dashboard_db.engine))
+    except Exception:
+        logger.exception("Service promotion view failed")
+        return None
+
+
 @router.get("/admin/north-star")
 async def north_star(weeks: int = Query(default=8, ge=1, le=26), _claims: dict = Depends(require_palais_reader)):
     try:
-        return {"metric": "weekly_returning_research_readers", "weeks": await asyncio.to_thread(reader_events_db.north_star, weeks)}
+        return {"metric": "weekly_returning_research_readers", "weeks": await asyncio.to_thread(reader_events_db.north_star, weeks),
+                "tools": await asyncio.to_thread(reader_events_db.tool_visits), "promotion": await asyncio.to_thread(_promotion)}
     except Exception as exc:
         logger.exception("North star read failed")
         raise HTTPException(status_code=503, detail="Reader events unavailable") from exc

@@ -15,6 +15,7 @@ LINE is separate because it charges per friend reached: one weekly digest and au
   in one run, and never runs two passes at once. A catch-up sweep every 10 minutes retries `queued`/`failed` posts. Only the
   current revision of each analysis is posted; older revisions saved in between are `superseded`.
 - **Blog articles (2026-11-30):** new `/work` articles are a second source, posted once each with square flowchart cards; see [BLOG_SOCIAL_PUBLISHING.md](BLOG_SOCIAL_PUBLISHING.md).
+- **Services (2026-12-24):** one post a day about one standalone entry of the site, a third source; see [SERVICE_PROMOTION.md](SERVICE_PROMOTION.md).
 - **Sources:** the current `stock` analyses and `macro:US`, exactly what `/dashboard/analysis/{code}` serves
   publicly (`services/social/sources.py`). Never holdings, costs or private reports.
 - **Coverage (2026-11-02):** every run takes the **latest** revision of every stock analysis and `macro:US` and makes

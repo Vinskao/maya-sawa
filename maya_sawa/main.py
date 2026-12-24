@@ -396,6 +396,11 @@ async def _social_metrics_loop():
             logger.warning("Social metrics snapshot: %s values", saved)
         except Exception:
             logger.exception("Social metrics snapshot failed")
+        try:
+            from .services.social import service_promo
+            await asyncio.to_thread(service_promo.refresh_now, SocialOutbox(market_dashboard_db.engine))
+        except Exception:
+            logger.exception("Reactions to the service posts were not read")
         await asyncio.sleep(6 * 3600)
 
 

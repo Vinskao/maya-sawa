@@ -149,6 +149,9 @@ def image_urls(source, read_research=None, read_article=None):
     if source['productType'] == 'blog':
         from . import blog_social
         return blog_social.image_urls(source, read_article or _read_article)
+    if source['productType'] == 'service':
+        from . import service_promo
+        return [service_promo.image_url(source)]
     urls = [card_url(source)]
     if source['productType'] != 'stock':
         return urls[:10]  # Instagram carousels hold at most 10 images
@@ -343,12 +346,15 @@ def notify_owner(channel, reason):
 def run_now():
     from ...databases.market_ai_analysis_db import market_ai_analysis_db
     from ...databases.market_dashboard_db import market_dashboard_db
+    from . import service_promo
     from .outbox import SocialOutbox
     from .post_text import postable
     from .sources import public_sources, with_company_name
     outbox = SocialOutbox(market_dashboard_db.engine)
 
     def current(kind, code):
+        if kind == 'service':
+            return service_promo.current(outbox, code)
         if kind == 'blog':
             found = [source for source in blog_sources() if source['code'] == code]
             return found[0] if found else None  # unpublished or deleted: the queued post is superseded
@@ -361,7 +367,7 @@ def run_now():
         # a stock with no report is not posted; it waits in the report queue for the report finder
         outbox.wait_sync([s['code'] for s in found if s['productType'] == 'stock' and s['code'] not in covered],
                          covered, datetime.now(timezone.utc))
-        return postable(found, covered) + blog_sources()
+        return postable(found, covered) + blog_sources() + service_promo.sources(outbox, datetime.now(timezone.utc))
 
     return run_once(outbox, sources=sources,
                     current=current,

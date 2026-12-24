@@ -301,6 +301,9 @@ spec:
               name: telegram-notify
               key: TELEGRAM_CHAT_ID
               optional: true
+        # One post a day about one standalone service (docs/SERVICE_PROMOTION.md). Off until the owner has seen the texts.
+        - name: SERVICE_PROMOTION_ENABLED
+          value: "false"
         - name: SOCIAL_PUBLISH_ENABLED
           valueFrom:
             secretKeyRef:

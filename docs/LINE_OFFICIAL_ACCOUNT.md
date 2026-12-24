@@ -44,7 +44,7 @@ flowchart LR
 3. 到 <https://developers.line.biz/console/> 的 channel：
    - Basic settings：複製 **Channel secret**。
    - Messaging API：發行 **Channel access token (long-lived)**。
-4. 在 Jenkins 新增兩個 Secret text：`LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`。金鑰只貼進 Jenkins，不貼到聊天、Git 或截圖。
+4. 在 Jenkins 的 **vinskao 資料夾**（`/jenkins/job/vinskao/credentials/`，不是系統的 Global，那裡是空的）新增兩個 Secret text：`LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN`。金鑰只貼進 Jenkins，不貼到聊天、Git 或截圖。
 5. 重新部署。webhook 網址由服務自己設定；同一頁把 **Use webhook** 打開（沒開會收到 Telegram 提醒）。
 6. LINE Official Account Manager → 回應設定：關掉「自動回應訊息」，不然會回兩次。
 

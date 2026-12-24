@@ -81,6 +81,20 @@ def test_repeats_add_to_one_row_and_bad_or_excessive_input_is_refused(db):
     assert db.record(BOB, "claims_open", "one-more", now=NOW) is False
 
 
+def test_visits_of_the_standalone_entries_are_counted_by_people_source_and_post(db):
+    db.record(ALICE, "tool_open", "fear:threads:divide-16", now=NOW)
+    db.record(ALICE, "tool_open", "fear:threads:divide-16", now=NOW)          # the same person again
+    db.record(ALICE, "tool_use", "fear", now=NOW)
+    db.record(ALICE, "tool_use", "fear:share", now=NOW)
+    db.record(BOB, "tool_open", "fear:direct", now=NOW - timedelta(days=6))
+    db.record(CAROL, "tool_open", "race:google", now=NOW)
+    db.record(CAROL, "tool_open", "fear:google", now=NOW - timedelta(days=7))  # a day too old
+    assert db.tool_visits(days=7, now=NOW) == [
+        {"tool": "fear", "visitors": 2, "users": 1, "sources": {"direct": 1, "threads": 1}, "posts": {"divide-16": 1}},
+        {"tool": "race", "visitors": 1, "users": 0, "sources": {"google": 1}, "posts": {}}]
+    assert db.north_star(weeks=1, now=NOW)[0]["activeReaders"] == 0            # a tool is not research
+
+
 def test_nothing_but_the_random_id_the_event_and_its_target_is_stored(db):
     db.record(ALICE, "research_open", "2330", now=NOW)
     assert set(db.columns()) == {"id", "visitor", "day", "event", "target", "count"}
