@@ -182,9 +182,12 @@ def test_a_rate_change_makes_a_new_issue_and_no_change_does_not():
     assert cards.policy_rates(later, EVENING)["issue"] == "2026-12-24"
 
 
-def test_months_without_a_number_say_so_instead_of_zero():
-    rows = BUILT["exports"]["rows"]
-    assert [cell["zh"] for cell in rows[0]][:2] == ["2026-10", "尚未公布"] and rows[1][1]["zh"].startswith("+")
+def test_exports_wait_until_both_countries_have_the_month():
+    """From 2026-11-30 the server could not read the customs file, although October was out: "not published yet" was wrong.
+    A month that is missing here says nothing about whether it was published."""
+    card = BUILT["exports"]
+    assert card["issue"] == "2026-09" and card["dated"]["zh"] == "資料到 2026-09" and len(card["rows"]) == 6
+    assert "尚未公布" not in words(card) and all(re.match(r"[+-]?\d", cell["zh"]) for row in card["rows"] for cell in row[1:])
 
 
 def test_revenue_is_only_ranked_within_one_month_that_most_have_reported():
@@ -253,6 +256,18 @@ def test_an_issue_never_changes_after_it_was_made():
     assert db.read("volume-week", card["issue"])["rows"] == card["rows"]
     assert db.read("volume-week", "latest")["issue"] == card["issue"]
     assert db.read("volume-week", "2020-01-01") is None and db.read("nothing", "latest") is None
+
+
+def test_an_issue_made_with_a_wrong_rule_disappears_and_can_be_made_again():
+    store = engine()
+    before, after = ShareCardDatabase(store), ShareCardDatabase(store, {"exports": 2})
+    wrong, right = {**BUILT["exports"], "issue": "2026-10", "revision": 1}, {**BUILT["exports"], "revision": 2}
+    assert before.save(wrong, EVENING) and before.issues("exports") == ["2026-10"]
+    assert after.read("exports", "2026-10") is None and after.read("exports", "latest") is None and after.issues("exports") == [] and after.latest() == []
+    assert after.save(right, EVENING + timedelta(hours=1)) is True
+    assert after.save({**wrong, "revision": 2, "lead": right["title"]}, EVENING + timedelta(days=9)) is True   # the same name, made properly this time
+    assert after.issues("exports") == ["2026-10", "2026-09"] and after.read("exports", "2026-10")["lead"] == right["title"]
+    assert after.save(wrong, EVENING + timedelta(days=10)) is False and BUILT["exports"]["revision"] == cards.BY_ID["exports"].revision
 
 
 def test_better_words_for_a_post_reach_an_issue_that_exists_but_its_table_stays():

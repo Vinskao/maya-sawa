@@ -45,7 +45,7 @@ async def list_share_cards():
 @router.get("/share-cards/{kind}/{issue}", **public_data("單一期資料卡（latest 為最新一期）", GROUP))
 async def get_share_card(kind: str, issue: str):
     """One issue as it was made; it never changes afterwards."""
-    return {key: value for key, value in (await _read(kind, issue)).items() if key != "post"}
+    return {key: value for key, value in (await _read(kind, issue)).items() if key not in ("post", "revision")}
 
 
 @router.get("/publishing/share-cards/{kind}/{issue}/{shape}.png", include_in_schema=False)

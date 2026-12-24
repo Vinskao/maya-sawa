@@ -62,7 +62,7 @@ def card(kind, issue, as_of, title, lead, columns, rows, note, source, hook, lin
     """`hook`, `lines` and `closing` are the post: the same facts, for somebody who does not click. `dated` is printed on the card:
     the last day or period of the data, or the day a list was put together."""
     found = next(item for item in KINDS if item.id == kind)
-    return {"kind": kind, "issue": issue, "asOf": as_of, "researcher": found.researcher, "more": found.more, "dated": dated or until(as_of), "title": title, "lead": lead,
+    return {"kind": kind, "issue": issue, "revision": found.revision, "asOf": as_of, "researcher": found.researcher, "more": found.more, "dated": dated or until(as_of), "title": title, "lead": lead,
             "columns": columns, "rows": rows, "note": note, "source": source, "post": {"hook": hook, "lines": lines, "closing": closing}}
 
 
@@ -349,11 +349,10 @@ def us_economy(data, now):
 
 def exports(data, now):
     taiwan, korea = yearly(points_of(data, "TW_EXPORTS")), yearly(points_of(data, "XTEXVA01KRM667S"))
-    recent = sorted({*taiwan, *korea}, reverse=True)[:6]
-    if len(taiwan) < 3 or len(korea) < 3:
+    recent = sorted({*taiwan} & {*korea}, reverse=True)[:6]   # a month missing here may be out already: never call it unpublished
+    if len(recent) < 3:
         return None
-    show = lambda values, period: signed(values[period]) if period in values else t("尚未公布", "Not out yet")
-    table = [[t(period), show(taiwan, period), show(korea, period)] for period in recent]
+    table = [[t(period), signed(taiwan[period]), signed(korea[period])] for period in recent]
     lines = [f"{row[0]['zh']}：台灣 {row[1]['zh']}、韓國 {row[2]['zh']}" for row in table]
     return card("exports", recent[0], now.astimezone(TAIPEI).date().isoformat(), t("台灣和韓國的出口還在成長嗎", "Are Taiwan's and Korea's exports still growing?"),
                 t("這兩國賣的是晶片和伺服器，出口往往比全球景氣早轉彎。", "Both sell chips and servers, so their exports tend to turn before the world economy does."),
@@ -528,6 +527,7 @@ class Kind:
     weekday: int | None = None             # the day it is posted (0 = Monday); None: Tuesdays and Thursdays, or when a day has nothing of its own
     fresh_days: int = 45                   # how long after it was made it may still be posted
     zone: ZoneInfo = TAIPEI                # whose trading day its data belongs to
+    revision: int = 1                      # raise it when the rule was wrong: older issues disappear and are made again
 
 
 KINDS = (
@@ -541,7 +541,7 @@ KINDS = (
     Kind("thermometer", thermometer, "chin", "/tools/fear", fresh_days=2),
     Kind("policy-rates", policy_rates, "chin", "/macro/"),
     Kind("us-economy", us_economy, "chin", "/macro/"),
-    Kind("exports", exports, "chin", "/macro/"),
+    Kind("exports", exports, "chin", "/macro/", revision=2),   # 1 called months unpublished that only this server could not read
     Kind("cloud-capex", cloud_capex, "uiobbeci", "/macro/"),
     Kind("ai-financing", ai_financing, "uiobbeci", "/macro/"),
     Kind("revenue", revenue, "uiobbeci", "/stocks/", fresh_days=20),
