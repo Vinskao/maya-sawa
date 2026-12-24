@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -41,11 +43,12 @@ def test_unspeakable_content_is_refused_at_submission_with_the_reason():
     app.include_router(make_router(DailyMayaDatabase(engine), Analysis(), lambda request: False,
                                    lambda: datetime(2026, 11, 3, 2, tzinfo=timezone.utc)))
     client = TestClient(app)
-    for content in ['需求改善；但成本上升。', '根據報告，需求穩健。', '**需求改善**：獲利下降。']:
+    for content, wrong in [('需求改善；但成本上升。', '；'), ('根據報告，需求穩健。', '根據報告'), ('**需求改善**：獲利下降。', '：')]:
         response = client.post('/market/daily-maya/proposals',
                                json={'day': '2026-11-03', 'content': content, 'sources': ['stock:2330:2']})
         assert response.status_code == 422, content
         assert 'content' in response.json()['detail'] and '朗讀' in response.json()['detail']
+        assert wrong in response.json()['detail']  # the writer is told which words or marks to remove
     ok = client.post('/market/daily-maya/proposals',
                      json={'day': '2026-11-03', 'content': '需求改善，獲利率卻下降。今天的市場精讀到這裡，我們下次見。', 'sources': ['stock:2330:2']})
     assert ok.status_code == 200 and ok.json()['created']
@@ -101,3 +104,32 @@ def test_the_agent_can_list_todays_rejected_drafts_but_nobody_else_can():
     assert client.get('/market/daily-maya/proposals', headers=headers).json()['proposals'] == []   # default is still pending only
     assert client.get('/market/daily-maya/proposals?status=approved', headers=headers).status_code == 422
     assert client.get('/market/daily-maya/proposals?status=rejected&day=nope', headers=headers).status_code == 422
+
+
+def test_a_refused_draft_is_told_every_problem_at_once():
+    """2026-12-25: one reason per attempt meant five or six rounds; the writer of a scheduled run has one chance."""
+    engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+    app = FastAPI()
+    app.include_router(make_router(DailyMayaDatabase(engine), Analysis(), lambda request: False,
+                                   lambda: datetime(2026, 11, 3, 2, tzinfo=timezone.utc)))
+    recital = '營收年增百分之一點五九，季增二點三四，毛利率三點五六，存貨天數四點七八，壓力來自折現率。'
+    response = TestClient(app).post('/market/daily-maya/proposals', json={
+        'day': '2026-11-03', 'content': recital, 'reading': '一段。\n\n兩段。\n\n三段。',
+        'speakers': ['uiobbeci', 'maya'], 'sources': ['futures:TXF:3']})
+    detail = response.json()['detail']
+    assert response.status_code == 422
+    for reason in ('speakers', '折現率', '第 1 段', '結語', '## 總經', 'futures:TXF:3'):
+        assert reason in detail, reason
+
+
+def test_the_writing_rules_are_served_so_a_writer_outside_the_repository_always_reads_the_current_ones():
+    """2026-12-25: the ChatGPT prompt is pasted by hand, stayed at an old version, and every draft since 11-12 was rejected."""
+    root = Path(__file__).resolve().parents[2]
+    app = FastAPI()
+    app.include_router(make_router(None, None, lambda request: False))
+    guide = TestClient(app).get('/market/daily-maya/guide')
+    assert guide.status_code == 200 and guide.headers['content-type'] == 'text/plain; charset=utf-8'
+    assert guide.text == (root / 'routines/guides/daily-reading.md').read_text(encoding='utf-8')
+    # The image is built from the repository; an ignore rule that drops the file would only show up as a 500 in production.
+    ignored = [line.strip().rstrip('/') for line in (root / '.dockerignore').read_text(encoding='utf-8').splitlines()]
+    assert not {'routines', 'routines/guides', '**/*.md', '**/guides'} & set(ignored)

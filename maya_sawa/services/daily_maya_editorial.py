@@ -23,3 +23,22 @@ def review_price_language(content: str) -> list[str]:
         if not (_CAUSE.search(before) and _EVIDENCE.search(before)):
             issues.append('股價只能作為有證據支持的結果')
     return issues
+
+
+MAX_SPOKEN_DECIMALS = 3  # per paragraph; every reading approved since the rule of 2026-12-08 stays within it
+_NUMERAL = '零〇一二三四五六七八九十百千兩0-9'
+# 百分之一百八十二點五九, 二點八七, 1.52 — but not the clock (十點三十分).
+_SPOKEN_DECIMAL = re.compile(f'(?:百分之)?[{_NUMERAL}]+[點.][零〇一二三四五六七八九0-9]+(?![{_NUMERAL}]*分(?!之))')
+
+
+def number_recitals(content: str) -> list[str]:
+    """Paragraphs of the spoken script that read out a row of exact decimals; the listener keeps none of them."""
+    heavy = []
+    for index, paragraph in enumerate((p for p in re.split(r'\n+', content or '') if p.strip()), 1):
+        found = _SPOKEN_DECIMAL.findall(paragraph)
+        if len(found) > MAX_SPOKEN_DECIMALS:
+            heavy.append(f'第 {index} 段 {len(found)} 個（{"、".join(found[:3])}…）')
+    if not heavy:
+        return []
+    return ['content 有段落連續唸帶小數的數字：' + '；'.join(heavy) + '。每段最多兩個數字，先講代表什麼，再取整或用比較，'
+            '例如「是去年同期的三倍左右」「快百分之四」，精確數字只放 reading']

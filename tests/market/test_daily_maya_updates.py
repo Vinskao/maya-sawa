@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from maya_sawa.api.daily_maya import make_router
 from maya_sawa.databases.daily_maya_db import DailyMayaDatabase
+from maya_sawa.services.daily_maya_sources import validate_sources
 
 NOW = datetime(2026, 12, 14, 0, 30, tzinfo=timezone.utc)
 
@@ -43,7 +44,9 @@ def test_lists_latest_revision_of_each_item_since_the_last_episode_macro_first()
     assert [(u['productType'], u['code'], u['revision']) for u in body['updates']] == [
         ('macro', 'US', 7), ('research', '2330', 2), ('stock', '2330', 4)]
     assert body['updates'][0]['source'] == 'macro:US:7'
-    assert body['updates'][1]['source'] is None          # not a citable kind
+    # Not a citable kind: the writer gets the public address, which the source check accepts.
+    assert body['updates'][1]['source'] == 'https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/2330?productType=research'
+    validate_sources([body['updates'][1]['source']], None)
     assert len(body['updates'][2]['excerpt']) == 300
 
 
@@ -51,3 +54,9 @@ def test_looks_back_one_day_when_there_is_no_earlier_episode():
     seen = []
     client_with([], seen).get('/market/daily-maya/updates')
     assert seen == [NOW - timedelta(days=1)]
+
+
+def test_the_writer_also_gets_the_last_episode_so_it_can_follow_up_instead_of_repeating():
+    body = client_with([], [], approved_at=NOW - timedelta(hours=20)).get('/market/daily-maya/updates').json()
+    assert body['previous'] == {'day': '2026-12-13', 'title': None, 'content': '稿'}
+    assert client_with([], []).get('/market/daily-maya/updates').json()['previous'] is None

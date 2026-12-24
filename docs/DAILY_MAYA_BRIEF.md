@@ -52,6 +52,9 @@ stateDiagram-v2
 ## API 契約
 
 - `POST /market/daily-maya/proposals`：匿名提交 `{day, title, content, sources}`（`title` 選填，2026-11-09 新增：每集公開標題，純文字單行 1–120 字；缺少時補「每日市場精讀｜YYYY/MM/DD」，審核提示會退回預設標題；Podcast RSS 見 [PODCAST_FEED.md](PODCAST_FEED.md)），day 必須是當天台北日期，最多 20,000 字及 50 個來源。相同內容與來源同日重送去重，每日最多十份；PostgreSQL 以交易鎖保護限額。
+  2026-12-25 起欄位為 `{day, title, content, reading, speakers, sources}`；不合格時回 422，`detail` **一次列出全部問題與改法**（見文末「一份規則」）。
+- `GET /market/daily-maya/guide`：寫作規則全文（純文字，公開），內容就是 `routines/guides/daily-reading.md`。
+- `GET /market/daily-maya/updates`：上一集之後改版的分析，每項附可直接放進 sources 的 `source`；`previous` 是上一集的日期、標題與稿子。
 - `GET /market/daily-maya/proposals`：以現有 `X-Market-Agent-Key` 讀待審提案。
 - `POST /market/daily-maya/proposals/{id}/review`：同一金鑰，`{decision: "approved"|"rejected", note}`；僅 pending 可轉換。核准前再次確認引用的分析版本存在。
 - `GET /market/daily-maya`：公開列出已核准內容。
@@ -328,3 +331,44 @@ flowchart LR
 ## 分工（2026-12-24）
 
 2026-12-24 起，提案 JSON 可多帶 `speakers`（和 content 段落一一對應：maya、chin、uiobbeci）；`GET /market/daily-maya` 的 `cast` 是當集出場的人。圖與開發方法見 `MARKET_AUDIO.md`「誰的內容就誰說」。
+
+## 一份規則、一次說完的檢查（2026-12-25）
+
+**問題**：11/12 到 12/24 網站上的每一篇精讀都是 10:10 的 Claude 備援寫的，ChatGPT 的草稿天天被退回。讀了 48 篇已核准稿的審核 note 後，原因有三個：
+
+1. 三份提示（審核、備援、ChatGPT）各自累積了十幾段「優先於上文」的補丁，互相矛盾；ChatGPT 那份要手動貼，後來的規則都沒貼過去。
+2. 12/20–12/24 五份草稿都因為同樣的事被退：閱讀版沒有小標、一直唸精確數字、講沒有變化的淨流動性。這些審核時才發現，撰稿端已經結束，沒有機會改。
+3. 伺服器一次只回一個錯誤，改一項又撞下一項。
+
+```mermaid
+flowchart LR
+  W[routines/guides/daily-reading.md] -->|GET /market/daily-maya/guide| G[ChatGPT 草稿]
+  W -->|repo 檔案| R[Claude 審核]
+  W -->|repo 檔案| F[Claude 備援]
+  U[GET /updates：改版的分析＋上一集的稿子] --> G
+  U --> F
+  G --> P{POST /proposals}
+  F --> P
+  P -->|422：全部問題＋改法，同一輪改完重送| G
+  P -->|收下| R
+  R -->|退回：逐段寫可保留／需修改| F
+```
+
+**做法**
+
+- 寫作規則只剩一份 `routines/guides/daily-reading.md`：寫給誰、讀什麼、怎麼選題、每一段怎麼寫、數字與用詞、改寫範例（真實的壞稿改成好稿）、交件格式、檢查表。審核和備援的檔案只留各自的流程。
+- 撰稿改成「先擬大綱（今天的問題 → 答案 → 每段證明什麼）→ 寫 content → 改排 reading → 逐條檢查」。上一集的稿子跟著 `/updates` 一起給，用來接續而不是重講。
+- 程式判斷得了的，伺服器在收稿時就擋（`api/daily_maya.py`），而且一次列完：
+  - content 同一段超過三個帶小數的數字（`daily_maya_editorial.number_recitals`，日期與時刻不算）。
+  - reading 少於兩個 `## 小標`。
+  - 標點錯誤會指出是哪個字；sources 錯誤會指出是哪一項、可以寫成什麼。
+- 語音開頭的「大家早安。」會先拿掉，系統本來就會加問候（12/22–12/24 三集聽眾聽到兩次早安）。
+
+**開發方法**
+
+1. 先讀真實資料再改提示：48 篇已核准稿的 `reviewNote`、ChatGPT 介面裡實際存著的提示、最近三集全文。
+2. 新的伺服器檢查先拿已核准稿校準：12/09 以後的每一篇都要能過，12/04–12/08 聽眾抱怨一直唸數字的那幾篇要被擋下，才上線。
+3. 先寫失敗測試再改程式。`tests/automation/test_routine_prompts.py` 會確認三個角色讀的是同一份規則、沒有再長出互相覆蓋的補丁、規則裡的好範例過得了伺服器檢查。
+4. 模型都沒有換。之後要改寫法，改規則檔的原句並推上 main 即可，不需要動排程或 ChatGPT。
+
+限制：好不好聽仍要靠審核與實際收聽判斷；ChatGPT 平台會在「更新一段時間沒人看」時自動暫停任務，提示擋不了，備援會補位（見 [GPT_DAILY_DRAFT_PROMPT.md](GPT_DAILY_DRAFT_PROMPT.md)）。

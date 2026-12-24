@@ -1,4 +1,4 @@
-from maya_sawa.services.daily_maya_editorial import review_price_language
+from maya_sawa.services.daily_maya_editorial import number_recitals, review_price_language
 
 
 def test_rejects_stock_price_level_anywhere_not_financial_data():
@@ -31,3 +31,24 @@ def test_event_cause_may_include_price_level_and_percentage():
 
 def test_raw_moving_average_quote_dump_is_flagged():
     assert review_price_language('10/28 收 2,425（+1.04%），5 日 +0.2%、20 日 -3.0%；高於 5 日線 2,407，低於 10 日線 2,430。')
+
+
+# Two real paragraphs about the same company: what listeners complained about, and what was approved after the rule.
+RECITED_1206 = ('第三季營收年增百分之一百八十二點五九，每股盈餘年增百分之四百六十七點五九，毛利率百分之五十八點五六，年增十四點九二個百分點，'
+                '十月營收年增百分之一百八十二點九六。要留意的是存貨天數比上一季增加二十四點一五天，來到一百三十六點六二天。')
+DIGESTED_1224 = ('基本面仍支持高速傳輸需求擴張，十一月營收是去年同期的三倍左右，毛利率接近六成。要防的是存貨，上一季存貨週轉天數多了二十四天左右，'
+                 '如果貨越堆越久，毛利率又下滑，這個判斷才會動搖。')
+
+
+def test_a_paragraph_that_recites_decimals_is_reported_with_its_position_and_the_numbers():
+    """2026-12-25: every ChatGPT draft of 12-20 to 12-24 was rejected for this, always after the run had ended."""
+    problems = number_recitals('今天的問題很簡單。\n\n' + RECITED_1206)
+    assert len(problems) == 1
+    assert '第 2 段' in problems[0] and '百分之一百八十二點五九' in problems[0] and '取整' in problems[0]
+
+
+def test_digested_numbers_dates_and_clock_times_are_not_a_recital():
+    assert number_recitals(DIGESTED_1224) == []
+    assert number_recitals('十點三十分開會，十一點零五分散會，下午一點三十分開記者會，兩點十分收盤，三點二十分公布。') == []
+    # Up to three decimals in one paragraph were approved since the rule of 2026-12-08.
+    assert number_recitals('殖利率是五點零二，實質利率是二點八七，利差是三點五七。') == []

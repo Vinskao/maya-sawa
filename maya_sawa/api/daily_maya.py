@@ -2,17 +2,22 @@
 import asyncio
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 
 from ..services.daily_maya_cast import cast_ids, cast_turns, check_speakers, owners_apply
+from ..services.daily_maya_editorial import number_recitals
 from ..services.daily_maya_glossary import explain_message, missing_explanations
 from ..services.daily_maya_reading import FAREWELL, InvalidReading, validate_reading
 from ..services.daily_maya_sources import _REFERENCE, validate_sources
 from ..services.daily_maya_speech import InvalidSpokenTranscript, validate_spoken_transcript
 
+GUIDE = Path(__file__).resolve().parents[2] / 'routines' / 'guides' / 'daily-reading.md'
+ANALYSIS_URL = 'https://tymultiverse.cc/maya-sawa/market/dashboard/analysis/{code}?productType={productType}'
 # Plain one-line text only: no line breaks, Markdown markers or HTML brackets.
 _TITLE_FORBIDDEN = re.compile(r'[\r\n#*`\[\]<>]')
 
@@ -66,6 +71,11 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
         if not authorized(request):
             raise HTTPException(401, 'Invalid agent key')
 
+    @router.get('/guide', response_class=PlainTextResponse)
+    async def guide():
+        """The writing rules shared by every writer and the reviewer. The ChatGPT task has no repository to read them from."""
+        return PlainTextResponse(GUIDE.read_text(encoding='utf-8'))
+
     @router.get('/presenter')
     async def presenter(day: str | None = None):
         """Today's reader and speech style, so the AI writer puts her own interjections into content (2026-12-08)."""
@@ -101,32 +111,35 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
             ref = f"{row['productType']}:{row['code']}:{row['revision']}"
             items.append({'productType': row['productType'], 'code': row['code'], 'revision': row['revision'],
                           'updatedAt': row['updatedAt'], 'excerpt': row['content'][:300],
-                          'source': ref if _REFERENCE.fullmatch(ref) else None})
-        return {'since': since.isoformat(), 'updates': items}
+                          'source': ref if _REFERENCE.fullmatch(ref) else ANALYSIS_URL.format(**row)})
+        # What was said last time, so the writer follows up on it instead of repeating it.
+        last = previous and {key: previous[key] for key in ('day', 'title', 'content')}
+        return {'since': since.isoformat(), 'previous': last, 'updates': items}
 
     @router.post('/proposals')
     async def submit(body: Submission):
         now = clock()
         if body.day != now.astimezone(ZoneInfo('Asia/Taipei')).date().isoformat():
             raise HTTPException(422, 'Day must be today in Asia/Taipei')
+        # A scheduled writer has one run to get it right, so every problem is reported at once, each with its fix.
+        problems = []
         # Same check the audio worker applies: refuse now with the reason, instead of failing silently after approval.
         try:
             validate_spoken_transcript(body.content)
         except InvalidSpokenTranscript as exc:
-            raise HTTPException(422, f'content 無法朗讀（{exc}）：只能用中文逗號與句號，不得有 Markdown、條列、'
-                                     '其他標點或來源、版本、資料截點等製程用語，請改寫後重新提交') from exc
+            problems.append(f'content 無法朗讀（{exc}）：只能用中文逗號與句號，不得有 Markdown、條列、'
+                            '其他標點或來源、版本、資料截點等製程用語，請改寫後重新提交')
         if body.speakers:
-            problem = check_speakers(body.content, body.speakers)
-            if problem:
-                raise HTTPException(422, problem)
+            problems.append(check_speakers(body.content, body.speakers))
         # Listeners must understand the terms: first mention of an indicator needs a plain sentence saying what it is (2026-11-16).
         unexplained = missing_explanations(body.content)
         if unexplained:
-            raise HTTPException(422, explain_message(unexplained))
+            problems.append(explain_message(unexplained))
+        problems += number_recitals(body.content)
         invented = await invented_conferences(body.content, body.day)
         if invented:
             from ..services.daily_maya_events import message
-            raise HTTPException(422, message(invented))
+            problems.append(message(invented))
         # Held stocks with a highlighted event must be in the text (2026-11-19); an unreadable list never blocks a draft.
         if coverage_check is not None:
             try:
@@ -137,19 +150,25 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
                 skipped = []
             if skipped:
                 from ..services.daily_maya_coverage import message as coverage_message
-                raise HTTPException(422, coverage_message(skipped))
+                problems.append(coverage_message(skipped))
         # Most rejected drafts stopped at a stock's next checkpoint; refuse them here so the writer fixes it in the same run.
         if not body.content.strip().endswith(FAREWELL) or (body.reading is not None and not body.reading.strip().endswith(FAREWELL)):
-            raise HTTPException(422, f'缺整集結語：content 與 reading 最後都要有獨立結語段，用兩到三句收束總經與個股的判斷、'
-                                     f'限制與後續觀察（不加新事實），最後一句必須是「{FAREWELL}」')
+            problems.append(f'缺整集結語：content 與 reading 最後都要有獨立結語段，用兩到三句收束總經與個股的判斷、'
+                            f'限制與後續觀察（不加新事實），最後一句必須是「{FAREWELL}」')
         reading = None
         if body.reading is not None:
             try:
                 reading = validate_reading(body.reading)
             except InvalidReading as exc:
-                raise HTTPException(422, f'reading 不適合閱讀（{exc}），請改寫後重新提交；content 維持朗讀稿格式') from exc
+                problems.append(f'reading 不適合閱讀（{exc}），請改寫後重新提交；content 維持朗讀稿格式')
         try:
             await asyncio.to_thread(validate_sources, body.sources, analyses)
+        except ValueError as exc:
+            problems.append(str(exc))
+        problems = [problem for problem in problems if problem]
+        if problems:
+            raise HTTPException(422, '\n'.join(problems))
+        try:
             row, created = await asyncio.to_thread(db.submit, body.day, body.content, body.sources, now,
                                                    title=body.title or default_title(body.day), reading=reading,
                                                    speakers=body.speakers or None)

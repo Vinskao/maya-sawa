@@ -33,6 +33,13 @@ flowchart TD
 | `ai-visibility-fix.md` | AI 曝光審核、自然搜尋 SEO 週檢與網站修繕，週一 04:30（見 AI_VISIBILITY.md） |
 | `GPT_REPORT_CLAIM_EXTRACTION.md` | GPT 萃取並提交隔離提案；Claude 只做審核與資料庫寫入。API 部署後才切換雲端排程 |
 
+**共用規則（`routines/guides/`）**：好幾個排程都要遵守的規則只寫一份，角色檔寫明要先讀哪一份。角色檔沒點名的規則檔，排程不會讀到（測試會檢查）。
+
+| 規則檔 | 誰讀 |
+|---|---|
+| `guides/daily-reading.md` | `maya-daily-review.md`、`maya-daily-fallback.md`；ChatGPT 草稿從 `GET /market/daily-maya/guide` 讀同一份 |
+| `guides/taiwan-stock-chips.md` | 兩班台股收盤後 |
+
 **未遷移（原因）：**
 - 日記敘事：打的是 `/tymb/diary/agent`（另一個後端），而 agent key 的 network secret 路徑前綴只限 `/maya-sawa/`；要先決定它的 key 怎麼給。
 - 每週技術探討文：跑在另一個環境（TY Blog Weekly），網路設定獨立。

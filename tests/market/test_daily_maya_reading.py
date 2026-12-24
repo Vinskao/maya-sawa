@@ -52,6 +52,14 @@ def test_reading_version_refuses_text_that_is_not_reader_friendly(bad):
         validate_reading(bad)
 
 
+def test_reading_version_without_section_headings_is_refused_with_an_example():
+    """2026-12-25: five drafts in a row were rejected for this by the reviewer, too late for the writer to fix it."""
+    plain = '\n\n'.join(block for block in READING.split('\n\n') if not block.startswith('## '))
+    for text_ in (plain, '## 總經：利率\n\n' + plain):  # none, or a single one for the whole piece
+        with pytest.raises(InvalidReading, match='## 總經'):
+            validate_reading(text_)
+
+
 def test_proposal_stores_both_versions_and_publishes_them_together():
     client, _ = client_and_db()
     body = {'day': '2026-11-03', 'title': '淨流動性轉寬與聯發科出貨驗證', 'content': SPOKEN, 'reading': READING,

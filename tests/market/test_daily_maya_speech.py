@@ -65,6 +65,13 @@ def test_leading_self_introduction_is_removed_because_the_system_adds_the_greeti
     assert prepare_spoken_transcript(intro + '今天是12月16日，台股急跌。') == '今天是12月16日，台股急跌。'
 
 
+@pytest.mark.parametrize('greeting', ['大家早安。', '早安。', '大家好，', '各位早安，大家好。', '大家早安，我是瑪雅。'])
+def test_a_leading_greeting_is_removed_so_listeners_are_not_greeted_twice(greeting):
+    """The episodes of 2026-12-22 to 12-24 began '早安，我是研究員…。大家早安。…'."""
+    assert prepare_spoken_transcript(greeting + '昨天台股大跌。') == '昨天台股大跌。'
+    assert prepare_spoken_transcript('早安排產能的公司受惠。') == '早安排產能的公司受惠。'
+
+
 def test_a_sentence_that_merely_mentions_a_presenter_name_is_kept():
     text = '昨天我是在說融資維持率，瑪雅提醒的風險仍在。'
     assert prepare_spoken_transcript(text) == text

@@ -16,6 +16,30 @@ EXPECTED = {
     "ai-visibility-fix.md", "ai-visibility-codex.md", "benchmark-claim-extraction.md", "peer-comparison.md",
 }
 
+GUIDE = re.compile(r"routines/guides/[\w-]+\.md")
+DAILY = ("maya-daily-review.md", "maya-daily-fallback.md")
+DAILY_GUIDE = "routines/guides/daily-reading.md"
+
+
+def instructions(name):
+    """A routine's file plus every shared guide it tells the routine to read. A rule may live in either place, but a
+    guide the file does not name is never read by the routine, so it does not count."""
+    text = (ROOT / "routines" / name).read_text(encoding="utf-8")
+    return "\n".join([text, *((ROOT / guide).read_text(encoding="utf-8") for guide in sorted(set(GUIDE.findall(text))))])
+
+
+def chatgpt_prompt():
+    """Exactly the text that is pasted into the ChatGPT task, not the notes around it."""
+    document = (ROOT / "docs/GPT_DAILY_DRAFT_PROMPT.md").read_text(encoding="utf-8")
+    return re.search(r"## 提示全文\n\n```text\n(.*?)\n```", document, re.S)[1]
+
+
+def chatgpt_instructions():
+    """The prompt plus the rules it fetches from the site at the start of every run."""
+    prompt = chatgpt_prompt()
+    assert "/market/daily-maya/guide" in prompt and "全部照做" in prompt
+    return prompt + "\n" + (ROOT / DAILY_GUIDE).read_text(encoding="utf-8")
+
 
 def test_every_migrated_routine_has_its_instruction_file():
     assert {path.name for path in FILES} == EXPECTED
@@ -98,12 +122,12 @@ def test_daily_fallback_routine_skips_when_today_is_already_approved_and_self_re
 
 def test_daily_reading_routines_ask_for_a_reader_version_beside_the_speech_script():
     """2026-11-11: the speech script is one glued block on a page, so every draft also carries a laid-out reading version."""
-    for name in ("maya-daily-review.md", "maya-daily-fallback.md"):
-        text = (ROOT / "routines" / name).read_text(encoding="utf-8")
+    for name in DAILY:
+        text = instructions(name)
         assert "reading" in text and "閱讀版" in text and "## 小標" in text, name
     fallback = (ROOT / "routines" / "maya-daily-fallback.md").read_text(encoding="utf-8")
     assert '"reading":' in fallback
-    draft = (ROOT / "docs" / "GPT_DAILY_DRAFT_PROMPT.md").read_text(encoding="utf-8")
+    draft = chatgpt_prompt()
     assert '"reading"' in draft and "閱讀版" in draft and '"title"' in draft
 
 
@@ -128,25 +152,23 @@ def test_benchmark_outlook_is_written_by_opus_and_read_by_every_analysis_and_dai
     assert "check_outlook" in writer or "【年度格局】" in writer
     for name in ("market-us-macro-sonnet.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md"):
         assert "不得寫入年度格局" in (ROOT / "routines" / name).read_text(encoding="utf-8"), name
-    readers = ["market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md",
-               "maya-daily-review.md", "maya-daily-fallback.md"]
+    readers = ["market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md", *DAILY]
     for name in readers:
         text = (ROOT / "routines" / name).read_text(encoding="utf-8")
         assert "analysis/AI?productType=outlook" in text and "長線格局對照" in text, name
-    for name in ("maya-daily-review.md", "maya-daily-fallback.md"):
-        assert "outlook:AI:" in (ROOT / "routines" / name).read_text(encoding="utf-8"), name
-    draft = (ROOT / "docs" / "GPT_DAILY_DRAFT_PROMPT.md").read_text(encoding="utf-8")
-    assert "productType=outlook" in draft and "outlook:AI:" in draft
+    for name in DAILY:
+        assert "outlook:AI:" in instructions(name), name
+    draft = chatgpt_prompt()
+    assert "productType=outlook" in draft and "outlook:AI:" in draft and "長線格局對照" in draft
 
 
 def test_holding_signal_workflow_reaches_both_market_shifts_and_all_daily_roles():
     market = [p for p in FILES if p.name.startswith("market-")]
-    daily = [p for p in FILES if p.name.startswith("maya-daily-")]
-    daily.append(ROOT / "docs" / "GPT_DAILY_DRAFT_PROMPT.md")
-    for path in market + daily:
-        prompt = path.read_text(encoding="utf-8")
+    prompts = {path.name: path.read_text(encoding="utf-8") for path in market}
+    prompts |= {name: instructions(name) for name in DAILY} | {"ChatGPT": chatgpt_instructions()}
+    for name, prompt in prompts.items():
         for signal in ("利空不跌", "利多不漲", "次一交易日", "相對大盤", "箱型", "爆量", "第三個交易日", "研究報告"):
-            assert signal in prompt, (path.name, signal)
+            assert signal in prompt, (name, signal)
     for path in market:
         prompt = path.read_text(encoding="utf-8")
         assert prompt.index("利空不跌") < prompt.index("## 4. 儲存")
@@ -191,8 +213,7 @@ def test_taiwan_streaks_name_reachable_benchmark_data_and_roll_breaks():
 def test_daily_reading_prompts_want_cause_and_effect_not_not_yet_obtained():
     """2026-12-01: every reading said 'the conference is today, content not yet obtained'. Past events get cause and
     effect; future ones one line; the 'not yet obtained' phrasing is banned and the reviewer rejects it."""
-    for name in ("maya-daily-review.md", "maya-daily-fallback.md"):
-        text = (ROOT / "routines" / name).read_text(encoding="utf-8")
+    for text in [*map(instructions, DAILY), chatgpt_instructions()]:
         assert "要講因果" in text and "一句話提醒" in text
         assert "內容尚未取得」，並說明" not in text  # the old instruction to write it
         assert "禁止**在稿中寫「內容尚未取得」" in text
@@ -207,6 +228,49 @@ def test_the_rewrite_reuses_the_rejected_gpt_draft_and_the_reviewer_says_which_p
     assert "免檢" in fallback  # reused sentences are still fully re-checked
     review = (ROOT / "routines" / "maya-daily-review.md").read_text(encoding="utf-8")
     assert "可保留：第幾段" in review and "需修改：第幾段" in review
+
+
+def test_the_daily_reading_has_one_rule_set_instead_of_patches_that_overrule_each_other():
+    """2026-12-25: three prompts had grown dated sections "overriding the text above"; writer, reviewer and ChatGPT each
+    followed a different mix, and ChatGPT's hand-pasted copy never got the later ones."""
+    for name in DAILY:
+        assert DAILY_GUIDE in (ROOT / "routines" / name).read_text(encoding="utf-8"), name
+    for text in [*map(instructions, DAILY), chatgpt_prompt()]:
+        assert "優先於上" not in text and "與上文不衝突" not in text
+        assert not re.search(r"^【20\d\d-", text, re.M)
+
+
+def test_the_chatgpt_prompt_names_what_its_drafts_were_rejected_for():
+    """The ten reasons of 12-20 to 12-24, in the pasted text itself: they still work when the rules cannot be fetched."""
+    prompt = chatgpt_prompt()
+    for rule in ("每段最多兩個數字", "## 總經", "## 個股", "## 結語", "淨流動性", "instruments", "海外持股", "相對大盤", "有沒有爆量",
+                 "不唸 T 編號", "夜盤", "流水帳", "不要問候", "422", "全部改完", "不要暫停"):
+        assert rule in prompt, rule
+    assert len(prompt) <= 2600  # the length the form is known to accept
+
+
+def test_the_daily_rules_say_the_same_as_the_checks_on_the_server():
+    from maya_sawa.services import daily_maya_editorial, daily_maya_glossary, daily_maya_reading
+    from maya_sawa.services.daily_maya_speech import validate_spoken_transcript
+
+    guide = (ROOT / DAILY_GUIDE).read_text(encoding="utf-8")
+    assert daily_maya_reading.FAREWELL in guide and daily_maya_reading.FAREWELL in chatgpt_prompt()
+    for term in daily_maya_glossary.GLOSSARY:
+        assert term in guide, term
+    assert daily_maya_editorial.MAX_SPOKEN_DECIMALS == 3 and "帶小數的數字超過三個" in guide
+    assert daily_maya_reading.MIN_HEADINGS == 2 and "至少兩個單獨一行的 `## 小標`" in guide
+    assert daily_maya_reading.MAX_PARAGRAPH_LENGTH == 600 and "六百字內" in guide
+    # The model copies the examples, so the good ones have to pass what the server refuses and the recital has to fail.
+    good = [line[4:] for line in guide.splitlines() if line.startswith("- ✓ ")]
+    bad = [line[4:] for line in guide.splitlines() if line.startswith("- ✗ ")]
+    assert len(good) >= 4 and len(good) == len(bad)
+    for example in good:
+        validate_spoken_transcript(example)
+        assert daily_maya_editorial.number_recitals(example) == [], example
+        assert daily_maya_glossary.missing_explanations(example) == [], example
+    assert daily_maya_editorial.number_recitals(bad[0])
+
+
 def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
     guide = ROOT / "routines/guides/taiwan-stock-chips.md"
     rules = guide.read_text(encoding="utf-8")
@@ -233,9 +297,7 @@ def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
 
 def test_writer_reviewer_and_gpt_draft_share_one_division_of_work():
     """2026-12-24: top-down is Maya's, macro is Chin's, industries are Uiobbeci's; each paragraph belongs to one of them."""
-    texts = [(ROOT / path).read_text(encoding="utf-8") for path in
-             ("routines/maya-daily-fallback.md", "routines/maya-daily-review.md", "docs/GPT_DAILY_DRAFT_PROMPT.md")]
-    for text in texts:
+    for text in [*map(instructions, DAILY), chatgpt_prompt()]:
         assert "每一段只屬於一位研究員" in text and "speakers" in text
         assert "Maya 只念日文" not in text
 
