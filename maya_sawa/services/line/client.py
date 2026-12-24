@@ -27,17 +27,20 @@ def signed(secret: str, body: bytes, signature: str | None) -> bool:
 
 
 def _button(choice) -> dict:
-    """A plain word is sent back as a message; a (label, address) pair opens that address."""
+    """A plain word is sent back as a message; a (label, address) pair opens that address; a LINE action is used as it is."""
+    if isinstance(choice, dict):
+        return {"type": "action", "action": choice}
     if isinstance(choice, tuple):
         return {"type": "action", "action": {"type": "uri", "label": choice[0][:20], "uri": choice[1]}}
     return {"type": "action", "action": {"type": "message", "label": choice[:20], "text": choice}}
 
 
+def with_choices(message: dict, choices) -> dict:
+    return {**message, "quickReply": {"items": [_button(c) for c in choices]}} if choices else message
+
+
 def text_message(text: str, choices=()) -> dict:
-    message = {"type": "text", "text": text[:MAX_TEXT]}
-    if choices:
-        message["quickReply"] = {"items": [_button(c) for c in choices]}
-    return message
+    return with_choices({"type": "text", "text": text[:MAX_TEXT]}, choices)
 
 
 class LineClient:
@@ -65,9 +68,18 @@ class LineClient:
         """Free of charge: replies do not count towards the monthly messages."""
         self._call("POST", "/message/reply", json={"replyToken": reply_token, "messages": [message]})
 
-    def broadcast(self, message: dict, retry_key: str) -> None:
-        """To every friend; costs one message per friend. The same retry key is accepted once (409 = it already went out)."""
-        self._call("POST", "/message/broadcast", json={"messages": [message]}, headers={"X-Line-Retry-Key": retry_key})
+    def broadcast(self, messages: list[dict], retry_key: str) -> None:
+        """To every friend; costs one message per friend, however many of the up to five objects it has (LINE counts requests).
+        The same retry key is accepted once (409 = it already went out)."""
+        self._call("POST", "/message/broadcast", json={"messages": messages}, headers={"X-Line-Retry-Key": retry_key})
+
+    def problem(self, messages: list[dict]) -> str | None:
+        """What LINE would refuse about these messages; None when they are fine. Nothing is sent and nothing is counted."""
+        try:
+            self._call("POST", "/message/validate/broadcast", json={"messages": messages})
+        except LineRefused as exc:
+            return str(exc)
+        return None
 
     def remaining(self) -> int | None:
         """Messages left this month; None without a limit."""

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 
 from ..core.auth.keycloak import require_manage_users_request
-from ..services.line import digest, runner
+from ..services.line import digest, invite, runner
 from ..services.line.client import LineClient, LineRefused, LineUnknown, signed
 
 router = APIRouter(prefix="/line", tags=["LINE"])
@@ -36,13 +36,19 @@ def _status() -> dict:
     sent = set(json.loads(state.get(runner.SENT_COMPARISONS) or "[]"))
     preview = digest.build(digest.pick_stocks(material["stocks"], now), digest.pick_comparison(material["comparisons"], sent, now),
                            material["macro"], now.astimezone(runner.TAIPEI))
-    found = {"configured": bool(keys), "lastWeek": state.get(runner.WEEK_KEY), "preview": preview}
+    today = runner.todays()
+    found = {"configured": bool(keys), "lastWeek": state.get(runner.WEEK_KEY), "lastDay": state.get(runner.DAY_KEY), "preview": preview,
+             "invitation": invite.message(today) if invite.enabled() and today and today["seconds"] else None}
     if keys:
         client = LineClient(keys[0])
         try:
-            account = client.info()
-            found |= {"basicId": account.get("basicId"), "name": account.get("displayName"), "remaining": client.remaining(),
-                      "webhook": client.webhook()}
+            account, local = client.info(), now.astimezone(runner.TAIPEI)
+            friends, left = runner.friends_of(client, local), client.remaining()
+            days = invite.plan(local.date(), friends, left) if invite.enabled() and friends is not None else (runner.SEND_WEEKDAY,)
+            if found["invitation"]:
+                found["invitationProblem"] = client.problem([found["invitation"]])
+            found |= {"basicId": account.get("basicId"), "name": account.get("displayName"), "friends": friends, "remaining": left,
+                      "sendingOn": ["一二三四五六日"[day] for day in days], "webhook": client.webhook()}
         except (LineRefused, LineUnknown) as exc:
             found["error"] = str(exc)
     return found

@@ -10,14 +10,17 @@ from ..social.post_text import READER, build_post
 TAIPEI = ZoneInfo("Asia/Taipei")
 # LINE's own "Share with" screen: the reader picks friends or groups and LINE sends them this account's card. Phones only.
 SHARE_URL = "https://line.me/R/nv/recommendOA/%40432zqufw"
-CHOICES = ("總經", "2330", "怎麼用", ("分享給好友", SHARE_URL))
+CHOICES = ("今日精讀", "總經", "2330", "怎麼用", ("分享給好友", SHARE_URL))
 HELP = ("你好，我是 Birch 的自動回覆。\n\n"
         "・傳股票代號或名稱（例：2330、台積電、AVGO）：回你最新的分析結論\n"
         "・傳「總經」：回你目前的總體經濟重點\n"
-        "・每週六早上會發一則精選，不會天天打擾\n\n"
+        "・傳「今日精讀」：回你最新一場分享會的邀請函\n"
+        "・每週最多三則：週一、週三的分享會邀請函，週六再加一週精選\n\n"
         "全部內容在 https://tymultiverse.cc/")
 WELCOME = "謝謝你加入！\n\n" + HELP
 MACRO_WORDS = {"總經", "總體", "總體經濟", "大盤", "macro"}
+INVITE_WORDS = {"今日精讀", "每日精讀", "市場精讀", "精讀", "分享會", "邀請函", "邀請", "今天"}
+NO_INVITATION = "最新一場還沒準備好。每天的精讀都在這裡：https://tymultiverse.cc/tools/reading/"
 HELP_WORDS = {"怎麼用", "help", "說明", "選單", "你好", "嗨", "hi", "hello"}
 
 
@@ -57,18 +60,16 @@ def analysis_reply(source: dict) -> str:
     return f"{text}\n\n更新日期：{day:%Y-%m-%d}\n完整內容：{link}\n以上是研究整理，不是投資建議。"
 
 
-def answer(text: str, names, read) -> str:
-    """`names()` gives code -> company name, `read(kind, code)` the current public analysis or None."""
+def answer(text: str, names, read) -> tuple[str, tuple[str, str] | None]:
+    """The reply, and what it was about as (kind, target) for the feedback buttons; None when there is nothing to judge.
+    `names()` gives code -> company name, `read(kind, code)` the current public analysis or None."""
     asked = normal(text)
     if asked.lower() in HELP_WORDS:
-        return HELP
-    if asked.lower() in MACRO_WORDS:
-        source = read("macro", "US")
-        return analysis_reply(source) if source else HELP
-    code = find_code(asked, names())
-    source = read("stock", code) if code else None
+        return HELP, None
+    kind, code = ("macro", "US") if asked.lower() in MACRO_WORDS else ("stock", find_code(asked, names()))
+    source = read(kind, code) if code else None
     if source:
-        return analysis_reply(source)
-    if unknown_code(asked):
-        return f"目前還沒有「{asked[:12]}」的分析。\n已經有的個股在這裡：https://tymultiverse.cc/stocks/"
-    return HELP
+        return analysis_reply(source), (kind, f"{code}@{source['revision']}")
+    if unknown_code(asked) and kind == "stock":
+        return f"目前還沒有「{asked[:12]}」的分析。\n已經有的個股在這裡：https://tymultiverse.cc/stocks/", None
+    return HELP, None

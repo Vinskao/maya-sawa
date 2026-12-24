@@ -1,19 +1,22 @@
-"""Weekly digest loop and webhook work. Off until LINE_CHANNEL_ACCESS_TOKEN and LINE_CHANNEL_SECRET are both set."""
+"""The loop that sends the weekly digest and the invitations to the daily reading, and the webhook work.
+Off until LINE_CHANNEL_ACCESS_TOKEN and LINE_CHANNEL_SECRET are both set."""
 import asyncio
 import json
 import logging
 import os
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import digest, menu, replies
-from .client import LineClient, LineRefused, LineUnknown, text_message
+from . import digest, invite, menu, replies
+from .client import LineClient, LineRefused, LineUnknown, text_message, with_choices
 
 logger = logging.getLogger(__name__)
 TAIPEI = ZoneInfo("Asia/Taipei")
 SEND_WEEKDAY, SEND_FROM, SEND_UNTIL = 5, 10, 18   # Saturday, Taiwan hours: after the U.S. week has closed
+WAIT_UNTIL = time(11, 30)   # the reading is approved a little after ten; without one the digest goes out alone
 CHECK_SECONDS = 600
+DAY_KEY = "line:day"
 WEEK_KEY, SENT_COMPARISONS, WEBHOOK_KEY, WEBHOOK_ALERT = "line:week", "line:comparisons", "line:webhook", "line:webhook_off"
 MENU_KEY = "line:menu"
 WEBHOOK_URL = os.getenv("LINE_WEBHOOK_URL", "https://tymultiverse.cc/maya-sawa/line/webhook")
@@ -29,42 +32,71 @@ def week_of(now: datetime) -> str:
     return f"{year}-W{week:02d}"
 
 
-def due(now: datetime, last_week: str | None) -> bool:
+def friends_of(client, local: datetime) -> int | None:
+    """LINE needs about a day to count, so an earlier day answers while yesterday's figure is not ready."""
+    for back in (1, 2, 3):
+        found = client.friends(f"{local - timedelta(days=back):%Y%m%d}")
+        if found is not None:
+            return found
+    return None
+
+
+def run_day(state, client, load, invited, now: datetime, notify) -> str:
+    """At most one broadcast a day: the invitation to today's reading, on Saturday together with the weekly digest because
+    one request costs one message per friend. `load()` returns the digest's material, `invited()` today's invitation or None."""
     local = now.astimezone(TAIPEI)
-    return local.weekday() == SEND_WEEKDAY and SEND_FROM <= local.hour < SEND_UNTIL and last_week != week_of(now)
-
-
-def run_week(state, client, load, now: datetime, notify) -> str:
-    """Send this week's digest at most once. `load()` returns the material; returns what happened."""
-    if not due(now, state.get(WEEK_KEY)):
+    saturday = local.weekday() == SEND_WEEKDAY
+    key, mark = (WEEK_KEY, week_of(now)) if saturday else (DAY_KEY, local.date().isoformat())
+    wanted = saturday or (invite.enabled() and local.weekday() in invite.PLANS[0])
+    if not wanted or not SEND_FROM <= local.hour < SEND_UNTIL or state.get(key) == mark:
         return "not due"
-    week, local = week_of(now), now.astimezone(TAIPEI)
-    sent = set(json.loads(state.get(SENT_COMPARISONS) or "[]"))
-    material = load()
-    comparison = digest.pick_comparison(material["comparisons"], sent, now)
-    text = digest.build(digest.pick_stocks(material["stocks"], now), comparison, material["macro"], local)
-    if text is None:
-        state.set(WEEK_KEY, week)
+    invitation = invited() if invite.enabled() else None
+    if not (invitation and invitation["seconds"]):
+        invitation = None
+        if not saturday or (invite.enabled() and local.time() < WAIT_UNTIL):
+            return "waiting for the reading"
+    messages, comparison, text = [invite.message(invitation)] if invitation else [], None, None
+    if saturday:
+        sent, material = set(json.loads(state.get(SENT_COMPARISONS) or "[]")), load()
+        comparison = digest.pick_comparison(material["comparisons"], sent, now)
+        text = digest.build(digest.pick_stocks(material["stocks"], now), comparison, material["macro"], local)
+        messages += [text_message(text)] if text else []
+    if not messages:
+        state.set(key, mark)
         return "nothing new"
     try:
-        friends, left = client.friends(f"{local - timedelta(days=1):%Y%m%d}"), client.remaining()
-        if friends is not None and left is not None and friends > left:
-            state.set(WEEK_KEY, week)
+        friends, left = friends_of(client, local), client.remaining()
+        if not saturday:
+            if friends is None:
+                return "friends unknown"   # asked again in ten minutes; the allowance is not spent on a guess
+            if local.weekday() not in invite.plan(local.date(), friends, left):
+                state.set(key, mark)
+                return "kept for Saturday"
+        elif friends is not None and left is not None and friends > left:
+            state.set(key, mark)
             notify("LINE 這週沒有發", f"好友 {friends} 人，本月免費則數只剩 {left} 則，發一篇會超過。下個月會自動恢復；要每週都發就得升級 LINE 方案。")
             return "over quota"
-        # The key is the same for the whole week, so a repeat after a lost answer or a restart cannot reach friends twice.
-        client.broadcast(text_message(text), str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://tymultiverse.cc/line/{week}")))
+        wrong = client.problem(messages[:1]) if invitation else None
+        if wrong:
+            notify("LINE 邀請函的格式被拒絕", wrong + ("\n這次只發每週精選。" if text else ""))
+            messages, invitation = messages[1:], None
+            if not messages:
+                state.set(key, mark)
+                return "refused"
+        # The key stays the same for the whole day, so a repeat after a lost answer or a restart cannot reach friends twice.
+        client.broadcast(messages, str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://tymultiverse.cc/line/{mark}")))
     except LineUnknown as exc:
-        logger.warning("LINE digest: %s; trying again", exc)
+        logger.warning("LINE broadcast: %s; trying again", exc)
         return "try again"
     except LineRefused as exc:
-        state.set(WEEK_KEY, week)
-        notify("LINE 這週沒有發出", f"LINE 拒絕了這篇訊息：{exc}")
+        state.set(key, mark)
+        notify("LINE 這則沒有發出", f"LINE 拒絕了這則訊息：{exc}")
         return "refused"
-    state.set(WEEK_KEY, week)
+    state.set(key, mark)
     if comparison:
         state.set(SENT_COMPARISONS, json.dumps(sorted(sent | {comparison["id"]})))
-    notify("LINE 每週精選已發出", text, "update")
+    told = [f"分享會邀請函：{invitation['title']}"] if invitation else []
+    notify("LINE 每週精選已發出" if text else "LINE 邀請函已發出", "\n\n".join(told + ([text] if text else [])), "update")
     return "sent"
 
 
@@ -145,22 +177,76 @@ def load() -> dict:
     return {"stocks": stocks, "comparisons": comparisons, "macro": market_ai_analysis_db.read("macro", "US")["analysis"]}
 
 
+def todays() -> dict | None:
+    """Today's invitation with its picture already drawn: a broadcast must not show an empty frame, nor stop the digest."""
+    from .. import invitation
+    from ..social import invitation_promo
+    try:
+        found = invitation.read()
+        if found and found["seconds"]:
+            invitation_promo.render(found, "line")
+        return found
+    except Exception:
+        logger.exception("Today's invitation is not usable")
+        return None
+
+
+def invited() -> dict | None:
+    from .. import invitation
+    return invitation.latest()
+
+
+def keep_feedback(visitor: str, channel: str, kind: str, target: str, answer: str, reason: str | None) -> None:
+    from ...databases.feedback_db import feedback_db
+    feedback_db.record(visitor, channel, kind, target, answer, reason)
+
+
+def _judged(tap, person: str) -> dict:
+    """Keep what a button said. The person becomes a one-way code made for this one thing (docs/FEEDBACK.md)."""
+    from ...databases.feedback_db import pseudonym
+    kind, target, answer, reason = tap
+    try:
+        keep_feedback(pseudonym(os.getenv("LINE_CHANNEL_SECRET", ""), person, f"{kind}:{target}"), "line", kind, target, answer, reason)
+    except Exception:
+        logger.exception("LINE feedback could not be stored")
+        return text_message("剛剛沒有存到，麻煩再按一次。", invite.answers(kind, target))
+    if reason:
+        return text_message("記下來了，謝謝你！", replies.CHOICES)
+    if answer == "useful":
+        return text_message("謝謝，收到了！", replies.CHOICES)
+    return text_message("謝謝告訴我們。哪裡不夠好？按一個就好，不按也沒關係。", invite.reasons(kind, target, answer))
+
+
+def _reply_to(event: dict) -> dict | None:
+    kind, message = event.get("type"), event.get("message") or {}
+    if kind == "follow":
+        return text_message(replies.WELCOME, replies.CHOICES)
+    if kind == "postback":
+        tap = invite.read_tap((event.get("postback") or {}).get("data", ""))
+        return _judged(tap, event["source"].get("userId") or event["replyToken"]) if tap else None
+    if kind != "message" or message.get("type") != "text":
+        return None
+    asked = message.get("text", "")
+    if replies.normal(asked) in replies.INVITE_WORDS:
+        found = invited()
+        return with_choices(invite.message(found), replies.CHOICES) if found else text_message(replies.NO_INVITATION, replies.CHOICES)
+    text, about = replies.answer(asked, names, read)
+    return text_message(text, (*invite.answers(*about), *replies.CHOICES) if about else replies.CHOICES)
+
+
 def handle(events: list[dict], client=None) -> int:
-    """Answer text messages and new friends. Nothing about the sender is stored or logged."""
+    """Answer text messages, buttons and new friends. Nothing about the sender is stored or logged; feedback keeps only a code."""
     client = client or LineClient(credentials()[0])
     answered = 0
     for event in events:
-        token, message = event.get("replyToken"), event.get("message") or {}
+        token = event.get("replyToken")
         if not token or event.get("mode") == "standby" or (event.get("source") or {}).get("type") != "user":
             continue
         try:
-            if event.get("type") == "follow":
-                text = replies.WELCOME
-            elif event.get("type") == "message" and message.get("type") == "text":
-                text = replies.answer(message.get("text", ""), names, read)
-            else:
+            message = _reply_to(event)
+            if message is None:
                 continue
-            client.reply(token, text_message(text, replies.CHOICES))
+            client.reply(token, message)
             answered += 1
         except (LineRefused, LineUnknown) as exc:
             logger.warning("LINE reply not delivered: %s", exc)
@@ -179,7 +265,7 @@ def check() -> str:
         show_menu(state, client)
     except (LineRefused, LineUnknown) as exc:
         logger.warning("LINE menu not set: %s", exc)
-    return run_week(state, client, load, datetime.now(timezone.utc), _notify)
+    return run_day(state, client, load, todays, datetime.now(timezone.utc), _notify)
 
 
 async def loop() -> None:
@@ -189,8 +275,8 @@ async def loop() -> None:
     while True:
         try:
             result = await asyncio.to_thread(check)
-            if result != "not due":
-                logger.warning("LINE digest: %s", result)
+            if result not in ("not due", "waiting for the reading"):
+                logger.warning("LINE broadcast: %s", result)
         except Exception:
-            logger.exception("LINE digest failed")
+            logger.exception("LINE broadcast failed")
         await asyncio.sleep(CHECK_SECONDS)

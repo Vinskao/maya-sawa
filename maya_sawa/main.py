@@ -77,6 +77,7 @@ from .services.social import runner as social_runner
 from .services.share_card_sources import loop as share_card_loop
 from .api.share_cards import router as share_cards_router
 from .api.invitations import router as invitations_router
+from .api.feedback import router as feedback_router
 from .services.social_publish_queue import start_monitor as start_publishing_monitor, stop_monitor as stop_publishing_monitor
 from .api.runpod import router as runpod_router
 from .api.research_pipeline import router as research_pipeline_router
@@ -581,6 +582,7 @@ app.include_router(research_mcp_router)
 app.include_router(member_assets_router)
 app.include_router(share_cards_router)
 app.include_router(invitations_router)
+app.include_router(feedback_router)
 app.include_router(social_publishing_router)
 app.include_router(line_router)
 

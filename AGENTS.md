@@ -6,6 +6,10 @@ LinkedIn 職缺收信、核准及投遞：[流程與開發方法](docs/LINKEDIN_
 
 台股漲多通知（全市場漲 5% 以上且成交 5 億以上，合併通知後盯短線）：[規則與測試](docs/TW_WATCH.md)。
 
+每日精讀的分享會邀請函（圖片、API、推廣系列、哪幾天發 LINE）：[docs/INVITATIONS.md](docs/INVITATIONS.md)。
+
+回饋系統（看完、聽完自動出現按鈕，全部進資料庫，皇宮看收件）：[docs/FEEDBACK.md](docs/FEEDBACK.md)。
+
 會員自己的資產（輸入、貼上、AI 提案、隱私規則）：[docs/MEMBER_ASSETS.md](docs/MEMBER_ASSETS.md)。
 
 唯讀市場研究 MCP：[端點、權限與驗收](docs/RESEARCH_MCP.md)。

@@ -6,6 +6,7 @@ The look is the owner's reference of 2026-12-25, a partner seminar: studio portr
 background. Portraits are business wear, cropped from the head to the chest, and only of the people who speak that day.
 """
 import io
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -14,15 +15,13 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from ..invitation import CLOSING, FIELDS, TAIPEI, clock, day_name, length
+from ..invitation import CLOSING, FIELDS, NAME, NOTE, TAIPEI, clock, day_name, length
 from .card import _font, fit_lines, fit_size
 
 SERIES = "invite"
 HOURS = range(10, 18)   # the reading is approved a little after 10:00; in the evening "today" is nearly over
 MAX_TEXT = 300          # with the address and the note it stays under Threads' 500
-NAME = "市場精讀分享會"
 LAB = "TY 市場研究室"
-NOTE = "講者是 AI 研究員，聲音為合成語音；內容由公開資料整理，非投資建議。"
 COUNT = {1: "一", 2: "兩", 3: "三"}
 PORTRAITS = Path(__file__).resolve().parent / "speakers"
 SIZES = {"post": (1080, 1350), "preview": (1200, 630), "line": (1024, 676)}
@@ -241,6 +240,12 @@ def _line(page, item):
 
 
 def render(item, kind: str) -> bytes:
+    """Drawn once and kept: after a LINE message every friend's phone asks for the same picture within a minute."""
+    return _drawn(json.dumps({key: item[key] for key in ("day", "title", "speakers", "programme", "seconds")}, sort_keys=True), kind)
+
+
+@lru_cache(maxsize=8)
+def _drawn(item: str, kind: str) -> bytes:
     page = _Page(kind)
-    {"post": _post, "preview": _preview, "line": _line}[kind](page, item)
+    {"post": _post, "preview": _preview, "line": _line}[kind](page, json.loads(item))
     return page.png()

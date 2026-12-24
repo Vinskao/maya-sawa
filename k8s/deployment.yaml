@@ -310,6 +310,12 @@ spec:
         # One data card a day in the evening (docs/SHARE_CARDS.md). Off until the owner has seen the texts and pictures.
         - name: SHARE_CARD_PROMOTION_ENABLED
           value: "false"
+        # The invitation to today's reading on Facebook, Instagram, Threads and LinkedIn (docs/INVITATIONS.md). Off until the owner has seen it.
+        - name: INVITATION_PROMOTION_ENABLED
+          value: "false"
+        # The same invitation on LINE: at most Monday, Wednesday and Saturday, inside the free messages (docs/LINE_OFFICIAL_ACCOUNT.md).
+        - name: LINE_INVITATION_ENABLED
+          value: "true"
         - name: SOCIAL_PUBLISH_ENABLED
           valueFrom:
             secretKeyRef:

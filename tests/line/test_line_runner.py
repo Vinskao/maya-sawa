@@ -7,7 +7,7 @@ import pytest
 from maya_sawa.services.line import runner
 from maya_sawa.services.line.client import LineClient, LineRefused, LineUnknown
 
-SATURDAY = datetime(2030, 6, 8, 2, 30, tzinfo=timezone.utc)
+SATURDAY = datetime(2030, 6, 8, 3, 45, tzinfo=timezone.utc)   # 11:45: the digest no longer waits for the day's reading
 
 
 class State(dict):
@@ -22,8 +22,8 @@ class Line:
     def friends(self, day): return self._friends
     def remaining(self): return self._left
 
-    def broadcast(self, message, key):
-        self.sent.append((message["text"], key))
+    def broadcast(self, messages, key):
+        self.sent.append((messages[0]["text"], key))
         if self.error:
             raise self.error
 
@@ -34,12 +34,12 @@ def load():
 
 
 def run(state, line, now=SATURDAY, notes=None):
-    return runner.run_week(state, line, load, now, lambda *note: (notes if notes is not None else []).append(note))
+    return runner.run_day(state, line, load, lambda: None, now, lambda *note: (notes if notes is not None else []).append(note))
 
 
 def test_once_on_saturday_and_never_again_that_week():
     state, line, notes = State(), Line(), []
-    assert run(state, line, SATURDAY - timedelta(hours=1)) == run(state, line, SATURDAY - timedelta(days=1)) == "not due"
+    assert run(state, line, SATURDAY - timedelta(hours=2)) == run(state, line, SATURDAY - timedelta(days=1)) == "not due"
     assert run(state, line, notes=notes) == "sent" and run(state, line) == "not due"
     assert len(line.sent) == 1 and "兩家的差異" in line.sent[0][0] and notes[0][2] == "update"
     assert run(state, line, SATURDAY + timedelta(days=7)) == "nothing new"   # MEMORY was already sent
@@ -79,7 +79,7 @@ def test_the_client_counts_what_is_left_and_never_shows_the_token():
         return httpx.Response(401, json={"message": "Authentication failed"})
     client = LineClient("TOKEN-1", httpx.Client(transport=httpx.MockTransport(line)))
     assert client.remaining() == 50 and client.friends("20300607") == 26
-    client.broadcast({"type": "text", "text": "x"}, "key-1")   # 409: it went out the first time
+    client.broadcast([{"type": "text", "text": "x"}], "key-1")   # 409: it went out the first time
     assert seen[-1].headers["X-Line-Retry-Key"] == "key-1"
     with pytest.raises(LineRefused) as refused:
         client.info()

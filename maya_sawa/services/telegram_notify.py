@@ -29,7 +29,7 @@ QUIET_HOURS = range(0, 7)  # Taipei hours in which nothing rings
 HEADERS = {"action": ("🔴", "要你處理"), "move": ("📈", "市場即時"), "read": ("📰", "定時閱讀"), "log": ("🗂", "工作回報")}
 SAME_AS = {"move_quiet": "move", "digest": "log"}
 _ASKS = re.compile(r"待你|需要你")
-_WORK = re.compile(r"^(每週維護|年報主張萃取|市場報告｜|AI 機會池|同業比較$|LINE 每週精選)|有人回覆$")
+_WORK = re.compile(r"^(每週維護|年報主張萃取|市場報告｜|AI 機會池|同業比較$|LINE 每週精選|LINE 邀請函)|有人回覆$")
 _SECRET = re.compile(r"\d{6,}:[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_.-]+")
 
 

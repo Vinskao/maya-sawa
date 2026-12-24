@@ -14,6 +14,7 @@ flowchart TD
   V[(近 90 天訪客<br/>tool_open)] --> K
   Q[(同業比較的結論<br/>market_ai_analysis: peer)] -->|台北 8–12 點，一天一組| M[comparison_promo.pick] --> O
   S[(資料卡快照<br/>maya_sawa_share_card)] -->|台北 18–22 點，一天一張| N[card_promo.pick] --> O
+  G[(當天的精讀與錄音)] -->|台北 10–18 點，一天一篇| Y[invitation_promo.pick] --> O
   K --> O[(outbox<br/>service:服務.角度:輪次)]
   O --> T[Threads] & F[Facebook] & I[Instagram] & L[LinkedIn]
   T & F & I & L -->|連結帶 utm| E[獨立入口]
@@ -74,6 +75,11 @@ flowchart TD
 - 還沒真的發過。第一次發出後要到四個平台各看一次，並用 `tests/social/test_social_video.py` 補上真實回應。
 - 後端要比前端先上線：不認得 `video` 的舊版會把它當圖片貼文。
 
+## 分享會邀請函系列
+
+2026-12-25 使用者指示：每日精讀包裝成研討會邀請函。錄音做好後（台北 10–18 點）一天一篇，只發當天的，連到 `/tools/reading/<日期>`；過了當天就算排進去也不再送。
+內容、圖片與 LINE 的發送日見 [INVITATIONS.md](INVITATIONS.md)。
+
 ## 開關與設定
 
 | 名稱 | 說明 |
@@ -81,6 +87,7 @@ flowchart TD
 | `SERVICE_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會挑新貼文。關掉後，已排入的也不再送。使用者看過 21 則文字後，2026-12-24 同意開啟 |
 | `SERVICE_PROMOTION_VIDEO_ENABLED` | `k8s/deployment.yaml`，`true` 才會發有影片的服務。關著時那個服務不排，其他服務照發；已排入還沒送的也不再送 |
 | `SHARE_CARD_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會發資料卡。關著的時候，資料卡照樣每天做、可以分享，只是不自動發 |
+| `INVITATION_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會發分享會邀請函。使用者看過文字與圖片後才開 |
 | `SOCIAL_PUBLISH_ENABLED` | 整個發文系統的總開關（Jenkins） |
 | `SERVICE_PROMOTION_SITE` | 測試用，預設正式站 |
 
