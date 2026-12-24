@@ -13,6 +13,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 from .daily_maya_reading import reading_blocks
+from .feedback_links import WORDS, address
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,8 @@ def daily_message(brief, email, token, *, sender, site, links):
     body = '\n\n'.join(text for _, text in reading_blocks(reading)) if reading else brief['content'].strip()
     message = _message(email, f"{title}｜{brief['day']} 每日市場精讀", '\n'.join([
         title, brief['day'], '', body, '',
+        '這一篇對你有幫助嗎？按一下就好',
+        *[f"{word}：{address('email', 'reading', brief['day'], answer, site)}" for answer, word in WORDS.items()], '',
         '收聽與追蹤', f'網站與語音：{site}/learn/',
         *[f"{link['label']}：{link['href']}" for link in links], '',
         DISCLAIMER, f'取消訂閱：{unsubscribe}',

@@ -3,11 +3,13 @@ reader: what happened, why it matters, what to watch) after the 【結論】 lin
 conclusion and highlight lines, never the price/chip data dump below them. Text without a 【結論】 line is posted verbatim."""
 import re
 
+from ..feedback_links import address
 from .card import company_name
 
 SITE = 'tymultiverse.cc'
 SITE_LINE = '更多請至我的網站：https://tymultiverse.cc/'
 MACRO_TITLE = '總經評論'
+ASKED_IN = ('threads', 'facebook', 'linkedin')  # a link in an Instagram caption cannot be pressed; LINE has buttons
 LIMITS = {'threads': 500, 'instagram': 2200, 'facebook': None, 'linkedin': 3000, 'line': 900}
 BOUNDARIES = '\n。！？；'
 READER = re.compile(r'【給讀者】[ \t]*(.*?)(?=\n[ \t]*\n|\n【|\Z)', re.S)
@@ -69,6 +71,10 @@ def build_post(source, platform):
     trimmed = reader_text(source['content']) != source['content'].strip() or (source['productType'] == 'macro' and READER.search(source['content']))
     if trimmed and SITE not in text:
         text = f'{text}\n\n{SITE_LINE}'
+        if platform in ASKED_IN:
+            asked = f"{text}\n這篇有幫助嗎？按一下：{address(platform, source['productType'], source['code'] + '.' + str(source['revision']))}"
+            if LIMITS[platform] is None or len(asked) <= LIMITS[platform]:   # no word of the analysis is cut for it
+                return asked
     return _fit(text, LIMITS[platform])
 
 

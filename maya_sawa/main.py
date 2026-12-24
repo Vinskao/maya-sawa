@@ -406,6 +406,11 @@ async def _social_metrics_loop():
             await asyncio.to_thread(service_promo.refresh_now, SocialOutbox(market_dashboard_db.engine))
         except Exception:
             logger.exception("Reactions to the service posts were not read")
+        try:
+            from .services.social import likes
+            await asyncio.to_thread(likes.refresh_now, SocialOutbox(market_dashboard_db.engine))
+        except Exception:
+            logger.exception("Likes were not read into the feedback")
         await asyncio.sleep(6 * 3600)
 
 

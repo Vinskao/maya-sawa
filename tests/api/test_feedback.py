@@ -146,6 +146,16 @@ def test_the_dashboard_is_for_the_palais_and_lists_every_channel_even_without_da
     assert next(row for row in found["channels"] if row["channel"] == "podcast")["lastAt"] is None
 
 
+def test_the_dashboard_tells_no_likes_yet_from_likes_that_cannot_be_read(web, monkeypatch):
+    client, allowed = web
+    allowed["owner"] = True
+    monkeypatch.setattr(api, "_reads", lambda: {"threads": {"ok": True, "posts": 12, "at": "x", "why": None}, "facebook": {"ok": False, "posts": 0, "at": "x", "why": "permission"}})
+    reads = {row["channel"]: row["read"] for row in client.get("/market/admin/feedback").json()["channels"]}
+    assert reads["threads"]["ok"] is True and reads["facebook"]["why"] == "permission" and reads["podcast"] is None
+    monkeypatch.setattr(api, "_reads", lambda: 1 / 0)
+    assert client.get("/market/admin/feedback").status_code == 200, "without that note the numbers are still shown"
+
+
 def test_the_words_are_the_same_as_on_the_website():
     """Written down again in the frontend's src/scripts/feedback/feedback.ts; a word that is missing here would be refused."""
     from maya_sawa.databases import feedback_db as words

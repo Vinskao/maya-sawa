@@ -10,6 +10,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from .daily_maya_reading import reading_blocks
+from .feedback_links import address
 
 ITUNES_NS = 'http://www.itunes.com/dtds/podcast-1.0.dtd'
 DC_NS = 'http://purl.org/dc/elements/1.1/'
@@ -54,7 +55,10 @@ def _show_notes(episode, disclaimer, stock_names=None):
         paragraphs = ''.join('<p>' + escape(part.strip()) + '</p>' for part in episode['content'].split('\n') if part.strip())
     sources = ''.join('<li>' + escape(line) + '</li>' for line in describe_sources(episode['sources'], stock_names))
     source_heading = '出典' if episode.get('language') == 'ja-JP' else '來源'
-    return paragraphs + f'<p>{source_heading}：</p><ul>' + sources + '</ul><p>' + escape(disclaimer) + '</p>'
+    # The page behind the link speaks Chinese and English, so the Japanese episodes do not ask.
+    ask = '' if episode.get('language') == 'ja-JP' or not episode.get('day') else (
+        f'<p>這一集對你有幫助嗎？<a href="{address("podcast", "reading", episode["day"])}">按一下告訴我們</a></p>')
+    return paragraphs + ask + f'<p>{source_heading}：</p><ul>' + sources + '</ul><p>' + escape(disclaimer) + '</p>'
 
 
 def _item(episode, config, stock_names=None):

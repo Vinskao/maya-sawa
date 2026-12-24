@@ -288,13 +288,10 @@ def owner_view(outbox) -> dict:
     return summary(outbox, services, tool_visits(), datetime.now(timezone.utc), cards)
 
 
-def refresh_now(outbox) -> int:
-    """Every six hours, with the tokens the publisher already holds."""
-    from .. import telegram_notify
+def read_tokens(outbox) -> dict:
+    """What reading numbers needs, with the tokens the publisher already holds."""
     from . import meta
     from .runner import threads_token
-    if not plan(outbox):
-        return 0
     tokens = {"threads": threads_token(outbox)}
     page = os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
     if page:
@@ -302,4 +299,12 @@ def refresh_now(outbox) -> int:
             tokens["facebook"] = tokens["instagram"] = meta.discover_page(page).get("page_token") or page
         except PublishError:
             logger.warning("Facebook Page lookup failed; its reactions are not read this time")
-    return refresh_reactions(outbox, tokens, datetime.now(timezone.utc), lambda title, body: telegram_notify.send("update", title, body))
+    return tokens
+
+
+def refresh_now(outbox) -> int:
+    """Every six hours."""
+    from .. import telegram_notify
+    if not plan(outbox):
+        return 0
+    return refresh_reactions(outbox, read_tokens(outbox), datetime.now(timezone.utc), lambda title, body: telegram_notify.send("update", title, body))

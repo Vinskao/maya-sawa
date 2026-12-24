@@ -38,6 +38,14 @@ async def report_feedback(body: FeedbackReport):
     return {"recorded": recorded}
 
 
+def _reads() -> dict:
+    """How the last reading of likes went, by channel."""
+    from ..databases.market_dashboard_db import market_dashboard_db
+    from ..services.social import likes
+    from ..services.social.outbox import SocialOutbox
+    return likes.status(SocialOutbox(market_dashboard_db.engine))
+
+
 @router.get("/admin/feedback")
 async def feedback_view(days: int = Query(default=30, ge=1, le=365), _claims: dict = Depends(require_palais_reader)):
     try:
@@ -45,9 +53,15 @@ async def feedback_view(days: int = Query(default=30, ge=1, le=365), _claims: di
     except Exception as exc:
         logger.exception("Feedback read failed")
         raise HTTPException(status_code=503, detail="Feedback unavailable") from exc
+    try:
+        reads = await asyncio.to_thread(_reads)
+    except Exception:
+        logger.exception("How the likes were read is unknown")
+        reads = {}
     channels = []   # every channel has a line: one without data is what the dashboard is for
     for channel in CHANNELS:
         mine = [group for group in found["groups"] if group["channel"] == channel]
         channels.append({"channel": channel, "shown": sum(group["shown"] for group in mine), "answered": sum(group["answered"] for group in mine),
-                         "likes": sum(group["likes"] for group in mine), "lastAt": max((group["lastAt"] for group in mine if group["lastAt"]), default=None)})
+                         "likes": sum(group["likes"] for group in mine), "lastAt": max((group["lastAt"] for group in mine if group["lastAt"]), default=None),
+                         "read": reads.get(channel)})
     return {"days": days, "channels": channels, **found}

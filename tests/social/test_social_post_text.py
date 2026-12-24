@@ -64,7 +64,7 @@ def test_post_is_the_reader_section_not_the_data_dump():
         assert post.startswith('2330\n\n【結論】買（維持）')
         assert '先看下週的月營收' in post
         assert 'MA5' not in post and '外資 -1149' not in post and '營收 38,987' not in post
-        assert post.endswith(SITE_LINE)
+        assert SITE_LINE in post
 
 
 def test_without_a_reader_section_only_conclusion_and_highlight_lines_are_posted():
@@ -90,5 +90,6 @@ def test_macro_without_a_verdict_first_line_posts_only_the_reader_section():
     content = ('總經評論｜第 30 版｜新公布：金融環境指標轉寬鬆\n\n【給讀者】借錢成本沒有回頭，接下來看 12/15 的 PPI。\n\n'
                '結論：維持「中性」。需求端 230.42 億美元。\n\n─── 第 30 版增補（資料檢查 2026-12-15）───\nDGS10 4.86%')
     for platform in ('instagram', 'threads', 'facebook', 'linkedin'):
+        ask = '' if platform == 'instagram' else f'\n這篇有幫助嗎？按一下：https://tymultiverse.cc/feedback/{platform}/macro-US.4'
         assert build_post(source(content, 'macro', 'US'), platform) == (
-            f'總經評論\n\n借錢成本沒有回頭，接下來看 12/15 的 PPI。\n\n{SITE_LINE}')
+            f'總經評論\n\n借錢成本沒有回頭，接下來看 12/15 的 PPI。\n\n{SITE_LINE}{ask}')

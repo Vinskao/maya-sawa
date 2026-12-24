@@ -30,6 +30,8 @@ LINE is separate because it charges per friend reached: one weekly digest and au
   「總經評論｜所有個股分析共用」. Stock captions include the code and company name on the first line. Over the limit
   (Threads 500, Instagram 2,200, Facebook none) the front is kept, cut at a sentence or line end, and
   「更多請至我的網站：https://tymultiverse.cc/」 is appended unless the kept text already links the site.
+  On Threads, Facebook and LinkedIn a last line asks for one press of feedback, only when nothing has to be cut for it
+  ([FEEDBACK.md](FEEDBACK.md)).
 - **Image on every platform (2026-11-02):** every post carries the same summary card (1080×1350, black, as in the owner's
   reference image): ticker + name, `DATA AS OF`, verdict (e.g. 買（維持）), the three tags, the close, `tymultiverse.cc`.
   The fields are read from the analysis text by `card.parse_card` (`【結論】`/`結論：`, `資料截點：本站`, `M/D 收 X（±Y%）`);

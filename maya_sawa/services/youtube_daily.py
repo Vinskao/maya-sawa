@@ -19,6 +19,7 @@ import httpx
 from urllib.parse import quote
 
 from .daily_maya_cast import clip_set, parse_timeline
+from .feedback_links import address
 from .market_presenters import PRESENTERS
 
 logger = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ def metadata(row: dict) -> dict:
     reading = (row.get("reading") or row.get("content") or "").strip()
     summary = " ".join(reading.replace("#", " ").split())[:300]
     sources = [s for s in row.get("sources") or [] if s.startswith("http")][:8]
-    lines = [summary, "", f"文字版：{SITE}/work/daily-reading-{day}"]
+    lines = [summary, "", f"文字版：{SITE}/work/daily-reading-{day}", f"這一集對你有幫助嗎？按一下：{address('youtube', 'reading', day)}"]
     if sources:
         lines += ["", "資料來源："] + sources
     lines += ["", "以上為市場資訊整理，不構成投資建議。"]

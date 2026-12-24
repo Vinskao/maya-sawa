@@ -9,6 +9,7 @@ flowchart LR
     X[社群貼文、YouTube、Podcast、信件] -->|連到 /feedback/管道/項目| B
     B -->|POST /api/market/feedback| F[前端伺服器<br/>檢查格式]
     F -->|/market/internal/feedback<br/>X-Internal-Secret| D[(maya_sawa_feedback)]
+    K[Threads、Instagram 按讚數] -->|每 6 小時讀回| D
     L((LINE)) -->|按鈕 postback| H[/line/webhook/] --> D
     D --> A[/market/admin/feedback/]
     A --> C[皇宮：回饋收件]
@@ -35,12 +36,31 @@ flowchart LR
 
 一位訪客一天最多 80 列、全部一天最多 5,000 列，超過就不收。已經出現過的那一項，回答永遠收得到。
 
+## 每個管道怎麼收
+
+| 管道 | 做法 | 程式 |
+|---|---|---|
+| 網站 | 看完自動跳出 | 前端 `docs/FEEDBACK.md` |
+| LINE | 回覆與邀請函下面的按鈕 | `services/line/invite.py` |
+| Threads、Facebook、LinkedIn | 個股分析與總經貼文的最後一行連結 | `social/post_text.py` |
+| Threads、Instagram | 讀回最近 14 天貼文的讚（每 6 小時） | `social/likes.py` |
+| YouTube、Podcast | 說明欄、節目筆記的連結（日文集數不放） | `youtube_daily.py`、`podcast_feed.py` |
+| 每日信件 | 三個連結，按一下就存 | `brief_mailer.py` |
+
+- 連結由 `services/feedback_links.py` 產生：`https://tymultiverse.cc/feedback/<管道>/<種類>-<代號>`。
+- **不為了連結刪掉分析內容**：Threads 放不下時就不放連結。
+- 推廣貼文與文章貼文維持一篇一個連結，點進去看完網站會問。
+- Instagram 的說明文字連結不能點，所以只讀讚。
+- **Facebook 的讚目前讀不到**（2026-12-25 實測）：現有授權少一個讀取權限（`pages_read_user_content`），要重新授權才會有；皇宮會寫「讀不到」。LinkedIn 個人貼文的數字只開放給登記公司。
+
+`feedback:reads`（`maya_sawa_social_state`）記著每個管道上次讀讚的結果，讓皇宮分得出「讀得到，還沒有讚」和「讀不到」。
+
 ## 端點
 
 | 方法與路徑 | 誰能用 | 說明 |
 |---|---|---|
 | `POST /market/internal/feedback` | 前端伺服器（`X-Internal-Secret`） | `visitor`、`channel`、`kind`、`target`，可加 `answer`、`reason`。只收固定的字，其他回 422 |
-| `GET /market/admin/feedback?days=30` | 皇宮讀者 | 每個管道的出現、回答次數與最後一次時間；沒有資料的管道也列出來 |
+| `GET /market/admin/feedback?days=30` | 皇宮讀者 | 每個管道的出現、回答次數與最後一次時間；沒有資料的管道也列出來。`read` 是上次讀讚的結果（`ok`、讀了幾篇、讀不到的原因） |
 
 `kind = test` 是皇宮的測試按鈕：走完整條路進資料庫，但不算進任何數字，只顯示最後一次測試的時間。
 
@@ -50,4 +70,7 @@ flowchart LR
 2. 讚不等於「有幫助」，另外算一欄，不混進回答數。
 3. LINE 的代碼用 HMAC（channel secret＋內容＋使用者代號）算，存進去的東西沒有辦法倒推，也連不起兩則回饋。
 
-執行：`poetry run python -m pytest tests/api/test_feedback.py tests/line/test_line_invitation.py -q`
+4. 讀平台數字前先用正式授權唯讀試一次，不要照文件猜：Facebook 有 `pages_read_engagement` 仍被拒絕。
+5. 連結要等網站的落地頁上線後才放進貼文，不然會有人點到不存在的頁面。
+
+執行：`poetry run python -m pytest tests/api/test_feedback.py tests/line/test_line_invitation.py tests/social/test_feedback_ways.py -q`

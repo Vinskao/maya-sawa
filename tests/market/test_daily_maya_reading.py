@@ -117,3 +117,7 @@ def test_podcast_show_notes_use_the_reading_version_when_there_is_one():
         rss = build_podcast_rss([episode], load_podcast_config())
     assert '總經：淨流動性轉寬' in rss and '年增 12.5%' in rss and '## ' not in rss
     assert '百分之十二點五' not in rss
+    assert 'https://tymultiverse.cc/feedback/podcast/reading-2026-11-03' in rss, 'one press of feedback in the show notes'
+    from maya_sawa.api.podcast import load_podcast_config
+    japanese = build_podcast_rss([{**episode, 'language': 'ja-JP'}], load_podcast_config())
+    assert '/feedback/' not in japanese, 'the page behind the link speaks Chinese and English'

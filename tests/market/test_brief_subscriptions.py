@@ -95,6 +95,14 @@ def test_messages_are_plain_text_with_the_disclaimer():
     assert 'tok' in confirmation_message('r@example.com', 'tok', sender='Birch <b@x.cc>', site='https://tymultiverse.cc').get_content()
 
 
+def test_daily_mail_takes_an_answer_with_one_press():
+    body = daily_message(BRIEF, 'r@example.com', 'tok', sender='b@x.cc', site='https://tymultiverse.cc', links=[]).get_content()
+    for answer in ('useful', 'okay', 'unclear'):
+        assert f"https://tymultiverse.cc/feedback/email/reading-{BRIEF['day']}?a={answer}" in body
+    answers = [line for line in body.split('\n') if '/feedback/' in line]
+    assert len(answers) == 3 and not any('r@example.com' in line or 'token' in line for line in answers), 'an answer does not say whose it is'
+
+
 def test_daily_mail_uses_reading_version_and_keeps_spoken_script_untouched():
     brief = {**BRIEF, 'content': '上漲百分之一點五二。',
              'reading': '## 市場\n\n上漲 1.52%。\n\n營收 25 億元。'}

@@ -66,6 +66,7 @@ def test_metadata_title_description_and_site_link():
     meta = yd.metadata(row("2026-11-16", title="折現率壓力"))
     assert meta["title"] == "11/16｜折現率壓力" and "閱讀版內容" in meta["description"]
     assert "https://tymultiverse.cc/work/daily-reading-2026-11-16" in meta["description"] and "https://example.com/a" in meta["description"]
+    assert "https://tymultiverse.cc/feedback/youtube/reading-2026-11-16" in meta["description"]
     assert "stock:2330" not in meta["description"] and "不構成投資建議" in meta["description"]
     assert len(yd.metadata(row("2026-11-16", title="長" * 300))["title"]) == 100
 
