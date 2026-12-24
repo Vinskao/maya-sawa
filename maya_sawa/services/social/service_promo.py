@@ -13,7 +13,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from . import card_promo, comparison_promo
+from .. import invitation as invitations
+from . import card_promo, comparison_promo, invitation_promo
 from .meta import GRAPH, THREADS, PublishError, _call
 
 logger = logging.getLogger(__name__)
@@ -134,11 +135,19 @@ def tool_visits() -> dict:
 
 
 def sources(outbox, now, fetch=fetch_services, visits=tool_visits, comparisons=comparison_promo.read_comparisons,
-            cards=card_promo.read_cards) -> list[dict]:
+            cards=card_promo.read_cards, invitation=invitations.read) -> list[dict]:
     """The posts of the last week for the outbox; chooses today's first. Trouble here never blocks the other posts."""
     if not enabled():
         return []
     rows = plan(outbox)
+    if invitation_promo.enabled() and now.astimezone(TAIPEI).hour in invitation_promo.HOURS:
+        try:
+            entry = invitation_promo.pick(invitation(), rows, now)
+            if entry:
+                rows.append(entry)
+                save_plan(outbox, rows)
+        except Exception as exc:
+            logger.warning("Invitation skipped this run: %s", type(exc).__name__)
     if now.astimezone(TAIPEI).hour in comparison_promo.HOURS:
         try:
             entry = comparison_promo.pick(comparisons(), rows, now)
@@ -166,11 +175,14 @@ def sources(outbox, now, fetch=fetch_services, visits=tool_visits, comparisons=c
     return [as_source(row) for row in rows if now - datetime.fromisoformat(row["at"]) < timedelta(days=7)]
 
 
-def current(outbox, code):
+def current(outbox, code, now=None):
     """None while switched off, so a post that is still waiting is dropped instead of sent."""
     if not enabled():
         return None
     found = [row for row in plan(outbox) if row["code"] == code]
+    if found and found[-1].get("series") == invitation_promo.SERIES and not (
+            invitation_promo.enabled() and invitation_promo.still_today(found[-1], now or datetime.now(timezone.utc))):
+        return None
     if found and found[-1].get("series") == card_promo.SERIES and not card_promo.enabled():
         return None
     if found and "video" in found[-1] and not videos_enabled():

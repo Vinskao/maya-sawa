@@ -212,6 +212,16 @@ class MarketAudioDatabase:
                      'voice': row.voice, 'presenter': row.presenter, 'createdAt': row.created_at.isoformat(),
                      'size': row.size or 0} for row in rows]
 
+    def recording(self, product_type, code):
+        """The newest finished recording of one script without its bytes: {revision, voice, size}, or None."""
+        if not self.sessions:
+            raise RuntimeError('Audio database unavailable')
+        with self.sessions() as session:
+            row = session.execute(select(MarketAudio.revision, MarketAudio.voice, func.length(MarketAudio.audio_data).label('size'))
+                                  .where(MarketAudio.product_type == product_type, MarketAudio.code == code)
+                                  .order_by(MarketAudio.revision.desc()).limit(1)).first()
+            return {'revision': row.revision, 'voice': row.voice, 'size': row.size or 0} if row else None
+
     def voice(self, product_type, code, revision):
         if not self.sessions:
             raise RuntimeError('Audio database unavailable')
