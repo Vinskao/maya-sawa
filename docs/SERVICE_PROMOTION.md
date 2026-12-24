@@ -34,7 +34,7 @@ flowchart TD
 
 | 名稱 | 說明 |
 |---|---|
-| `SERVICE_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會挑新貼文。關掉後，已排入的也不再送 |
+| `SERVICE_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會挑新貼文。關掉後，已排入的也不再送。使用者看過 21 則文字後，2026-12-24 同意開啟 |
 | `SOCIAL_PUBLISH_ENABLED` | 整個發文系統的總開關（Jenkins） |
 | `SERVICE_PROMOTION_SITE` | 測試用，預設正式站 |
 
