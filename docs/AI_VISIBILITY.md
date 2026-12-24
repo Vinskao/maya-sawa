@@ -170,7 +170,7 @@ flowchart LR
   C --> F[Facebook 粉專 追蹤 按讚]
   C --> I[Instagram 追蹤 貼文數]
   C --> T[Threads 追蹤 瀏覽 按讚 回覆 轉發]
-  C --> Y[YouTube 已上傳集數]
+  C --> Y[YouTube 已上傳集數、公開 feed 最新 15 集觀看、有 YOUTUBE_API_KEY 時的訂閱數]
   C --> DB[(maya_sawa_social_metric 每天一筆)]
   DB --> V[/admin/ai-visibility 的 social 欄位/]
   V --> P[/palais 面板：數值與週變化/]

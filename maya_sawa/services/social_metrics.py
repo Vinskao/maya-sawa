@@ -2,11 +2,13 @@
 
 Only what each platform's API returns with the tokens the publisher already holds (probed 2026-11-16): Facebook Page fans and
 followers, Instagram followers and posts, Threads followers / views / likes / replies / reposts, and the number of episodes this
-service uploaded to YouTube. LinkedIn's personal-profile follower count needs a scope the posting token does not have, so it is
-reported as unavailable instead of guessed. One snapshot per Taipei day; the dashboard compares the latest with about a week before.
+service uploaded to YouTube. YouTube's public feed adds the views of the newest 15 videos; subscribers need YOUTUBE_API_KEY.
+LinkedIn gives a member's own follower count only to apps of registered companies (checked 2026-12-24), so it is reported as
+unavailable instead of guessed. One snapshot per Taipei day; the dashboard compares the latest with about a week before.
 """
 import logging
 import os
+import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -21,10 +23,12 @@ LABELS = {
     ("instagram", "followers"): "Instagram 追蹤", ("instagram", "posts"): "Instagram 貼文數",
     ("threads", "followers"): "Threads 追蹤", ("threads", "views"): "Threads 瀏覽", ("threads", "likes"): "Threads 按讚",
     ("threads", "replies"): "Threads 回覆", ("threads", "reposts"): "Threads 轉發",
-    ("youtube", "uploads"): "YouTube 已上傳集數",
+    ("youtube", "uploads"): "YouTube 已上傳集數", ("youtube", "recent_views"): "YouTube 最新 15 集觀看",
+    ("youtube", "subscribers"): "YouTube 訂閱", ("youtube", "views"): "YouTube 總觀看",
 }
-UNAVAILABLE = {"linkedin": "LinkedIn 個人檔案的追蹤數需要額外的 API 權限，目前的發文權限讀不到",
-               "youtube_stats": "YouTube 觀看與訂閱數需要 youtube.readonly 權限，目前只有上傳權限"}
+YOUTUBE_CHANNEL = "UC_8izP1QknOejSYVHE-6lJw"
+UNAVAILABLE = {"linkedin": "LinkedIn 只讓登記公司的應用程式讀個人追蹤數，個人申請不到",
+               "youtube_subscribers": "YouTube 訂閱數需要一把 API 金鑰，還沒設定"}
 
 
 class SocialMetric(Base):
@@ -53,6 +57,29 @@ class SocialMetricsDatabase:
 
 def _number(value):
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def youtube_numbers(client, env=os.environ) -> dict:
+    """Public numbers of the channel. What cannot be read is left out, so a failure never looks like zero."""
+    found = {}
+    try:
+        feed = client.get("https://www.youtube.com/feeds/videos.xml", params={"channel_id": YOUTUBE_CHANNEL})
+        views = re.findall(r'<media:statistics views="(\d+)"', feed.text) if feed.status_code == 200 else []
+        if views:
+            found["recent_views"] = sum(map(int, views))
+    except Exception as exc:
+        logger.warning("YouTube feed unavailable: %s", type(exc).__name__)
+    key = (env.get("YOUTUBE_API_KEY") or "").strip()
+    if key:
+        try:
+            answer = client.get("https://www.googleapis.com/youtube/v3/channels", params={"part": "statistics", "id": YOUTUBE_CHANNEL},
+                                headers={"X-Goog-Api-Key": key})
+            answer.raise_for_status()
+            numbers = answer.json()["items"][0]["statistics"]
+            found |= {name: int(numbers[field]) for name, field in (("subscribers", "subscriberCount"), ("views", "viewCount")) if field in numbers}
+        except Exception as exc:
+            logger.warning("YouTube statistics unavailable: %s", type(exc).__name__)
+    return found
 
 
 def collect(outbox, youtube_uploads=None, client=None, env=os.environ) -> list[dict]:
@@ -100,6 +127,8 @@ def collect(outbox, youtube_uploads=None, client=None, env=os.environ) -> list[d
             add("youtube", "uploads", len(youtube_uploads()))
         except Exception as exc:
             logger.warning("YouTube upload count unavailable: %s", type(exc).__name__)
+        for metric, value in youtube_numbers(client, env).items():
+            add("youtube", metric, value)
     return rows
 
 
@@ -119,7 +148,8 @@ def summarize(snapshots: list[dict], today: date) -> dict:
                       "value": days[latest_day], "asOf": latest_day,
                       "weekChange": days[latest_day] - days[base_day] if base_day else None, "comparedWith": base_day,
                       "sinceFirst": days[latest_day] - days[first_day] if first_day != latest_day else None, "firstDay": first_day})
-    return {"items": items, "unavailable": [{"platform": k, "reason": v} for k, v in UNAVAILABLE.items()], "today": today.isoformat()}
+    return {"items": items, "unavailable": [{"platform": k, "reason": v} for k, v in UNAVAILABLE.items()
+                                             if k != "youtube_subscribers" or ("youtube", "subscribers") not in series], "today": today.isoformat()}
 
 
 def snapshot_today(database, outbox, youtube_uploads=None, now=None) -> int:

@@ -24,7 +24,9 @@ def test_without_a_week_of_history_the_change_is_unknown_not_zero():
 
 def test_platforms_whose_api_gives_no_numbers_are_listed_as_unavailable_not_guessed():
     reasons = {u["platform"] for u in sm.summarize([], date(2026, 11, 16))["unavailable"]}
-    assert "linkedin" in reasons and "youtube_stats" in reasons
+    assert "linkedin" in reasons and "youtube_subscribers" in reasons
+    known = sm.summarize(rows("2026-11-16", youtube_subscribers=6), date(2026, 11, 16))["unavailable"]
+    assert [u["platform"] for u in known] == ["linkedin"]
 
 
 def test_database_keeps_one_value_per_day_platform_and_metric():
@@ -50,3 +52,28 @@ def test_collect_reads_each_platform_and_one_failure_does_not_blank_the_others(m
     got = {(r["platform"], r["metric"]): r["value"] for r in sm.collect(object(), youtube_uploads=lambda: {"a": 1, "b": 2}, client=object(),
                                                                          env={"META_PAGE_ACCESS_TOKEN": "x"})}
     assert got == {("facebook", "followers"): 3, ("facebook", "fans"): 2, ("threads", "followers"): 3, ("threads", "views"): 7, ("youtube", "uploads"): 2}
+
+
+FEED = '<feed><entry><media:statistics views="22"/></entry><entry><media:statistics views="13"/></entry></feed>'
+
+
+def test_youtube_views_come_from_the_public_feed_and_subscribers_need_a_key():
+    import httpx
+    asked = []
+
+    def answer(request):
+        asked.append(request.url)
+        if request.url.path == "/feeds/videos.xml":
+            return httpx.Response(200, text=FEED)
+        return httpx.Response(200, json={"items": [{"statistics": {"subscriberCount": "6", "viewCount": "410"}}]})
+
+    client = httpx.Client(transport=httpx.MockTransport(answer))
+    assert sm.youtube_numbers(client, {}) == {"recent_views": 35}
+    assert len(asked) == 1
+    assert sm.youtube_numbers(client, {"YOUTUBE_API_KEY": "k"}) == {"recent_views": 35, "subscribers": 6, "views": 410}
+
+
+def test_a_youtube_page_without_numbers_gives_none_instead_of_zero():
+    import httpx
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(503)))
+    assert sm.youtube_numbers(client, {"YOUTUBE_API_KEY": "k"}) == {}

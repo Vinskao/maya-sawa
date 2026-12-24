@@ -4,14 +4,16 @@ import hashlib
 import hmac
 import logging
 import os
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.auth.keycloak import require_manage_users_request
 from ..databases.market_dashboard_db import market_dashboard_db
+from ..services.job_alerts.applications import ApplicationStore, analyse
 from ..services.job_alerts.linkedin import JobQueue
 from ..services.job_alerts.linkedin_gmail import collect
 
@@ -24,6 +26,13 @@ def queue():
     if market_dashboard_db.engine is None:
         raise HTTPException(503, "Job queue unavailable")
     return JobQueue(market_dashboard_db.engine)
+
+
+@lru_cache(maxsize=1)
+def applications():
+    if market_dashboard_db.engine is None:
+        raise HTTPException(503, "Applications unavailable")
+    return ApplicationStore(market_dashboard_db.engine)
 
 
 def verify_apply_key(request: Request):
@@ -42,6 +51,36 @@ class Outcome(BaseModel):
     action: Literal["submit", "submitted", "review", "uncertain"]
     identity: str | None = Field(default=None, min_length=3, max_length=500, pattern=r"^[a-z0-9][a-z0-9./:_-]+$")
     note: str = Field(default="", max_length=500)
+
+
+class Application(BaseModel):
+    """Facts about one application. Unknown fields are refused, so a letter's text can never slip in."""
+    model_config = ConfigDict(extra="forbid")
+    applied: date
+    company: str = Field(min_length=1, max_length=200)
+    role: str = Field(min_length=1, max_length=300)
+    channel: str = Field(min_length=1, max_length=60)
+    status: Literal["waiting", "progress", "closed", "withdrawn", "unknown"]
+    note: str = Field(default="", max_length=300)
+    letter: Literal["saved", "lost", "none"]
+    resume: bool | None = None
+    updated: date | None = None
+
+
+class Ledger(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    applications: list[Application] = Field(min_length=1, max_length=1000)
+
+
+@router.put("/applications", dependencies=[Depends(verify_apply_key)])
+def store_applications(body: Ledger):
+    return {"stored": applications().replace([item.model_dump(mode="json") for item in body.applications])}
+
+
+@router.get("/applications", dependencies=[Depends(require_manage_users_request)])
+def list_applications():
+    rows = applications().list()
+    return {"applications": rows, "analysis": analyse(rows, datetime.now(timezone(timedelta(hours=8))).date())}
 
 
 @router.get("", dependencies=[Depends(require_manage_users_request)])
