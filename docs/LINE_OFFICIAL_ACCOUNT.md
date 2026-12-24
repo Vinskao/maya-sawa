@@ -39,6 +39,8 @@ flowchart LR
 
 ## 開通（只有擁有者能做的部分）
 
+2026-12-24 已開通：帳號 `@432zqufw`（Birch Investments，輕用量方案），provider 也叫 Birch Investments。Provider 的名稱之後能改，但帳號連到哪個 provider 不能改。加好友連結 <https://line.me/R/ti/p/@432zqufw>。
+
 1. 用 LINE 登入 <https://entry.line.biz/> 建立官方帳號。
 2. 到 <https://manager.line.biz/> → 設定 → Messaging API → 啟用。
 3. 到 <https://developers.line.biz/console/> 的 channel：
