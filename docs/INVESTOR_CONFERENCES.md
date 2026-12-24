@@ -25,7 +25,7 @@ flowchart LR
 - 簡報重點只根據 PDF，`deck_prompt` 禁止推測股價與給建議。同一份簡報在多場券商論壇重複使用時直接沿用（`known_points`）。
 - `reference` 優先選最新一場「已有重點」的法說；`resultsCall` 用擇要裡的「第 N 季／上半年／全年＋營運／財務」判斷是不是季度說明。
 - 測試：`tests/market/test_investor_conferences.py`，固定檔 `tests/fixtures/mops/t100sb02_1_3081_114.html` 是 3081 民國 114 年的真實回應。
-- 排程提示（`routines/market-*.md` 四份，雲端 routine 要同步）規定【給讀者】必須寫背書事件，台股先讀這個 API。
+- `routines/guides/reader-post.md` 第 4 節規定【給讀者】必須寫背書事件，台股先讀這個 API；四份 `routines/market-*.md` 都讀這一份。
 
 ## 限制
 - 只涵蓋上市櫃台股；日韓與美股的財報電話會議還沒有入庫，排程改用公司正式文件。

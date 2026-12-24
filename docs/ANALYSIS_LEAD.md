@@ -41,6 +41,24 @@ NG 就重寫開頭，最多兩次。這是詞表檢查，抓得到「標題或�
 4. 這次不重寫既有分析；下一次各標的更新時就會套用新開頭。前端 `public/market-ai.md` 在 `dev` 分支，推送後 Jenkins 部署，排程 clone 的就是 `dev`。
 5. 下次要換發文長度或欄位：改 `LIMIT`、規則文字與測試，三處一起改。
 
-測試：`poetry run python -m pytest tests/market/test_analysis_lead.py tests/automation/test_routine_prompts.py -q`（23 個通過）。
-已知缺口：檢查是詞表；尚未看過排程用新規則寫出的真實分析（要等下一輪排程，週二 07:30 美股／總經最早）；
-網站首頁「研究提示」若另有一份複本不在 `market-ai.md` 裡，我沒有找到、沒有改；Birch／Threads 實際取前 200 字的程式不在這個 repo，沒有驗證。
+測試：`poetry run python -m pytest tests/market/test_analysis_lead.py tests/market/test_reader_post.py tests/automation/test_routine_prompts.py -q`。
+已知缺口：檢查是詞表，抓不到「內容寫得空洞但詞都有」；內容品質仍靠規則與審閱。
+
+## 2026-12-25：同一支工具也檢查【給讀者】（社群貼文）
+
+【給讀者】會原樣發到所有社群，之前卻沒有任何檢查。拿 12/09 以後 96 篇真實貼文量：70 篇開頭和前一篇一樣，65 篇有兩句以上重複，57 篇最後一句只說「接下來看 12 月營收」，54 篇寫到自己的作業過程（「這輪沒有查到可核對的出處，暫不寫」），52 篇超過兩個數字；沒有一篇全部合格。原因是規則散在四份檔案、按日期往後補，而且台股檔案另一句寫著「其餘段落沿用前版原文」。
+
+```mermaid
+flowchart LR
+  G[guides/reader-post.md<br/>唯一規則＋改寫範例] --> W[排程寫【給讀者】]
+  P[GET 目前分析<br/>previous.json] --> W
+  W --> C{check_analysis_lead.py<br/>--previous previous.json}
+  P --> C
+  C -->|NG：逐條說怎麼改，最多兩次| W
+  C -->|OK，印出會發出去的文字| S[PUT 存檔] --> X[社群貼文]
+```
+
+- 檢查項目：字數與句數、作業用語、盤面術語、總經指標代碼、數字個數（日期、季度、產品名不算；市場規模那句另計）、個股要有日期、最後一句要說看到什麼結果會改變看法、開頭與句子不可和上一篇一樣。
+- `--kind futures`、`--kind crypto` 不檢查這一段，因為不會發到社群。
+- 開發方法：先把七篇真實貼文與它們的前一版存成 `tests/fixtures/reader_posts_2026-12-24.json`，確認每一篇都因為真正的毛病被擋，再寫工具。規則檔裡的 ✓ 範例由測試逐句送進同一支工具，範例和規則不會互相矛盾。新增一種毛病時：先放一篇真實樣本，再加詞或條件，最後把它寫進規則檔第 3 節。
+- 沒有改模型、排程時間或發文流程。實際效果要看之後幾次排程的貼文。

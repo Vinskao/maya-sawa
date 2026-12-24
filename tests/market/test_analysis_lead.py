@@ -87,7 +87,10 @@ def test_macro_commentary_needs_evidence_and_a_number_but_no_rating_line():
 def test_cli_reads_the_save_body_prints_ok_or_the_problems_and_sets_the_exit_code(tmp_path):
     script = str(ROOT / "maya_sawa" / "public_scripts" / "check_analysis_lead.py")
     body = tmp_path / "body.json"
-    body.write_text(json.dumps({"model": "m", "content": GOOD_LITE, "expectedRevision": 3}, ensure_ascii=False), encoding="utf-8")
+    # Since 2026-12-25 the same command also checks the paragraph that is posted (tests/market/test_reader_post.py).
+    reader = ("\n\n【給讀者】Lumentum 賣光通訊零件，11/2 公布的上一季營收是去年同期的兩倍多。這代表 AI 機房的訂單真的在出貨，不只是喊話，所以維持買進。"
+              "它還要和 Marvell 合併，過程會拖到 2028 年。接下來如果下一季營收又往上，看法更穩；要是出貨慢下來，就要重新檢查。")
+    body.write_text(json.dumps({"model": "m", "content": GOOD_LITE + reader, "expectedRevision": 3}, ensure_ascii=False), encoding="utf-8")
     ok = subprocess.run([sys.executable, script, str(body)], capture_output=True, text=True, encoding="utf-8")
     assert ok.returncode == 0 and ok.stdout.strip().startswith("OK")
     body.write_text(json.dumps({"content": REAL["LITE-US"]["opening"]}, ensure_ascii=False), encoding="utf-8")

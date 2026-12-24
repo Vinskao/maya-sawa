@@ -98,6 +98,24 @@ def test_market_analysis_routines_check_the_opening_200_characters_before_every_
     assert (ROOT / "maya_sawa" / "public_scripts" / "check_analysis_lead.py").is_file()
 
 
+MARKET = ("market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md")
+
+
+def test_the_public_paragraph_has_one_rule_set_shared_by_the_four_market_routines():
+    """2026-12-25: the rules stood in four files as dated patches; one said "every round rewrite it", another "keep the previous text"."""
+    saving = set()
+    for name in MARKET:
+        text = (ROOT / "routines" / name).read_text(encoding="utf-8")
+        section = text.split("## 4. 儲存")[1].split("\n## ")[0]
+        assert "routines/guides/reader-post.md" in section and "--previous previous.json" in section, name
+        assert "背書事件（硬性" not in text and "市場規模（硬性" not in text and "總經貼文（硬性" not in text and "X-Market-Agent-Key" not in section, name
+        saving.add(re.sub(r"Claude (?:Sonnet|Opus) 5\.5（排程：[^）]+）|\{(?:type|macro\|stock|macro\|stock\|crypto)\}", "…", section))
+        if "其餘段落沿用前版原文" in text:
+            assert "【給讀者】除外" in text, name
+        assert "/market/conferences/{code}" in instructions(name) and "/market/dashboard/market-sizes/{market-id}" in instructions(name)
+    assert len(saving) == 1, "the four files must save in the same way"
+
+
 def test_the_usage_report_step_is_kept_where_a_routine_had_one():
     for name in ("market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md",
                  "report-claim-extraction.md"):

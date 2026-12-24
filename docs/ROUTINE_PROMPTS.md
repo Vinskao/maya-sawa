@@ -39,6 +39,7 @@ flowchart TD
 |---|---|
 | `guides/daily-reading.md` | `maya-daily-review.md`、`maya-daily-fallback.md`；ChatGPT 草稿從 `GET /market/daily-maya/guide` 讀同一份 |
 | `guides/taiwan-stock-chips.md` | 兩班台股收盤後 |
+| `guides/reader-post.md` | 四份 `market-*.md`：【給讀者】段（社群貼文）、背書事件、市場規模、總經貼文 |
 
 **未遷移（原因）：**
 - 日記敘事：打的是 `/tymb/diary/agent`（另一個後端），而 agent key 的 network secret 路徑前綴只限 `/maya-sawa/`；要先決定它的 key 怎麼給。

@@ -16,14 +16,14 @@ flowchart LR
   P --> DB[(maya_sawa_market_size_market<br/>maya_sawa_market_size_estimate 只增不改)]
   DB --> G
   L --> A[分析：營收÷市場規模＝市占；市占不變時的預估年營收]
-  A --> C[【給讀者】一句白話：市場多大、公司占多少、還有多少空間]
+  A --> C[【給讀者】一句白話：市場多大、公司占多少]
 ```
 
 ## 開發方法
 - 程式：`maya_sawa/databases/market_size_db.py`（驗證、儲存、`size_line`）、`maya_sawa/api/market.py` 的 `list_market_sizes`／`put_market_size`。測試：`tests/market/test_market_size.py`。
 - 每筆估計都要有 `sourceName`、https 的 `sourceUrl` 與 `sourceDate`，數值為正、年份合理，否則 422。估計表只增不改：內容與上一筆相同不新增，不同就新增一筆，API 同時回 `latest` 與 `previous`，看得出研究機構上修或下修。
 - 一個市場可以被多檔標的共用（`recordCodes`），再次 PUT 只會合併標的，不會移除。
-- 規則寫在 `routines/market-*.md` 四份（雲端排程每次讀 repo 檔案，推上 main 即生效）。
+- 規則寫在 `routines/guides/reader-post.md` 第 5 節，四份 `routines/market-*.md` 都讀它（雲端排程每次讀 repo 檔案，推上 main 即生效）。查不到可信出處時，【給讀者】完全不提。
 - 加密資產沿用研究分頁的 `BTC-CRYPTO` 等代碼。讀取和寫入用同一套驗證。美股與總經 Sonnet／Opus 輪班在個股選題前檢查 `automatic.positions` 中的 CRYPTO 資產，將追蹤資產掛到共用的全球加密貨幣總市值。季度末快照滿 90 天後查下一期。來源尚未公布時保留既有估計，下輪再查。寫入沿用既有代理注入的 `X-Market-Agent-Key`，每次寫入後依資產代碼回讀。
 - 本機執行 `poetry run python -m pytest -q tests/market/test_market_size.py tests/automation/test_routine_prompts.py`，涵蓋 API 讀寫與兩個輪班的排程指示。正式部署後先確認 BTC 查詢回 200，再核對輪班寫入的金額、季度末日期及原文網址。
 
