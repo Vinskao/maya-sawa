@@ -129,6 +129,8 @@ def test_a_post_says_enough_on_its_own_and_fits_every_network(kind):
     assert f"https://tymultiverse.cc/tools/cards/{kind.id}/{BUILT[kind.id]['issue']}?utm_source=threads&utm_campaign={kind.id}" in text
     assert text.count("\n") >= 5 and text.endswith("非投資建議。")
     assert not re.search("她|(?<!其)他|持股名單|庫存|買進|賣出訊號|保證", entry["text"])
+    # The day of the post is not the day of the data: "last night U.S. stocks rose" would be wrong on most evenings.
+    assert not re.search("昨晚|昨天|今天|今晚|明天", entry["text"])
 
 
 @pytest.mark.parametrize("kind", cards.KINDS, ids=lambda kind: kind.id)
@@ -207,6 +209,20 @@ def test_a_number_is_never_broken_over_two_lines():
         assert not any(line.endswith("（") or line.startswith("）") for line in lines) and max(map(len, lines)) <= width + 1
 
 
+def test_figures_with_a_month_use_the_height_instead_of_small_type():
+    """Two long figures side by side forced 28 points and left a third of the picture empty; the month goes below its figure."""
+    measure = lambda text, points, weight="Bold": sum(1 if ord(c) > 0x2e80 else .56 for c in text) * points
+    long = [("CoreWeave 已簽約未認列", "1,323 億（2026-09）", "1,037 億（2026-06）")] * 6
+    card = {**BUILT["ai-financing"], "rows": [[{"zh": text, "en": text} for text in row] for row in long]}
+    plain = card_promo._table(card, 952, 840, range(46, 21, -2), measure)
+    points, widths, rows, gap = card_promo.table_for_post(card, 952, 840, range(46, 21, -2), measure)
+    assert plain[0] < 34 <= points and len(rows) == 6
+    assert rows[0] == [["CoreWeave 已簽約未認列"], ["1,323 億", "2026-09"], ["1,037 億", "2026-06"]]
+    assert sum(widths) + gap * (len(widths) - 1) <= 952
+    for kind in ("exports", "policy-rates", "volume-week"):   # nothing to gain there: as before
+        assert card_promo.table_for_post(BUILT[kind], 952, 840, range(46, 21, -2), measure) == card_promo._table(BUILT[kind], 952, 840, range(46, 21, -2), measure)
+
+
 def test_a_monthly_card_is_dated_by_its_month_not_by_the_day_it_was_made():
     assert [BUILT[kind]["dated"]["zh"] for kind in ("us-economy", "cloud-capex", "market-sizes")] == ["資料到 2026-11", "資料到 2026 Q3", "整理於 2026-12-25"]
 
@@ -237,6 +253,18 @@ def test_an_issue_never_changes_after_it_was_made():
     assert db.read("volume-week", card["issue"])["rows"] == card["rows"]
     assert db.read("volume-week", "latest")["issue"] == card["issue"]
     assert db.read("volume-week", "2020-01-01") is None and db.read("nothing", "latest") is None
+
+
+def test_better_words_for_a_post_reach_an_issue_that_exists_but_its_table_stays():
+    db = ShareCardDatabase(engine())
+    card = BUILT["sector-pairs"]
+    db.save({**card, "post": {**card["post"], "hook": "舊的開頭"}}, EVENING)
+    assert db.save(card, EVENING + timedelta(hours=3)) is False
+    found = db.read("sector-pairs", card["issue"])
+    assert found["post"] == card["post"] and found["rows"] == card["rows"] and found["createdAt"] == EVENING.isoformat()
+    # Another table under the same name: the words belong to that one, so nothing is touched.
+    assert db.save({**card, "rows": card["rows"][:3], "post": {**card["post"], "hook": "別的表"}}, EVENING) is False
+    assert db.read("sector-pairs", card["issue"])["post"] == card["post"]
 
 
 def test_refresh_keeps_going_when_one_source_is_down_and_does_not_store_an_unfinished_day():

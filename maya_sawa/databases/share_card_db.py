@@ -3,7 +3,7 @@ import json
 from datetime import datetime
 from functools import lru_cache
 
-from sqlalchemy import Column, DateTime, MetaData, Table, Text, insert, select
+from sqlalchemy import Column, DateTime, MetaData, Table, Text, insert, select, update
 
 metadata = MetaData()
 table = Table(
@@ -14,6 +14,7 @@ table = Table(
     Column("content", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
+SHOWN = ("title", "lead", "columns", "rows", "note", "source")
 NEWEST = (table.c.created_at.desc(), table.c.issue.desc())
 
 
@@ -29,10 +30,14 @@ class ShareCardDatabase:
             metadata.create_all(engine)
 
     def save(self, card: dict, now: datetime) -> bool:
-        """True when this issue is new; one that exists stays as it is."""
+        """True when this issue is new. One that exists stays as it is; only better words for its post are taken over, because
+        those are not on the page and go out from here."""
         with self.engine.begin() as connection:
             where = (table.c.kind == card["kind"]) & (table.c.issue == card["issue"])
-            if connection.execute(select(table.c.issue).where(where)).first():
+            if found := connection.execute(select(table.c.content).where(where)).scalar():
+                kept = json.loads(found)
+                if kept.get("post") != card.get("post") and all(kept.get(part) == card.get(part) for part in SHOWN):
+                    connection.execute(update(table).where(where).values(content=json.dumps({**kept, "post": card["post"]}, ensure_ascii=False)))
                 return False
             connection.execute(insert(table).values(kind=card["kind"], issue=card["issue"], as_of=card["asOf"],
                                                     content=json.dumps(card, ensure_ascii=False), created_at=now))

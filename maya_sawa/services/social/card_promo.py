@@ -15,7 +15,6 @@ from .card import CLOSING, LEADING, _font, fit_lines, fit_size
 
 SERIES = "card"
 HOURS = range(18, 22)     # Taipei: the comparisons go out from 08:00 and the service of the day from 12:00
-SLOW_DAYS = (1, 3)        # Tuesday and Thursday belong to the cards without a day of their own
 MAX_TEXT, MAX_LINES = 330, 6
 NOTE = "由 AI 整理公開資料，僅供研究參考，非投資建議。"
 SIZES = {"post": (1080, 1350), "preview": (1200, 630)}
@@ -105,16 +104,22 @@ def wrap(text, width, measure) -> list[str]:
     return [*lines, line.rstrip()]
 
 
-def _table(card, width, height, sizes, measure):
-    """Largest type at which the table fits: (points, column widths, rows as lists of lines). Rows that do not fit are left out."""
+DATED = re.compile(r"(.+?)（([^（）]+)）")
+BELOW = .72               # headings, and a month below its figure
+
+
+def _table(card, width, height, sizes, measure, below=False):
+    """Largest type at which the table fits: (points, column widths, rows as lists of lines). Rows that do not fit are left out.
+    `below`: "1,085 億（2026-07）" becomes two lines, the figure and its month."""
     columns = card["columns"]
     rows = [[cell["zh"] for cell in row] for row in card["rows"]]
     wide = next((index for index, item in enumerate(columns) if item.get("wide")), None)
     weight = lambda index: "Bold" if index == 0 and len(columns) > 1 else "Regular"   # a list of sentences is not a list of names
+    split = lambda index, text: list(found.groups()) if below and columns[index].get("number") and (found := DATED.fullmatch(text)) else [text]
     best = None
     for points in sizes:
         gap = points * .9
-        need = [max([measure(columns[index]["zh"], points * .72, "Regular")] + [measure(row[index], points, weight(index)) for row in rows])
+        need = [max([measure(columns[index]["zh"], points * BELOW, "Regular")] + [measure(split(index, row[index])[0], points, weight(index)) for row in rows])
                 for index in range(len(columns))]
         room = width - gap * (len(columns) - 1)
         if sum(need) > room:
@@ -123,7 +128,7 @@ def _table(card, width, height, sizes, measure):
             need[wide] = room - sum(value for index, value in enumerate(need) if index != wide)
             if need[wide] < points * 7:
                 continue
-        lines = [[wrap(text, need[index], lambda part: measure(part, points, weight(index)))[:3] if index == wide else [text]
+        lines = [[wrap(text, need[index], lambda part: measure(part, points, weight(index)))[:3] if index == wide else split(index, text)
                   for index, text in enumerate(row)] for row in rows]
         used, shown = points * 1.7, 0
         for row in lines:
@@ -139,6 +144,15 @@ def _table(card, width, height, sizes, measure):
         if shown >= 5 and points <= sizes[len(sizes) // 2]:
             return found   # enough to read: a smaller type would only squeeze in more
     return best
+
+
+def table_for_post(card, width, height, sizes, measure):
+    """Figures that carry their month make a wide table with small type; with the month below, the tall picture is used."""
+    plain = _table(card, width, height, sizes, measure)
+    if plain[0] >= 34 or not any(DATED.fullmatch(cell["zh"]) for row in card["rows"] for cell in row[1:]):
+        return plain
+    tall = _table(card, width, height, sizes, measure, below=True)
+    return tall if tall and tall[0] > plain[0] and len(tall[2]) >= len(plain[2]) else plain
 
 
 def render(card, shape: str) -> bytes:
@@ -163,7 +177,7 @@ def render(card, shape: str) -> bytes:
         draw.text((margin, y), line, font=_font("Regular", lead_points), fill=GOLD)
         y += lead_points * LEADING
     top, end = y + (34 if post else 14), base - (92 if post else 26)
-    points, widths, rows, gap = _table(card, column_width, end - top, range(46, 21, -2) if post else range(32, 17, -2), measure)
+    points, widths, rows, gap = table_for_post(card, column_width, end - top, range(46, 21, -2), measure) if post else _table(card, column_width, end - top, range(32, 17, -2), measure)
     spare = max(0, column_width - sum(widths) - gap * (len(widths) - 1))
     if len(widths) > 1:
         gap += spare / (len(widths) - 1)
@@ -173,7 +187,7 @@ def render(card, shape: str) -> bytes:
         right = card["columns"][index].get("number")
         draw.text((lefts[index] + (widths[index] if right else 0), at), text, font=_font(weight, int(size)), fill=fill, anchor="ra" if right else "la")
     for index, item in enumerate(card["columns"]):
-        put(index, item["zh"], top, "Regular", points * .72, DIM)
+        put(index, item["zh"], top, "Regular", points * BELOW, DIM)
     y = top + points * 1.45
     used = points * 1.45 + sum(max(map(len, row)) * points * 1.36 + points * .84 for row in rows)
     air = points * .42 + min(points * .5, max(0, end - top - used) / (2 * len(rows)))   # a short table uses the room it has
@@ -183,7 +197,8 @@ def render(card, shape: str) -> bytes:
         for index, cell in enumerate(row):
             fill = TONES.get(card["rows"][number][index].get("tone"), WHITE)
             for offset, line in enumerate(cell):
-                put(index, line, y + offset * points * 1.36, "Bold" if index == 0 and len(row) > 1 else "Regular", points, fill)
+                month = offset and card["columns"][index].get("number")
+                put(index, line, y + offset * points * 1.36, "Bold" if index == 0 and len(row) > 1 else "Regular", points * BELOW if month else points, DIM if month else fill)
         y += max(map(len, row)) * points * 1.36 + air
     left_out = len(card["rows"]) - len(rows)
     if post:

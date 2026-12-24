@@ -226,7 +226,7 @@ def back(points, days) -> float | None:
 THERMOMETER = (
     ("TW_VIX", "台灣恐慌指數", "Taiwan VIX", "", 1, "30 以上是恐慌", "Above 30 is panic"),
     ("US_VIX", "美國 VIX", "U.S. VIX", "", 1, "20 以下算平靜", "Below 20 is calm"),
-    ("TW_MARGIN_MAINTENANCE", "台股融資維持率", "Taiwan margin maintenance", "%", 1, "130% 以下會被追繳", "Margin calls start below 130%"),
+    ("TW_MARGIN_MAINTENANCE", "台股融資維持率", "Taiwan margin maintenance", "%", 1, "低於 130% 追繳", "Margin calls start below 130%"),
     ("TW_MARGIN_BALANCE", "台股融資餘額", "Taiwan margin loans", " 億", 0, "借錢買股票的總額", "Money borrowed to buy shares"),
     ("BAMLH0A0HYM2", "美國高收益債利差", "U.S. high-yield spread", "%", 2, "變大代表怕公司還不出錢", "Wider means more fear of default"),
     ("DFII10", "美國十年實質利率", "U.S. 10-year real yield", "%", 2, "越高，股票的評價越受壓", "Higher weighs on share valuations"),
@@ -493,7 +493,7 @@ def sector_pairs(data, now):
                 t("同一條供應鏈，美國和台灣各有哪些公司。", "The U.S. and Taiwan names of the same supply chains."),
                 [column("產業", "Sector"), column("美股", "U.S.", wide=True), column("台股", "Taiwan", wide=True)], table,
                 t("同一個產業不代表會一起漲跌，客戶、產品和比重都不同。", "The same sector does not mean the same move: customers, products and weights differ."),
-                t("本站的跨市場類股清單", "This site's cross-market sector list"), "昨晚美股漲了，今天台股該看誰？同一條供應鏈，兩邊各有這些公司：",
+                t("本站的跨市場類股清單", "This site's cross-market sector list"), "美股一動，台股跟著看誰？同一條供應鏈，兩邊各有這些公司：",
                 [f"{row[0]['zh']}：{row[1]['zh'].split('、')[0]} ↔ {'、'.join(row[2]['zh'].split('、')[:2])}" for row in table], "完整對照表：", compiled(today.isoformat()))
 
 
