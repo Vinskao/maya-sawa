@@ -1,5 +1,7 @@
 # AI 搜尋曝光檢視（AI 自動檢視 → /palais 儀表板 → Claude 修繕）
 
+> 2026-12-24：使用者改由 Muse 處理這項檢視，週一 04:30 的 Claude 排程已停用（未刪除）。下文的排程說明保留作為重新啟用時的依據。
+
 > **2026-11-15 最新：完全由 AI 檢視，移除手動表單。** 擁有者要求不要手填。
 > - **Gemini**：週一 routine 呼叫 `POST /ai-visibility/probe/gemini`，後端用 Google AI Studio 免費 API key（`gemini-2.5-flash`＋Google 搜尋 grounding）逐字問本週 3 個關鍵字；名次＝tymultiverse.cc 在引用來源中的位置。key 放 k8s Secret `gemini-visibility`（`GEMINI_API_KEY`，optional，未設定回 503）。
 > - **Claude**：同一 routine 用自己的網頁搜尋逐字搜關鍵字，`POST /ai-visibility/auto`（agent key，只收 gemini／claude）。
