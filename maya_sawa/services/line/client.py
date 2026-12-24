@@ -6,6 +6,7 @@ import hmac
 import httpx
 
 API = "https://api.line.me/v2/bot"
+FILES = "https://api-data.line.me/v2/bot"
 MAX_TEXT = 5000
 
 
@@ -44,10 +45,10 @@ class LineClient:
         self.http = http or httpx.Client(timeout=15)
         self.headers = {"Authorization": f"Bearer {token}"}
 
-    def _call(self, method: str, path: str, **options) -> httpx.Response:
+    def _call(self, method: str, path: str, base: str = API, **options) -> httpx.Response:
         headers = {**self.headers, **options.pop("headers", {})}
         try:
-            answer = self.http.request(method, API + path, headers=headers, **options)
+            answer = self.http.request(method, base + path, headers=headers, **options)
         except httpx.HTTPError as exc:
             raise LineUnknown(type(exc).__name__) from None
         if answer.status_code >= 500:
@@ -90,3 +91,17 @@ class LineClient:
 
     def set_webhook(self, url: str) -> None:
         self._call("PUT", "/channel/webhook/endpoint", json={"endpoint": url})
+
+    def add_menu(self, menu: dict, picture: bytes) -> str:
+        """Create a menu with its picture and show it to every friend; returns its id."""
+        menu_id = self._call("POST", "/richmenu", json=menu).json()["richMenuId"]
+        try:
+            self._call("POST", f"/richmenu/{menu_id}/content", base=FILES, content=picture, headers={"Content-Type": "image/png"})
+            self._call("POST", f"/user/all/richmenu/{menu_id}")
+        except (LineRefused, LineUnknown):
+            self.remove_menu(menu_id)   # it is tried again every ten minutes; half-made menus must not pile up
+            raise
+        return menu_id
+
+    def remove_menu(self, menu_id: str) -> None:
+        self._call("DELETE", f"/richmenu/{menu_id}")

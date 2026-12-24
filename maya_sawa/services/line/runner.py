@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import digest, replies
+from . import digest, menu, replies
 from .client import LineClient, LineRefused, LineUnknown, text_message
 
 logger = logging.getLogger(__name__)
@@ -15,6 +15,7 @@ TAIPEI = ZoneInfo("Asia/Taipei")
 SEND_WEEKDAY, SEND_FROM, SEND_UNTIL = 5, 10, 18   # Saturday, Taiwan hours: after the U.S. week has closed
 CHECK_SECONDS = 600
 WEEK_KEY, SENT_COMPARISONS, WEBHOOK_KEY, WEBHOOK_ALERT = "line:week", "line:comparisons", "line:webhook", "line:webhook_off"
+MENU_KEY = "line:menu"
 WEBHOOK_URL = os.getenv("LINE_WEBHOOK_URL", "https://tymultiverse.cc/maya-sawa/line/webhook")
 
 
@@ -77,6 +78,17 @@ def connect_webhook(state, client, notify) -> None:
     elif state.get(WEBHOOK_ALERT) is None:
         state.set(WEBHOOK_ALERT, "off")
         notify("LINE 自動回覆還沒打開", "請到 LINE Developers → 你的 channel → Messaging API，把「Use webhook」打開。")
+
+
+def show_menu(state, client) -> None:
+    """Put up the menu once, and again only when its picture or buttons changed. The one it replaces is removed."""
+    known = json.loads(state.get(MENU_KEY) or "{}")
+    if known.get("version") == menu.version():
+        return
+    menu_id = client.add_menu(menu.MENU, menu.PICTURE.read_bytes())
+    state.set(MENU_KEY, json.dumps({"version": menu.version(), "id": menu_id}))
+    if known.get("id"):
+        client.remove_menu(known["id"])
 
 
 # ---- production wiring ----
@@ -163,6 +175,10 @@ def check() -> str:
         connect_webhook(state, client, _notify)
     except (LineRefused, LineUnknown) as exc:
         logger.warning("LINE webhook not set: %s", exc)
+    try:
+        show_menu(state, client)
+    except (LineRefused, LineUnknown) as exc:
+        logger.warning("LINE menu not set: %s", exc)
     return run_week(state, client, load, datetime.now(timezone.utc), _notify)
 
 
