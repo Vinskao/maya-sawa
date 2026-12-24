@@ -28,6 +28,7 @@ flowchart TD
 | `market-taiwan-sonnet.md` / `market-taiwan-opus.md` | 市場 AI 分析｜台股收盤後（Sonnet／Opus 輪班），週一至週五 21:15 |
 | `weekly-maintenance-{backend,maya-sawa,frontend}.md` | 每週維護，各自週三／週六／週日 01:00 |
 | `benchmark-claim-extraction.md` | 年報主張萃取（Sonnet），每天 19:30（台北）；只萃取 Benchmark 龍頭年報、每輪 6 份，提案由 20:30 的 Sonnet 審核班處理（2026-11-18） |
+| `weekly-tech-article.md` | 每週技術探討文，週一 09:00；跑在另一個環境（TY Blog Weekly），網路與 key 要另外設定，見 [CLAUDE_WEEKLY_TECH_ARTICLE.md](CLAUDE_WEEKLY_TECH_ARTICLE.md) |
 | `peer-comparison.md` | 同業比較，每天 15:40；一輪寫 2 組（沒寫過的最多 4 組），見 [PEER_COMPARISON.md](PEER_COMPARISON.md) |
 | `report-claim-extraction.md` | 市場報告｜萃取主張，每天 20:30 |
 | `ai-visibility-fix.md` | AI 曝光審核、自然搜尋 SEO 週檢與網站修繕，週一 04:30（見 AI_VISIBILITY.md） |
@@ -43,7 +44,6 @@ flowchart TD
 
 **未遷移（原因）：**
 - 日記敘事：打的是 `/tymb/diary/agent`（另一個後端），而 agent key 的 network secret 路徑前綴只限 `/maya-sawa/`；要先決定它的 key 怎麼給。
-- 每週技術探討文：跑在另一個環境（TY Blog Weekly），網路設定獨立。
 - 審核 GPT 每週提案：2026-11-02 建立時就直接寫新網址，仍是完整提示詞。
 
 ## 開發方法

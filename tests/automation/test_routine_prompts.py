@@ -14,6 +14,7 @@ EXPECTED = {
     "weekly-maintenance-frontend.md", "weekly-maintenance-maya-sawa.md", "weekly-maintenance-backend.md",
     "report-claim-extraction.md", "report-finder.md", "maya-daily-fallback.md", "maya-daily-review.md",
     "ai-visibility-fix.md", "ai-visibility-codex.md", "benchmark-claim-extraction.md", "peer-comparison.md",
+    "weekly-tech-article.md",
 }
 
 GUIDE = re.compile(r"routines/guides/[\w-]+\.md")
@@ -71,6 +72,22 @@ def test_peer_comparison_says_what_the_server_refuses_and_its_examples_pass():
         assert peers._text({"zh": example, "en": "x"}, kind, 200 if kind == "摘要" else 40) == [], example
         assert kind == "標題" or len(example) >= peers.SUMMARY_MIN + 20, example
         assert not any(words in example for words in peers.EMPTY_TITLES), example
+
+
+def test_the_weekly_article_is_written_even_when_the_site_cannot_be_reached_and_passes_the_sites_own_check():
+    """2026-12-21: the run stopped at an expired certificate and wrote nothing. The old prompt also asked for a heading the
+    site's check refuses (限制與下一步) and never mentioned the flowchart the check requires."""
+    text = (ROOT / "routines" / "weekly-tech-article.md").read_text(encoding="utf-8")
+    assert "https://tymultiverse.cc/maya-sawa/blog/agent/weekly" in text and "writingGuide.ts" in text
+    assert "check_article.mjs" in text and (ROOT / "maya_sawa/public_scripts/check_article.mjs").is_file()
+    assert "連不到網站不是停止的理由" in text and "完整 Markdown" in text and "flowchart TD" in text
+    order = [text.index(step) for step in ("## 2. 選題", "## 3. 先收集證據", "## 4. 大綱", "## 5. 寫", "## 6. 檢查", "## 7. 發布")]
+    assert order == sorted(order)
+    headings = re.findall(r"`## ([^`]+)`", text)
+    for heading in ("問題", "原理", "流程", "實作", "替代方案", "驗證", "限制", "參考資料", "定義與公式", "算例", "敏感度與反例"):
+        assert heading in headings, heading
+    assert not any(re.search("下一步|近期|本週|決策", heading) for heading in headings)
+    assert "Wavo" in text and "只學寫法" in text
 
 
 def test_no_instruction_file_names_the_retired_host_except_to_say_it_is_retired():
