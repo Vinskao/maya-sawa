@@ -540,7 +540,10 @@ def test_get_cached_payload_returns_stale_cache_when_expired():
     assert result == stale_payload
 
 
-def test_get_cached_payload_raises_when_cache_missing():
+def test_get_cached_payload_raises_when_cache_missing(monkeypatch):
+    from maya_sawa.databases.market_fundamentals_db import market_fundamentals_db
+    # The stored quote is the second source; a developer's own database may really hold one.
+    monkeypatch.setattr(market_fundamentals_db, "quote_snapshots", lambda items: [])
     service = ShioajiMarketService()
     service._read_cached_payload = lambda key: None  # type: ignore[method-assign]
 

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from . import comparison_promo
 from .meta import GRAPH, THREADS, PublishError, _call
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ HOURS = range(12, 22)  # Taipei hours in which the post of the day may go out
 MAX_TEXT = 400  # with the address and the note it stays under Threads' 500
 QUIET_POSTS, REST = 3, timedelta(days=28)  # nobody came after three posts: try again in four weeks
 REPEAT_AFTER = timedelta(days=30)
-KEEP_PLAN = 400
+KEEP_PLAN = 800
 _ID = re.compile(r"[a-z0-9-]{1,24}")
 
 
@@ -64,15 +65,20 @@ def save_plan(outbox, rows):
     outbox.set(PLAN, json.dumps(rows[-KEEP_PLAN:], ensure_ascii=False))
 
 
+def _own(rows) -> list[dict]:
+    """Posts about a whole service. The comparisons are a series of their own and do not use up a service's turn."""
+    return [row for row in rows if not row.get("series")]
+
+
 def due_today(rows, now) -> bool:
-    now = now.astimezone(TAIPEI)
+    now, rows = now.astimezone(TAIPEI), _own(rows)
     return now.hour in HOURS and not (rows and datetime.fromisoformat(rows[-1]["at"]).astimezone(TAIPEI).date() >= now.date())
 
 
 def _best(services, rows, visits, now):
     """(service, angle, round): least promoted service first, then the one that brings most people; unused angles first."""
     def used(service):
-        return [row for row in rows if row["code"].split(".")[0] == service["id"]]
+        return [row for row in _own(rows) if row["code"].split(".")[0] == service["id"]]
 
     def visitors(service):
         """People who came from somewhere: opening the page directly says nothing about the posts."""
@@ -118,11 +124,19 @@ def tool_visits() -> dict:
     return {row["tool"]: row for row in reader_events_db.tool_visits(days=90)}
 
 
-def sources(outbox, now, fetch=fetch_services, visits=tool_visits) -> list[dict]:
+def sources(outbox, now, fetch=fetch_services, visits=tool_visits, comparisons=comparison_promo.read_comparisons) -> list[dict]:
     """The posts of the last week for the outbox; chooses today's first. Trouble here never blocks the other posts."""
     if not enabled():
         return []
     rows = plan(outbox)
+    if now.astimezone(TAIPEI).hour in comparison_promo.HOURS:
+        try:
+            entry = comparison_promo.pick(comparisons(), rows, now)
+            if entry:
+                rows.append(entry)
+                save_plan(outbox, rows)
+        except Exception as exc:
+            logger.warning("Comparison promotion skipped this run: %s", type(exc).__name__)
     if due_today(rows, now):
         try:
             entry = pick(fetch(), rows, visits(), now)

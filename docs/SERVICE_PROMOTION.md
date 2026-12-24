@@ -12,6 +12,7 @@ flowchart TD
   P -->|發過，或不在 12–22 點| X[等下一輪]
   P -->|還沒| K[service_promo.pick<br/>挑一篇]
   V[(近 90 天訪客<br/>tool_open)] --> K
+  Q[(同業比較的結論<br/>market_ai_analysis: peer)] -->|台北 8–12 點，一天一組| M[comparison_promo.pick] --> O
   K --> O[(outbox<br/>service:服務.角度:輪次)]
   O --> T[Threads] & F[Facebook] & I[Instagram] & L[LinkedIn]
   T & F & I & L -->|連結帶 utm| E[獨立入口]
@@ -29,6 +30,16 @@ flowchart TD
 4. 發了三篇都沒有人點的服務，休息 28 天再試。
 
 一天一篇，台北時間 12:00 之後的第一輪送出。網站或統計讀不到時，那一輪跳過，不影響個股分析的發文。
+
+## 同業比較系列
+
+2026-12-24 使用者同意上線。每一組同業比較（`/tools/peers/<組>`）自己發一篇，和「一天一個服務」分開排，不佔服務的輪次。
+
+1. 台北 08:00–12:00 的第一輪，一天一組；服務貼文 12:00 之後才發，兩者不會撞在一起。
+2. 沒發過的先發，公司多的優先。全部發過後，隔 28 天而且結論改過才再發。
+3. 文字是比較表已經存好的結論加固定開頭與結尾，發文時不經模型。
+4. 圖片由 `GET /market/publishing/comparisons/{組}/post.png`（貼文）與 `preview.png`（分享連結的預覽）即時畫出；`GET /market/publishing/cards/stock/{代號}/latest.png` 是單檔股票的預覽。前端 `/api/share-image` 轉接，畫不出來時用固定圖。
+5. 開關同 `SERVICE_PROMOTION_ENABLED`。LINE 週報提到的那一組也附上比較表連結。
 
 ## 開關與設定
 
@@ -52,4 +63,5 @@ flowchart TD
 1. 規則是純函式（`pick`），先寫 `tests/social/test_service_promo.py`：輪流、新服務插隊、一天一篇、沒人看就休息、只重發有效的。
 2. 平台與網站以假物件代替，測試不連網。前端給的清單先驗證（只准本站路徑、長度限制）才會發。
 3. 新增服務不用改這個倉庫；只改前端的 `catalog.ts` 與 `promos.ts`。
-4. 改挑選規則前，先看 `promotion` 的實際數字。
+4. 同業比較的規則與圖片在 `comparison_promo.py`，測試是 `tests/social/test_comparison_promo.py`；換行、字級用假的量字函式測，成品再用真實資料畫一張人工看。
+5. 改挑選規則前，先看 `promotion` 的實際數字。

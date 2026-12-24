@@ -18,6 +18,16 @@ from ..services.social.sources import with_company_name
 router = APIRouter(prefix='/market/publishing', tags=['publishing'])
 
 
+@router.get('/cards/stock/{code}/latest.png', include_in_schema=False)
+async def latest_card(code: str):
+    """The card behind a shared stock address (/stocks/?stock=): always the current analysis, so it may change."""
+    current = (await asyncio.to_thread(market_ai_analysis_db.read, 'stock', code)).get('analysis')
+    if not current:
+        raise HTTPException(404, 'No such card')
+    image = await asyncio.to_thread(lambda: render_card(with_company_name(current)))
+    return Response(image, media_type='image/png', headers={'Cache-Control': 'public, max-age=3600'})
+
+
 @router.get('/cards/{kind}/{code}/{revision}.png', include_in_schema=False)
 async def card(kind: str, code: str, revision: int):
     """Only the current revision of a public stock or US macro analysis; Instagram fetches this URL once per post."""
@@ -27,6 +37,20 @@ async def card(kind: str, code: str, revision: int):
     if not current or current['revision'] != revision:
         raise HTTPException(404, 'No such card')
     image = await asyncio.to_thread(lambda: render_card(with_company_name(current)))
+    return Response(image, media_type='image/png', headers={'Cache-Control': 'public, max-age=86400'})
+
+
+@router.get('/comparisons/{group}/{kind}.png', include_in_schema=False)
+async def comparison_picture(group: str, kind: str):
+    """The picture of one written industry comparison: `post` for the social posts, `preview` for shared links."""
+    from ..services.social import comparison_promo
+    if kind not in comparison_promo.SIZES:
+        raise HTTPException(404, 'No such picture')
+    found = await asyncio.to_thread(comparison_promo.read_comparisons)
+    item = next((row for row in found if row['id'] == group), None)
+    if not item:
+        raise HTTPException(404, 'No such comparison')
+    image = await asyncio.to_thread(comparison_promo.render, item, kind)
     return Response(image, media_type='image/png', headers={'Cache-Control': 'public, max-age=86400'})
 
 

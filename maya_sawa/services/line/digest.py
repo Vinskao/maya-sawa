@@ -84,7 +84,7 @@ def build(stocks: list[dict], comparison: dict | None, macro: dict | None, now: 
     if fresh:
         parts.append("▍這週更新\n" + "\n\n".join(f"{title(s)}（{s['verdict']}）\n{s['text']}" for s in fresh))
     if comparison:
-        parts.append(f"▍同業比較：{comparison['name']}\n{comparison['text']}")
+        parts.append(f"▍同業比較：{comparison['name']}\n{comparison['text']}\n看比較表：https://tymultiverse.cc/tools/peers/{comparison['id'].lower()}?utm_source=line&utm_campaign={comparison['id'].lower()}")
     if macro and now - _at(macro["updatedAt"]) <= WEEK and reader(macro["content"]):
         parts.append("▍總經\n" + brief(reader(macro["content"])))
     parts.append("完整分析：https://tymultiverse.cc/stocks/\n傳股票代號給我（例：2330），馬上回你最新分析。\n以上是研究整理，不是投資建議。")
