@@ -25,13 +25,20 @@ from ..databases.market_dashboard_db import market_dashboard_db
 from ..databases.market_history_db import market_history_db
 from ..services.shioaji_market import shioaji_market_service
 from .chip_fallback import PAGE_URL as FINMIND_URL, chip_rows
-from .schedule_log import beat
+from ..databases.schedule_run_db import schedule_run_db
+from .schedule_log import beat, note
+from .schedules import BY_ID
+from .taifex_quotes import _delivery_month
 
 logger = logging.getLogger(__name__)
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")
 # 18:20 picks up prices and institutional flows; margin (MI_MARGN) and borrowed-share sales (TWT93U) published
 # around 20:45 on 2026-10-19, so a 21:00 pass refreshes the recent days again and the day's chips land that night.
 COLLECTION_TIMES = ((18, 20), (21, 0))
+TAIFEX_OPEN_DATA = "https://openapi.taifex.com.tw/v1/"
+FUTURES_SCHEDULE = "futures-history"
+FUTURES_REST = timedelta(hours=6)      # after a refusal or any other failure
+FUTURES_CHECK_SECONDS = 600            # looks at our own database only
 
 
 def next_collection_run(now: datetime) -> datetime:
@@ -85,7 +92,7 @@ def _download_taifex_csv(request: urllib.request.Request, *, required_fields: se
         except (urllib.error.URLError, TimeoutError, http.client.HTTPException, ConnectionError,
                 UnicodeError, ValueError) as exc:
             last_error = exc
-            if attempt + 1 >= attempts:
+            if attempt + 1 >= attempts or getattr(exc, "code", None) in (403, 429):  # refused: asking again makes it worse
                 raise
             time.sleep(min(2 ** attempt, 8))
     raise last_error or ValueError("TAIFEX CSV download failed")
@@ -250,68 +257,37 @@ def parse_tpex_foreign_holding(payload: dict[str, Any]) -> list[dict[str, Any]]:
     })
 
 
-def parse_taifex_futures_institutional_csv(document: str, trading_date: date) -> list[dict[str, Any]]:
-    """Parse TAIFEX product-category futures institutional positions CSV."""
-    reader = csv.DictReader(io.StringIO(document))
-    required = {"日期", "身份別", "多方交易口數"}
-    if not reader.fieldnames or not required.issubset(reader.fieldnames):
-        raise ValueError("TAIFEX institutional endpoint returned a non-CSV response")
-    rows = []
-    for raw in reader:
-        if _normalize_date(raw.get("日期")) != trading_date:
+def parse_taifex_positions(rows: list[dict[str, Any]], product: str) -> dict[str, float | int]:
+    """What dealers, trusts and foreign investors traded and hold in one product ("臺股期貨")."""
+    values = {}
+    for raw in rows:
+        prefix = {"自營商": "dealer", "投信": "trust", "外資及陸資": "foreign"}.get(str(raw.get("Item") or "").strip())
+        if raw.get("ContractCode") != product or not prefix:
             continue
-        participant = str(raw.get("身份別") or "").strip()
-        prefix = {"自營商": "dealer", "投信": "trust", "外資及陸資": "foreign"}.get(participant)
-        if not prefix:
-            continue
-        metrics = {
-            f"{prefix}_long_trade_contracts": _number(raw.get("多方交易口數")),
-            f"{prefix}_long_trade_amount_thousands": _number(raw.get("多方交易契約金額(千元)")),
-            f"{prefix}_short_trade_contracts": _number(raw.get("空方交易口數")),
-            f"{prefix}_short_trade_amount_thousands": _number(raw.get("空方交易契約金額(千元)")),
-            f"{prefix}_net_trade_contracts": _number(raw.get("多空交易口數淨額")),
-            f"{prefix}_net_trade_amount_thousands": _number(raw.get("多空交易契約金額淨額(千元)")),
-            f"{prefix}_long_open_interest": _number(raw.get("多方未平倉口數")),
-            f"{prefix}_long_open_interest_amount_thousands": _number(raw.get("多方未平倉契約金額(千元)")),
-            f"{prefix}_short_open_interest": _number(raw.get("空方未平倉口數")),
-            f"{prefix}_short_open_interest_amount_thousands": _number(raw.get("空方未平倉契約金額(千元)")),
-            f"{prefix}_net_open_interest": _number(raw.get("多空未平倉口數淨額")),
-            f"{prefix}_net_open_interest_amount_thousands": _number(raw.get("多空未平倉契約金額淨額(千元)")),
-        }
-        rows.append({"code": "", "name": "", "values": {key: value for key, value in metrics.items() if value is not None}})
-    if not rows:
-        return []
-    combined = {key: value for row in rows for key, value in row["values"].items()}
-    return [{"code": "", "name": "", "values": combined}]
+        for side in ("Long", "Short", "Net"):
+            for name, field in (("trade_contracts", f"TradingVolume({side})"),
+                                ("trade_amount_thousands", f"TradingValue({side})(Thousands)"),
+                                ("open_interest", f"OpenInterest({side})"),
+                                ("open_interest_amount_thousands", f"ContractValueofOpenInterest({side})(Thousands)")):
+                if (number := _number(raw.get(field))) is not None:
+                    values[f"{prefix}_{side.lower()}_{name}"] = number
+    return values
 
 
-def parse_taifex_daily_futures_csv(document: str, selected_contracts: dict[str, dict[str, str]],
-                                  trading_date: date) -> list[dict[str, Any]]:
-    """Parse TAIFEX Big5 daily CSV, keeping regular-session rows only."""
-    reader = csv.DictReader(io.StringIO(document))
-    required = {"交易日期", "契約", "到期月份(週別)", "交易時段"}
-    if not reader.fieldnames or not required.issubset(reader.fieldnames):
-        raise ValueError("TAIFEX daily endpoint returned a non-CSV response")
-    rows = []
-    for raw in reader:
-        raw_date = _normalize_date(raw.get("交易日期"))
-        root = str(raw.get("契約") or "").strip().upper()
-        month = str(raw.get("到期月份(週別)") or "").strip()
-        session = str(raw.get("交易時段") or "").strip()
-        if raw_date != trading_date or session != "一般":
-            continue
-        for code, identity in selected_contracts.items():
-            if root != identity.get("root", "").upper() or month != identity.get("month", ""):
-                continue
-            metrics = {
-                "open": _number(raw.get("開盤價")), "high": _number(raw.get("最高價")),
-                "low": _number(raw.get("最低價")), "close": _number(raw.get("收盤價")),
-                "change": _number(raw.get("漲跌價")), "volume_contracts": _number(raw.get("成交量")),
-                "settlement": _number(raw.get("結算價")), "open_interest_contracts": _number(raw.get("未沖銷契約數")),
-            }
-            rows.append({"code": code.upper(), "name": identity.get("name") or code,
-                         "values": {key: value for key, value in metrics.items() if value is not None}})
-    return rows
+def parse_taifex_prices(rows: list[dict[str, Any]], contracts: dict[str, tuple[str, str]]) -> dict[str, dict[str, float | int]]:
+    """The day session of each wanted contract; `contracts` maps our code to the exchange's (product, month)."""
+    wanted: dict[tuple[str, str], list[str]] = {}
+    for code, key in contracts.items():
+        wanted.setdefault(key, []).append(code)
+    fields = {"open": "Open", "high": "High", "low": "Low", "close": "Last", "change": "Change", "volume_contracts": "Volume",
+              "settlement": "SettlementPrice", "open_interest_contracts": "OpenInterest"}
+    found = {}
+    for raw in rows:
+        codes = wanted.get((str(raw.get("Contract") or "").strip(), str(raw.get("ContractMonth(Week)") or "").strip()))
+        if codes and str(raw.get("TradingSession") or "").strip() == "一般":
+            values = {name: number for name, field in fields.items() if (number := _number(raw.get(field))) is not None}
+            found.update({code: values for code in codes})
+    return found
 
 
 def parse_tdcc_distribution(payload: list[dict[str, Any]], codes: list[str] | None = None) -> list[dict[str, Any]]:
@@ -451,7 +427,7 @@ class MarketHistoryCollector:
 
     async def enqueue_futures(self, instruments: list[dict[str, str]]) -> None:
         if instruments:
-            asyncio.create_task(asyncio.to_thread(self._collect_futures_codes_sync, instruments, self._backfill_days))
+            asyncio.create_task(asyncio.to_thread(self.run_futures, instruments))
 
     async def start(self) -> None:
         if self._task is None or self._task.done():
@@ -512,51 +488,30 @@ class MarketHistoryCollector:
     async def _daily_futures_loop(self) -> None:
         while True:
             try:
-                instruments = await asyncio.to_thread(market_dashboard_db.latest_futures_selections)
-                quote_targets = [item for item in instruments if item.get("code", "").upper() != "TXF"]
-                if quote_targets:
-                    try:
-                        quotes = await shioaji_market_service.get_dashboard_quotes(quote_targets)
-                        delivery_months = {item["symbol"].upper(): item.get("deliveryMonth", "") for item in quotes}
-                        instruments = [{**item,
-                                        "deliveryMonth": item.get("deliveryMonth") or delivery_months.get(item["code"].upper(), "")}
-                                       for item in instruments]
-                    except Exception as exc:
-                        logger.info("Could not resolve selected futures delivery months from Shioaji quotes: %s", exc)
-                collected = await asyncio.to_thread(self._collect_futures_codes_sync, instruments, self._backfill_days)
-                if not collected:
-                    # TAIFEX may temporarily throttle a range request or an
-                    # individual daily price request. Retry those uncovered
-                    # dates in this process instead of sleeping until tomorrow.
-                    # Not a failure yet: the schedule board calls it late when no retry has worked by the evening.
-                    await asyncio.sleep(300)
-                    continue
-                await beat("futures-history")
                 now = datetime.now(TAIPEI_TZ)
-                next_run = now.replace(hour=18, minute=30, second=0, microsecond=0)
-                if next_run <= now:
-                    next_run += timedelta(days=1)
-                await asyncio.sleep(max(60, (next_run - now).total_seconds()))
+                if await asyncio.to_thread(futures_due, now):
+                    instruments = await asyncio.to_thread(market_dashboard_db.latest_futures_selections)
+                    if await asyncio.to_thread(self.run_futures, instruments, now):
+                        await beat("futures-history")
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("TAIFEX daily history collection failed")
-                await beat("futures-history", False)
-                await asyncio.sleep(900)
+            await asyncio.sleep(FUTURES_CHECK_SECONDS)
 
-    def _collect_futures_codes_sync(self, instruments: list[dict[str, str]], days: int) -> bool:
-        if not market_history_db.sessions:
+    def run_futures(self, instruments: list[dict[str, str]], now: datetime | None = None) -> bool:
+        """Whether it worked. Nothing is asked for some hours after a failure, also not for a contract just added."""
+        now = now or datetime.now(TAIPEI_TZ)
+        if futures_resting(now):
+            logger.info("Futures prices wait: the last request failed less than %s ago", FUTURES_REST)
             return False
-        # Stock and futures backfills share an advisory lock. Do not skip this
-        # startup pass when the stock backfill currently owns the lock.
-        for attempt in range(6):
-            with market_history_db.collection_lock() as acquired:
-                if acquired:
-                    return not self.collect_futures_codes(instruments, days)
-            if attempt < 5:
-                time.sleep(10)
-        logger.info("Market history lock stayed busy; futures collection will retry")
-        return False
+        try:
+            self.collect_futures_codes(instruments)
+        except (urllib.error.URLError, TimeoutError, http.client.HTTPException, ConnectionError, ValueError, KeyError) as exc:
+            logger.warning("Futures prices failed, next try in %s: %s", FUTURES_REST, exc)
+            note(FUTURES_SCHEDULE, False, now)
+            return False
+        return True
 
     def _collect_codes_sync(self, codes: list[str], days: int) -> None:
         if not market_history_db.sessions:
@@ -596,135 +551,46 @@ class MarketHistoryCollector:
         tdcc_covered = market_history_db.covered_codes(["tdcc:distribution-history"], codes, dates)
         self._collect_tdcc_history_range(codes, dates, tdcc_covered)
 
-    def collect_futures_codes(self, instruments: list[dict[str, str]], days: int | None = None) -> bool:
-        """Backfill regular-session daily TAIFEX prices for selected listed contracts."""
-        selected = {}
-        for item in instruments:
-            code = str(item.get("code") or "").strip().upper()
-            month = str(item.get("deliveryMonth") or "").replace("/", "").strip()
-            suffix = re.search(r"([FGHJKMNQUVXZ])(\d)$", code)
-            # Shioaji's continuous TAIEX future is TXF; TAIFEX's daily CSV
-            # identifies the same contract root as TX.
-            root = ("TX" if code == "TXF" else code[:-2] if suffix else
-                    re.match(r"^([A-Z]+)", code).group(1) if re.match(r"^([A-Z]+)", code) else "")
-            if not month and suffix:
-                month_number = {"F": "01", "G": "02", "H": "03", "J": "04", "K": "05", "M": "06",
-                                "N": "07", "Q": "08", "U": "09", "V": "10", "X": "11", "Z": "12"}[suffix.group(1)]
-                year = datetime.now(TAIPEI_TZ).year // 10 * 10 + int(suffix.group(2))
-                month = f"{year:04d}{month_number}"
-            if code and root and (re.fullmatch(r"\d{6}", month) or code == "TXF"):
-                selected[code] = {"root": root, "month": month, "name": item.get("name", code)}
-        if not selected or not market_history_db.sessions:
-            return False
-        had_errors = False
-        now = datetime.now(TAIPEI_TZ)
-        latest = now.date() if (now.hour, now.minute) >= (18, 20) else now.date() - timedelta(days=1)
-        period = max(1, min(days or self._backfill_days, 366))
-        dates = [latest - timedelta(days=offset) for offset in range(period)
-                 if (latest - timedelta(days=offset)).weekday() < 5]
-        source = "taifex:daily-futures-price"
-        institutional_source = "taifex:futures-institutional"
-        covered = market_history_db.covered_codes([source, institutional_source], list(selected), dates)
-        price_url = "https://www.taifex.com.tw/cht/3/futDataDown"
-        institutional_url = "https://www.taifex.com.tw/cht/3/futContractsDateDown"
-        for trading_date in sorted(dates):
-            refresh_recent = (latest - trading_date).days <= 3
-            price_targets = [code for code in selected if refresh_recent or (source, code, trading_date) not in covered]
-            institutional_targets = [code for code in selected if refresh_recent or (institutional_source, code, trading_date) not in covered]
-            date_contracts = {}
-            for code in price_targets:
-                identity = selected[code].copy()
-                if code == "TXF" and not identity["month"]:
-                    identity["month"] = _taifex_front_month(trading_date)
-                date_contracts[code] = identity
-            for root in sorted({date_contracts[code]["root"] for code in price_targets}):
-                target_codes = [code for code in price_targets if date_contracts[code]["root"] == root]
-                form = urllib.parse.urlencode({"down_type": "1", "queryStartDate": trading_date.strftime("%Y/%m/%d"),
-                                               "queryEndDate": trading_date.strftime("%Y/%m/%d"),
-                                               "commodity_id": "specialid", "commodity_id2": root}).encode()
-                request = urllib.request.Request(price_url, data=form, headers={"Content-Type": "application/x-www-form-urlencoded",
-                    "User-Agent": "TY-Multiverse-MarketDashboard/1.0"})
-                try:
-                    document = _download_taifex_csv(request, required_fields={
-                        "交易日期", "契約", "到期月份(週別)", "交易時段"}, timeout=25)
-                    rows = parse_taifex_daily_futures_csv(document,
-                        {code: date_contracts[code] for code in target_codes}, trading_date)
-                    market_history_db.write_source_day(source, trading_date, "futures", rows, target_codes,
-                        status="ok" if rows else "no_data", detail="regular session; one row per listed contract month",
-                        source_url=price_url, unit="points / contracts")
-                except (urllib.error.URLError, TimeoutError, http.client.HTTPException, ConnectionError,
-                        UnicodeError, ValueError) as exc:
-                    had_errors = True
-                    logger.warning("TAIFEX history source failed: %s %s: %s", root, trading_date, exc)
-                    market_history_db.write_source_day(source, trading_date, "futures", [], target_codes,
-                        status="error", detail=str(exc)[:300], source_url=price_url, unit="points / contracts")
-                time.sleep(max(self._request_delay, 0.5))
-        # The official endpoint accepts a date range and returns all daily
-        # category rows. Fetch once per commodity instead of once per day; this
-        # avoids TAIFEX rate limits during a 92-day startup backfill.
-        institutional_by_date: dict[date, list[str]] = {}
-        commodity_by_code: dict[str, str] = {}
-        for trading_date in sorted(dates):
-            refresh_recent = (latest - trading_date).days <= 3
-            for code in selected:
-                if not refresh_recent and (institutional_source, code, trading_date) in covered:
-                    continue
-                root = selected[code]["root"]
-                # TAIFEX publishes stock-futures institutions only as a
-                # combined stock-futures product (STF). Do not attribute
-                # that aggregate to every individual contract. Keep exact
-                # contract-level coverage explicitly non-applicable.
-                if root not in {"TX", "STF"}:
-                    market_history_db.write_source_day(
-                        institutional_source, trading_date, "futures", [], [code],
-                        status="no_data", detail="TAIFEX institutional positions are not published per stock-futures contract",
-                        source_url=institutional_url, unit="contracts / TWD thousands")
-                    continue
-                commodity = "TXF" if code == "TXF" else root
-                commodity_by_code[code] = commodity
-                institutional_by_date.setdefault(trading_date, []).append(code)
-        for commodity in sorted(set(commodity_by_code.values())):
-            commodity_codes = [code for code, value in commodity_by_code.items() if value == commodity]
-            commodity_dates = [trading_date for trading_date, codes in institutional_by_date.items()
-                               if any(code in commodity_codes for code in codes)]
-            if not commodity_dates:
-                continue
-            form = urllib.parse.urlencode({
-                "queryStartDate": min(commodity_dates).strftime("%Y/%m/%d"),
-                "queryEndDate": max(commodity_dates).strftime("%Y/%m/%d"),
-                "commodityId": commodity,
-            }).encode()
-            request = urllib.request.Request(institutional_url, data=form, headers={
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Referer": "https://www.taifex.com.tw/cht/3/futContractsDateView",
-                "User-Agent": "TY-Multiverse-MarketDashboard/1.0"})
-            try:
-                document = _download_taifex_csv(request, required_fields={"日期", "身份別", "多方交易口數"})
-                for trading_date in sorted(commodity_dates):
-                    target_codes = [code for code in institutional_by_date[trading_date]
-                                    if commodity_by_code.get(code) == commodity]
-                    aggregate = parse_taifex_futures_institutional_csv(document, trading_date)
-                    rows = [{"code": code, "name": selected[code]["name"], "values": aggregate[0]["values"]}
-                            for code in target_codes] if aggregate else []
-                    category = "股票期貨商品彙總" if commodity == "STF" else f"{commodity}商品彙總"
-                    market_history_db.write_source_day(institutional_source, trading_date, "futures", rows,
-                        target_codes, status="ok" if rows else "no_data",
-                        detail=f"{category}; not specific-contract positions", source_url=institutional_url,
-                        unit="contracts / TWD thousands")
-            except (urllib.error.URLError, TimeoutError, http.client.HTTPException, ConnectionError,
-                    UnicodeError, ValueError) as exc:
-                had_errors = True
-                logger.warning("TAIFEX futures institutional history failed: %s %s–%s: %s", commodity,
-                               min(commodity_dates), max(commodity_dates), exc)
-                for trading_date in commodity_dates:
-                    target_codes = [code for code in institutional_by_date[trading_date]
-                                    if commodity_by_code.get(code) == commodity]
-                    market_history_db.write_source_day(institutional_source, trading_date, "futures", [],
-                        target_codes, status="error", detail=str(exc)[:300], source_url=institutional_url,
-                        unit="contracts / TWD thousands")
-            if self._request_delay:
-                time.sleep(self._request_delay)
-        return had_errors
+    def collect_futures_codes(self, instruments: list[dict[str, str]]) -> None:
+        """The latest trading day's prices and institutional positions of these contracts: two requests, whatever their number."""
+        names = {str(item.get("code") or "").strip().upper(): item.get("name") for item in instruments}
+        names.pop("", None)
+        if not names or not market_history_db.sessions:
+            return
+        prices = _taifex_open_data("DailyMarketReportFut")
+        day = _normalize_date(prices[0]["Date"])
+        contracts = {}
+        for code in names:
+            month = _delivery_month(code, datetime.combine(day, datetime.min.time()))
+            if code == "TXF":
+                contracts[code] = ("TX", _taifex_front_month(day))
+            elif month:
+                contracts[code] = (code[:3], month)
+        found = parse_taifex_prices(prices, contracts)
+        market_history_db.write_source_day(
+            "taifex:daily-futures-price", day, "futures", self._futures_rows(found, names), list(names), status="ok",
+            detail="regular session; one row per listed contract month", source_url=TAIFEX_OPEN_DATA + "DailyMarketReportFut",
+            unit="points / contracts")
+
+        page = "MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate"
+        positions = _taifex_open_data(page)
+        day = _normalize_date(positions[0]["Date"])
+        others = [code for code in names if code != "TXF"]
+        if "TXF" in names:
+            values = parse_taifex_positions(positions, "臺股期貨")
+            market_history_db.write_source_day(
+                "taifex:futures-institutional", day, "futures", self._futures_rows({"TXF": values} if values else {}, names), ["TXF"],
+                status="ok", detail="臺股期貨; not specific-contract positions", source_url=TAIFEX_OPEN_DATA + page,
+                unit="contracts / TWD thousands")
+        if others:  # published for all stock futures together: never shown as one contract's
+            market_history_db.write_source_day(
+                "taifex:futures-institutional", day, "futures", [], others, status="no_data",
+                detail="TAIFEX institutional positions are not published per stock-futures contract",
+                source_url=TAIFEX_OPEN_DATA + page, unit="contracts / TWD thousands")
+
+    @staticmethod
+    def _futures_rows(found: dict[str, dict], names: dict[str, str]) -> list[dict[str, Any]]:
+        return [{"code": code, "name": names[code] or code, "values": values} for code, values in found.items()]
 
     def _collect_source_day(self, source_key: str, trading_date: date, codes: list[str]) -> None:
         product_type, template, unit = self.SOURCE_CONFIG[source_key]
@@ -867,6 +733,32 @@ class MarketHistoryCollector:
         if source_key == "tpex:borrow-short": return parse_tpex_borrow_short(payload)
         if source_key == "tdcc:distribution-latest": return parse_tdcc_distribution(payload)
         raise ValueError(f"Unknown market data source: {source_key}")
+
+
+def _taifex_open_data(page: str) -> list[dict[str, Any]]:
+    """The exchange's open data for programs. Its website refuses programs since December 2026; do not go back to it."""
+    request = urllib.request.Request(TAIFEX_OPEN_DATA + page, headers={
+        "Accept": "application/json", "User-Agent": "TY-Multiverse-MarketDashboard/1.0"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        rows = json.loads(response.read().decode("utf-8-sig"))
+    if not isinstance(rows, list) or not rows:
+        raise ValueError(f"TAIFEX open data {page} is empty")
+    return rows
+
+
+def futures_runs() -> tuple[datetime | None, datetime | None]:
+    """When the daily run last worked and last failed. In the database, so a deploy does not forget it."""
+    return schedule_run_db().all().get(FUTURES_SCHEDULE, (None, None))
+
+
+def futures_resting(now: datetime) -> bool:
+    ok, failed = futures_runs()
+    return bool(failed and (not ok or failed > ok) and now < failed + FUTURES_REST)
+
+
+def futures_due(now: datetime) -> bool:
+    ok, _ = futures_runs()
+    return not futures_resting(now) and (not ok or ok < BY_ID[FUTURES_SCHEDULE].when.last_due(now))
 
 
 def _taifex_front_month(trading_date: date) -> str:

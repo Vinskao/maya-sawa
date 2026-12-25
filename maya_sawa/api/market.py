@@ -1455,7 +1455,7 @@ async def _collect_added(items: list[dict]) -> None:
         from ..services.market_price_targets import price_target_collector
         await price_target_collector.collect_now([{**item, "market": "TW"} for item in items if item["productType"] == "stock"])
     if futures:
-        await asyncio.to_thread(market_history_collector.collect_futures_codes, futures)
+        await asyncio.to_thread(market_history_collector.run_futures, futures)
 
 
 async def _portfolio_with_ibkr() -> dict:

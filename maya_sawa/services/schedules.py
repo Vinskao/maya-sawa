@@ -140,7 +140,7 @@ SCHEDULES: tuple[Schedule, ...] = (
     Schedule("conferences", "server", ("法說會", "Investor conferences"), At(("07:05", "19:05"))),
     Schedule("institutions", "server", ("三大法人", "Institutional totals"), At(("17:45",))),
     Schedule("price-history", "server", ("個股日線", "Daily stock prices"), At(("18:20", "21:00"))),
-    Schedule("futures-history", "server", ("期貨日線", "Daily futures prices"), At(("18:30",))),
+    Schedule("futures-history", "server", ("期貨日線", "Daily futures prices"), At(("08:00", "18:30"))),
     Schedule("share-cards", "server", ("資料卡", "Data cards"), At(("06:00", "17:00", "21:00"))),
     Schedule("notice-digest", "server", ("晚間工作回報", "Evening work report"), At(("22:40",))),
     Schedule("macro", "server", ("總經指標", "Macro series"), _every(hours=6)),
