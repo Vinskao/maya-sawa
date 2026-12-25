@@ -12,6 +12,8 @@ from zoneinfo import ZoneInfo
 
 import redis
 
+from . import broker_contracts
+
 
 logger = logging.getLogger(__name__)
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")
@@ -151,6 +153,8 @@ class ShioajiMarketService:
         self._refresh_task: asyncio.Task[None] | None = None
         self._quote_interval_seconds = max(900, int(os.getenv("SHIOAJI_QUOTE_CACHE_SECONDS", "900")))
         self._last_quote_attempt = float("-inf")
+        self._last_futures_attempt = float("-inf")
+        self._latest_quotes: dict[str, tuple[float, list[dict]]] = {}   # what the shared cache holds, by source
         self._last_usage_attempt = float("-inf")
         self._pending_quotes: list[dict] = []
         self._portfolio_cache_seconds = int(
@@ -276,21 +280,29 @@ class ShioajiMarketService:
         from ..databases.market_fundamentals_db import market_fundamentals_db
         if not self._pending_quotes:
             now = time.monotonic()
-            from . import taifex_quotes, twse_quotes
+            from . import futures_session, twse_quotes
             local = datetime.now(TAIPEI_TZ)
-            stocks_open, futures_open = twse_quotes.collecting(local), taifex_quotes.session(local) is not None
             broker = os.getenv("SHIOAJI_QUOTE_POLL_ENABLED", "false").lower() == "true"
             interval = self._quote_interval_seconds if broker else twse_quotes.INTERVAL_SECONDS
-            if (not market_fundamentals_db.quote_storage_ready or now - self._last_quote_attempt < interval
-                    or not (broker or stocks_open or futures_open)):
+            quotes_due = now - self._last_quote_attempt >= interval and (broker or twse_quotes.collecting(local))
+            futures_due = (not broker and self.configured and futures_session.session(local) is not None
+                           and now - self._last_futures_attempt >= self._quote_interval_seconds)
+            if not market_fundamentals_db.quote_storage_ready or not (quotes_due or futures_due):
                 return []
-            self._last_quote_attempt = now
-            if broker:
-                rows = await self._run_with_relogin(lambda api: self._fetch_dashboard_quotes(api, selected), retry=False)
-            else:
-                rows = await asyncio.to_thread(twse_quotes.fetch_taiwan_quotes, selected) if stocks_open else []
-                if futures_open:
-                    rows = rows + await asyncio.to_thread(taifex_quotes.fetch_futures_quotes, selected, local)
+            rows = []
+            if quotes_due:
+                self._last_quote_attempt = now
+                rows = (await self._run_with_relogin(lambda api: self._fetch_dashboard_quotes(api, selected), retry=False) if broker
+                        else await asyncio.to_thread(twse_quotes.fetch_taiwan_quotes, selected))
+                self._latest_quotes["quotes"] = (now, [row for row in rows if _has_price(row)])
+            if futures_due:
+                self._last_futures_attempt = now
+                try:
+                    futures = await self._run_with_relogin(lambda api: self._fetch_futures_quotes(api, selected), retry=False)
+                    self._latest_quotes["futures"] = (now, [row for row in futures if _has_price(row)])
+                    rows = rows + futures
+                except Exception:
+                    logger.warning("Futures quotes unavailable; the stored prices stay", exc_info=True)
             self._pending_quotes = [row for row in rows if _has_price(row)]
         valid = self._pending_quotes
         if not valid:
@@ -303,7 +315,9 @@ class ShioajiMarketService:
             for row, quote in zip(valid, quotes):
                 if alias := row.get("snapshotKey"):
                     await asyncio.to_thread(self._write_cached_payload, alias, quote, ttl)
-            await asyncio.to_thread(self._write_cached_payload, "DASHBOARD_QUOTES_V3", quotes, ttl)
+            current = [{key: value for key, value in row.items() if key != "snapshotKey"}
+                       for taken, rows in self._latest_quotes.values() if time.monotonic() - taken < ttl for row in rows]
+            await asyncio.to_thread(self._write_cached_payload, "DASHBOARD_QUOTES_V3", current or quotes, ttl)
         except redis.RedisError:
             logger.warning("Market quote Redis write failed; PostgreSQL snapshots are available")
         return quotes
@@ -372,6 +386,8 @@ class ShioajiMarketService:
             refreshed = await self._refresh_payload("PORTFOLIO", self._fetch_portfolio)
             if refreshed:
                 self._last_portfolio_refresh = time.monotonic()
+        if self._api is not None:
+            await asyncio.to_thread(broker_contracts.keep)
 
     async def _refresh_loop(self) -> None:
         while True:
@@ -476,6 +492,7 @@ class ShioajiMarketService:
             raise ShioajiNotConfiguredError(
                 "SHIOAJI_API_KEY and SHIOAJI_SECRET_KEY are required"
             )
+        broker_contracts.restore()   # without the files the login downloads the whole list again
         api = sj.Shioaji(simulation=os.getenv("SHIOAJI_SIMULATION", "false").lower() == "true")
         api.login(
             api_key=api_key,
@@ -532,6 +549,20 @@ class ShioajiMarketService:
                 result["snapshotKey"] = aliases[identity]
             results.append(result)
         return results
+
+    @staticmethod
+    def _fetch_futures_quotes(api: Any, instruments: list[dict[str, str]]) -> list[dict[str, Any]]:
+        """TXF's front month (also stored under the TXF alias) and every held contract, in one request."""
+        wanted = {str(item.get("code") or "").upper() for item in instruments if item.get("productType") == "futures"}
+        front = ShioajiMarketService._nearest_txf_contract(api)
+        found = {str(contract.code).upper(): contract for contract in ShioajiMarketService._iter_futures_contracts(api.Contracts.Futures)
+                 if str(getattr(contract, "code", "")).upper() in wanted}
+        found[str(front.code).upper()] = front
+        rows = []
+        for contract, snapshot in zip(found.values(), api.snapshots(list(found.values()))):
+            row = {**ShioajiMarketService._snapshot_payload_from_snapshot(contract, snapshot), "productType": "futures"}
+            rows.append({**row, "snapshotKey": "TXF"} if contract is front else row)
+        return rows
 
     @staticmethod
     def _search_contracts(api: Any, query: str, product_type: str | None) -> list[dict[str, str]]:

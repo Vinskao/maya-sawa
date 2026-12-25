@@ -27,26 +27,39 @@ flowchart LR
 
 **持股清單（2026-12-14 使用者指定）。** 永豐帳戶每 19 分鐘同步一次（`SHIOAJI_PORTFOLIO_CACHE_SECONDS=1140`，上限 20 分鐘），新買的標的最晚下一次同步後加入抓價清單。
 
-## 期貨報價來源（2026-12-23）
+## 期貨報價來源（2026-12-25 改用永豐帳戶）
 
-永豐輪詢關閉後，台指期停在 12/12 的舊價。改抓期交所行情網（`mis.taifex.com.tw`）：台指期近月與持有中的個股期貨／指數期貨，
-日盤 08:45–14:00、夜盤 15:00–05:15（週五夜盤跨到週六），每 10 分鐘一次，走和股票相同的資料庫與 Redis 路徑。
-尚未成交的契約沒有價格，沿用前一次的值。
+期交所行情網從 2026-12-25 起拒絕程式，改問永豐：台指期近月與持有中的期貨，一次一個請求，日盤 08:45–14:00、夜盤 15:00–05:15
+（週五夜盤跨到週六），每 15 分鐘一次。股票仍由證交所報價提供，不向永豐要。失敗就保留資料庫的舊價，下一個 15 分鐘再試。
 
 ```mermaid
 flowchart LR
-    T[期交所行情網 日盤／夜盤] --> Q[taifex_quotes]
-    S[證交所 mis 盤中] --> W[twse_quotes]
-    Q --> R[_refresh_quote_batch 每 10 分鐘]
-    W --> R
+    T[永豐帳戶：台指期近月＋持有的期貨] -->|每 15 分鐘| R[_refresh_quote_batch]
+    S[證交所 mis 盤中] --> W[twse_quotes] -->|每 10 分鐘| R
     R --> P[(PostgreSQL 快照)]
-    R --> C[(Redis：TXF 與 DASHBOARD_QUOTES_V3)]
+    R -->|兩種來源各自最新的一批| C[(Redis：TXF 與 DASHBOARD_QUOTES_V3)]
     P --> D[/market/dashboard]
     C --> D
 ```
 
-開發方法：先用真實端點確認欄位與日盤／夜盤代號尾碼（`-F`／`-M`），夜盤過午夜的成交仍掛開盤那天的日期，需加一天。
-測試 `tests/market/test_taifex_quotes.py`。同一天發現兩則 Telegram 因單次連線失敗遺失，`telegram_notify` 對「確定沒送達」
+### 永豐合約清單一天只下載一次
+
+永豐每日流量 500 MB。實測登入時若 `~/.shioaji` 沒有合約檔，會下載整份清單約 37 MB；每次部署都是新容器，一天部署十幾次就用完。
+檔案還在時登入不花流量，抓報價也幾乎不花。
+
+```mermaid
+flowchart LR
+    L[要登入] --> F{資料夾有合約檔}
+    F -->|有| G[登入，不下載]
+    F -->|沒有| B{資料庫有今天 08:00 後的檔案}
+    B -->|有| R[寫回資料夾] --> G
+    B -->|沒有| N[登入並下載 37 MB] --> K[存進資料庫 maya_sawa_broker_contract_file]
+```
+
+只存 `contracts-*.parquet`；同一個資料夾的登入憑證（`token_pool`）不讀也不存。程式在 `services/broker_contracts.py`。
+
+開發方法：先在正式容器用「檔案在／不在」各登入一次讀流量，確認原因才改；測試用兩個空資料夾模擬新舊容器（`tests/integrations/test_broker_contracts.py`、`tests/market/test_futures_quotes.py`）。
+同一天發現兩則 Telegram 因單次連線失敗遺失，`telegram_notify` 對「確定沒送達」
 的情況（連不上、429、5xx）重試兩次，讀取逾時不重試以免重複；maya 只有一個 pod，readiness 逾時由 1 秒放寬到 5 秒。
 
 ## 開發方法

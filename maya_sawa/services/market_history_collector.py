@@ -26,7 +26,7 @@ from .chip_fallback import PAGE_URL as FINMIND_URL, chip_rows
 from ..databases.schedule_run_db import schedule_run_db
 from .schedule_log import beat, note
 from .schedules import BY_ID
-from .taifex_quotes import _delivery_month
+from .futures_session import delivery_month as _delivery_month
 
 logger = logging.getLogger(__name__)
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")

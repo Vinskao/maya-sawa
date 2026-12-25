@@ -224,7 +224,7 @@ def back(points, days) -> float | None:
 
 
 THERMOMETER = (
-    ("TW_VIX", "台灣恐慌指數", "Taiwan VIX", "", 1, "30 以上是恐慌", "Above 30 is panic"),
+    ("TW_VIX", "台灣恐慌指數（估算）", "Taiwan VIX (estimated)", "", 1, "30 以上是恐慌", "Above 30 is panic"),
     ("US_VIX", "美國 VIX", "U.S. VIX", "", 1, "20 以下算平靜", "Below 20 is calm"),
     ("TW_MARGIN_MAINTENANCE", "台股融資維持率", "Taiwan margin maintenance", "%", 1, "低於 130% 追繳", "Margin calls start below 130%"),
     ("TW_MARGIN_BALANCE", "台股融資餘額", "Taiwan margin loans", " 億", 0, "借錢買股票的總額", "Money borrowed to buy shares"),
@@ -249,7 +249,7 @@ def thermometer(data, now):
                 t("六個數字，和一個月前比。", "Six numbers, next to where they were a month ago."),
                 [column("指標", "Measure"), column("現在", "Now", number=True), column("一個月前", "A month ago", number=True), column("怎麼看", "How to read it", wide=True)], table,
                 t("各指標公布的時間不同，現在這一欄是各自最新的一筆。", "The measures are published at different times; “now” is the newest of each."),
-                t("期交所、證交所、Cboe、FRED", "TAIFEX, TWSE, Cboe and FRED"), "市場現在有多緊張？六個數字，和一個月前比：",
+                t("期交所（台灣恐慌指數為依其資料估算）、證交所、Cboe、FRED", "TAIFEX (Taiwan VIX estimated from its data), TWSE, Cboe and FRED"), "市場現在有多緊張？六個數字，和一個月前比：",
                 [f"{row[0]['zh']}：{row[2]['zh']} → {row[1]['zh']}" for row in table], "每個數字怎麼看，寫在表裡：")
 
 

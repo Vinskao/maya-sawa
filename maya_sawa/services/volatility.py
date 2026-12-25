@@ -1,8 +1,7 @@
-"""Taiwan VIX and U.S. VIX, for the live volatility charts at the top of the macro page (docs/VOLATILITY_CHARTS.md).
+"""U.S. VIX and the VIX futures stand-in, live, for the volatility charts at the top of the macro page (docs/VOLATILITY_CHARTS.md).
 
-History: TAIFEX publishes the Taiwan VIX daily close as one Big5 text file per month (only about four months stay online,
-so the series is accumulated in the macro cache). Live: TAIFEX's quote service (symbol TAIWANVIX, the page's own feed) and
-Yahoo's one-minute ^VIX chart. Both are unofficial for programmatic use, so a failing source is reported as null, never fatal.
+Live: Yahoo's one-minute ^VIX and VIXY charts, unofficial for programmatic use, so a failing source is reported as null, never
+fatal. The Taiwan VIX has no free live source for programs; its daily value is estimated in services/taiwan_vix.py.
 """
 import logging
 import re
@@ -14,37 +13,15 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-TAIPEI = ZoneInfo("Asia/Taipei")
 CHICAGO = ZoneInfo("America/Chicago")
 NEW_YORK = ZoneInfo("America/New_York")
-TW_VIX_MONTHLY_URL = "https://www.taifex.com.tw/file/taifex/Dailydownload/vix/log2data/{month}new.txt"
-TAIFEX_QUOTE_URL = "https://mis.taifex.com.tw/futures/api/getQuoteDetail"
 YAHOO_VIX_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX"
 YAHOO_VIXY_URL = "https://query1.finance.yahoo.com/v8/finance/chart/VIXY"
 CBOE_SETTLEMENT_URL = "https://www.cboe.com/us/futures/market_statistics/settlement/csv?dt={day}"
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36"
 LIVE_TTL_SECONDS = 30
 
-_DAY_ROW = re.compile(r"^(\d{4})(\d{2})(\d{2})\t")
-
-
-def parse_taifex_vix_monthly(text: str) -> list[dict]:
-    """Daily rows from a monthly file: date, time, VIX at 13:45:00, and the official last-minute average (the last column)."""
-    rows = []
-    for line in text.splitlines():
-        match = _DAY_ROW.match(line)
-        cells = [cell.strip() for cell in line.split("\t") if cell.strip()]
-        if not match or len(cells) < 3:
-            continue
-        try:
-            value = float(cells[-1])
-        except ValueError:
-            continue
-        rows.append({"code": "TW_VIX", "period": "-".join(match.groups()), "value": f"{value:.2f}"})
-    return rows
-
-
-def merge_history(stored: list[dict], rows: list[dict], code: str = "TW_VIX") -> list[dict]:
+def merge_history(stored: list[dict], rows: list[dict], code: str) -> list[dict]:
     """Everything stored so far plus the new rows; a new row replaces the stored value for the same day."""
     by_day = {row["period"]: row["value"] for row in stored}
     by_day.update({row["period"]: row["value"] for row in rows})
@@ -101,21 +78,6 @@ def _live(value: float, previous: float | None, high, low, as_of: str, **extra) 
             "changePercent": round(change / previous * 100, 2) if change is not None else None, "asOf": as_of, **extra}
 
 
-def parse_taifex_vix_quote(payload: dict) -> dict | None:
-    """TAIFEX quote service answer for TAIWANVIX; None when it carries no price (closed, or the service said no)."""
-    try:
-        quote = payload["RtData"]["QuoteList"][0]
-    except (KeyError, IndexError, TypeError):
-        return None
-    value = _number(quote.get("CLastPrice"))
-    stamp = f"{quote.get('CDate', '')}{str(quote.get('CTime', '')).zfill(6)}"
-    if value is None or not re.fullmatch(r"\d{14}", stamp):
-        return None
-    moment = datetime.strptime(stamp, "%Y%m%d%H%M%S").replace(tzinfo=TAIPEI)
-    return _live(value, _number(quote.get("CRefPrice")), _number(quote.get("CHighPrice")), _number(quote.get("CLowPrice")),
-                 moment.isoformat(), open=_number(quote.get("COpenPrice")), date=moment.date().isoformat())
-
-
 def parse_yahoo_vix(payload: dict) -> dict | None:
     try:
         meta = payload["chart"]["result"][0]["meta"]
@@ -167,18 +129,6 @@ def fetch_vix_futures_proxy(client: httpx.Client | None = None) -> dict | None:
             client.close()
 
 
-def fetch_taiwan_vix(client: httpx.Client | None = None) -> dict | None:
-    own = client is None
-    client = client or httpx.Client(timeout=10, headers={"User-Agent": USER_AGENT})
-    try:
-        response = client.post(TAIFEX_QUOTE_URL, json={"SymbolID": ["TAIWANVIX"]})
-        response.raise_for_status()
-        return parse_taifex_vix_quote(response.json())
-    finally:
-        if own:
-            client.close()
-
-
 def fetch_us_vix(client: httpx.Client | None = None) -> dict | None:
     own = client is None
     client = client or httpx.Client(timeout=10, headers={"User-Agent": USER_AGENT})
@@ -192,11 +142,11 @@ def fetch_us_vix(client: httpx.Client | None = None) -> dict | None:
 
 
 class VolatilityLive:
-    """Both live readings, refetched at most every 30 seconds however many browsers ask."""
+    """The live readings, refetched at most every 30 seconds however many browsers ask."""
 
-    def __init__(self, fetch_taiwan=fetch_taiwan_vix, fetch_us=fetch_us_vix, fetch_futures=fetch_vix_futures_proxy,
+    def __init__(self, fetch_us=fetch_us_vix, fetch_futures=fetch_vix_futures_proxy,
                  clock=lambda: datetime.now(timezone.utc)):
-        self._fetchers = {"TW_VIX": fetch_taiwan, "US_VIX": fetch_us, "VIX_FUT_PROXY": fetch_futures}
+        self._fetchers = {"US_VIX": fetch_us, "VIX_FUT_PROXY": fetch_futures}
         self._clock = clock
         self._lock = threading.Lock()
         self._at: datetime | None = None

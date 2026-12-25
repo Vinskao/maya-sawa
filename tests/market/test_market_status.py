@@ -420,3 +420,10 @@ def test_the_all_time_high_is_read_from_daily_closes():
     """Weekly bars only keep Friday's close: in 2026 they put the TAIEX high at 47,940 instead of 49,823."""
     from maya_sawa.services.market_status import YAHOO_ALL_URL
     assert "interval=1d" in YAHOO_ALL_URL
+
+
+def test_the_taiwan_vix_says_it_is_an_estimate_once_the_exchange_stopped_answering():
+    official = ms.tw_vix_item([("2026-12-23", 39.16), ("2026-12-24", 37.89)], date(2026, 12, 25))
+    estimate = ms.tw_vix_item([("2026-12-24", 37.89), ("2026-12-28", 38.40)], date(2026, 12, 28))
+    assert "12/24 收盤）" in official["zh"] and "estimated" not in official["en"]
+    assert "12/28 收盤估算）" in estimate["zh"] and "12/28 close, estimated)" in estimate["en"]

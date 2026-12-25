@@ -278,7 +278,7 @@ DGBAS_SERIES = {
 UMICH_SERIES = {
     "UMICH_CPI_EXPECTED_1Y": ("Michigan median expected inflation over next 12 months", "percent", "monthly"),
 }
-TW_VIX_SERIES = {"TW_VIX": ("Taiwan VIX (TAIFEX TAIEX options volatility index), daily close", "index points", "daily")}
+TW_VIX_SERIES = {"TW_VIX": ("Taiwan VIX (TAIEX options volatility index), daily; estimated from TAIFEX settlement prices since 2026-12-25", "index points", "daily")}
 VIX_FUTURES_SERIES = {"VIX_FUT_FRONT": ("Cboe VIX futures, front-month settlement", "index points", "daily")}
 TIER_SERIES = {
     "TIER_TW_GDP_FORECAST": ("TIER Taiwan real GDP growth forecast", "percent", "annual"),
@@ -1865,27 +1865,27 @@ class MarketMacroService:
             market_macro_db.finish_source_call(run_id, "error", detail=str(exc))
             raise
 
-    def _fetch_tw_vix(self, months: int = 6) -> int:
-        """Taiwan VIX daily closes from TAIFEX's monthly files (about four months stay online, so what was stored is kept
-        and extended). Every six hours; the live value comes from services/volatility.py, not from here."""
-        from maya_sawa.services import volatility
-        if _fetched_within("TW_VIX", 6 * 3600): return 0
-        run_id = market_macro_db.reserve_source_call("TAIFEXVix", daily_limit=8, minute_limit=2)
+    def _fetch_tw_vix(self, now: datetime | None = None) -> int:
+        """Taiwan VIX, estimated once per trading day from TAIFEX's open data (services/taiwan_vix.py) and added to the
+        official closes stored until 2026-12-24, which are never replaced. One request; a failure rests six hours."""
+        from maya_sawa.services import market_history_collector, taiwan_vix
+        now = now or datetime.now(ZoneInfo("Asia/Taipei"))
+        stored = (_macro_local_cache.get("series:TW_VIX") or {}).get("history") or []
+        newest = stored[-1]["period"] if stored else None
+        if not taiwan_vix.due(newest, now) or _fetched_within("TW_VIX", 6 * 3600): return 0
+        if market_macro_db.failed_within("TAIFEXVix", 6 * 3600): return 0
+        run_id = market_macro_db.reserve_source_call("TAIFEXVix", daily_limit=4, minute_limit=2)
         if run_id is None: raise RuntimeError("taifex_vix_daily_budget_exhausted")
         try:
-            today = datetime.now(ZoneInfo("Asia/Taipei")).date()
-            rows, status = [], None
-            for back in range(months):
-                year, month = divmod(today.year * 12 + today.month - 1 - back, 12)
-                status, raw = _request_free_cached(f"taifex:vix:{year}{month + 1:02d}", volatility.TW_VIX_MONTHLY_URL.format(month=f"{year}{month + 1:02d}"),
-                                                   ttl_seconds=3 * 3600 if back == 0 else 24 * 3600, extra_headers=BROWSER_AGENT)
-                rows += volatility.parse_taifex_vix_monthly(raw.decode("cp950", errors="replace"))
-                time.sleep(0.5)
-            if not rows: raise ValueError("taifex_vix_not_found")
-            stored = (_macro_local_cache.get("series:TW_VIX") or {}).get("history") or []
-            saved = self._cache_free_series(volatility.merge_history(stored, rows), TW_VIX_SERIES, "TAIFEX",
+            day, books = taiwan_vix.settlement_books(market_history_collector._taifex_open_data("DailyMarketReportOpt"))
+            value = taiwan_vix.estimate(day, books) if day else None
+            if value is None: raise ValueError("taiwan_vix_not_computable")
+            rows = [{"code": "TW_VIX", **row} for row in stored]
+            if day.isoformat() not in {row["period"] for row in stored}:
+                rows = sorted(rows + [{"code": "TW_VIX", "period": day.isoformat(), "value": f"{value:.2f}"}], key=lambda row: row["period"])
+            saved = self._cache_free_series(rows, TW_VIX_SERIES, "TAIFEX (estimated)",
                                             "https://www.taifex.com.tw/cht/7/vixDaily3MNew", fresh_for_seconds=6 * 3600)
-            market_macro_db.finish_source_call(run_id, "success", saved, http_status=status)
+            market_macro_db.finish_source_call(run_id, "success", saved)
             return saved
         except Exception as exc:
             market_macro_db.finish_source_call(run_id, "error", detail=str(exc)[:70])

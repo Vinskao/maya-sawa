@@ -10,6 +10,8 @@ from datetime import date, datetime, time as wall_time, timedelta, timezone
 
 import httpx
 
+from .taiwan_vix import OFFICIAL_UNTIL
+
 logger = logging.getLogger(__name__)
 
 TAIPEI = timezone(timedelta(hours=8))
@@ -225,7 +227,7 @@ TW_VIX_STALE_DAYS = 5
 
 
 def tw_vix_item(rows: list[tuple[str, float]], today: date) -> dict | None:
-    """Taiwan VIX (TAIFEX, daily close stored by market_macro): same levels as the U.S. VIX; calm days are info only,
+    """Taiwan VIX (daily, stored by market_macro; estimated since 2026-12-25): same levels as the U.S. VIX; calm days are info only,
     so it rides along with a banner but never raises one by itself."""
     if len(rows) < 2: return None
     last_day = date.fromisoformat(rows[-1][0])
@@ -235,7 +237,8 @@ def tw_vix_item(rows: list[tuple[str, float]], today: date) -> dict | None:
     level = ("alert" if closes[-1] >= VIX_ALERT or jump >= VIX_JUMP_ALERT else
              "warn" if closes[-1] >= VIX_WARN or jump >= VIX_JUMP_WARN or up >= 3 else "info")
     day = last_day.strftime("%m/%d")
-    zh, en = f"台灣 VIX {closes[-1]:.1f}（{jump:+.1f}%，{day} 收盤）", f"Taiwan VIX {closes[-1]:.1f} ({jump:+.1f}%, {day} close)"
+    note, note_en = ("估算", ", estimated") if last_day > OFFICIAL_UNTIL else ("", "")
+    zh, en = f"台灣 VIX {closes[-1]:.1f}（{jump:+.1f}%，{day} 收盤{note}）", f"Taiwan VIX {closes[-1]:.1f} ({jump:+.1f}%, {day} close{note_en})"
     if up >= 2:
         zh += f"，連漲 {up} 日（{closes[-up - 1]:.1f}→{closes[-1]:.1f}）"
         en += f", up {up} sessions in a row ({closes[-up - 1]:.1f} to {closes[-1]:.1f})"

@@ -1219,9 +1219,9 @@ async def get_market_macro_dashboard(historyMonths: int = 24):
         raise HTTPException(status_code=503, detail="Macroeconomic data is temporarily unavailable") from exc
 
 
-@router.get("/dashboard/volatility/live", **public_data("台指選擇權波動率指數（TAIFEX）與美國 VIX 的即時值", "總體經濟"))
+@router.get("/dashboard/volatility/live", **public_data("美國 VIX 與 VIX 期貨替代指標的即時值", "總體經濟"))
 async def get_volatility_live():
-    """Latest Taiwan VIX and U.S. VIX with the day's range; each is null when its source is down. Cached 30 seconds."""
+    """Latest U.S. VIX and the VIXY stand-in; each is null when its source is down. Cached 30 seconds. The Taiwan VIX is daily only."""
     from ..services.volatility import volatility_live
     return await asyncio.to_thread(volatility_live.get)
 
