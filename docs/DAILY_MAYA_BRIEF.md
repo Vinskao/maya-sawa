@@ -92,7 +92,7 @@ stateDiagram-v2
 - GPT 08:30 草稿排程已更新並在重新載入後讀回確認。播音稿只用中文逗號、句號，直接說明觀點、邏輯及必要風險，新聞事實和重要數字須有可核對的原始來源；來源網址與分析版本留在 sources，時間與核對摘要留在審核 note。
 - Claude 09:00 審核提示在重新登入後已保存並讀回確認，要求檢查格式、逐項核對原始來源；來源不可讀時保留 pending。
 - GPT 手動試跑提交 `64bf7afc-3cf3-42c3-aaa6-a07cf055f713`；Claude 首次審核認為格式合格，但 Default 網路政策擋下 www.bls.gov（403），保留 pending；三篇舊稿因格式不符退回。使用者授權後將 www.bls.gov 加入 Default 受限網域，重跑時 curl 仍 403，Claude 以 WebFetch 讀取 BLS 原文，核對發布時間、數字、措辭與推論後核准。公開 API 和首頁已顯示同一全文，正文僅中文逗號句號且無來源或版本字樣。首頁另顯示日期欄位。
-- 已知缺口：目前公開 daily API 仍回傳 sources、reviewNote、submittedAt、reviewedAt，並非真正只供內部審核；首頁正文未呈現這些欄位，需另修 API 契約。排程調整以雲端讀回及人工試跑驗證。
+- 審核備註（`reviewNote`）會寫到持股，**2026-12-25 起公開 daily API 不再回傳**；要看已核准稿的備註，用授權的 `GET /market/daily-maya/proposals?status=approved&day=D`。公開 API 仍回傳 sources、submittedAt、reviewedAt，首頁正文未呈現。排程調整以雲端讀回及人工試跑驗證。
 
 ## 2026-11-04 總經與個股雙段精讀
 

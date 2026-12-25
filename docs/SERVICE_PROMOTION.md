@@ -87,7 +87,7 @@ flowchart TD
 | `SERVICE_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會挑新貼文。關掉後，已排入的也不再送。使用者看過 21 則文字後，2026-12-24 同意開啟 |
 | `SERVICE_PROMOTION_VIDEO_ENABLED` | `k8s/deployment.yaml`，`true` 才會發有影片的服務。關著時那個服務不排，其他服務照發；已排入還沒送的也不再送。使用者看過影片與文字後，2026-12-25 同意開啟 |
 | `SHARE_CARD_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會發資料卡。關著的時候，資料卡照樣每天做、可以分享，只是不自動發。使用者看過 16 張圖與文字後，2026-12-25 同意開啟 |
-| `INVITATION_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會發分享會邀請函。使用者看過文字與圖片後才開 |
+| `INVITATION_PROMOTION_ENABLED` | `k8s/deployment.yaml`，`true` 才會發分享會邀請函。使用者 2026-12-25 看過文字與圖片後同意，已開 |
 | `SOCIAL_PUBLISH_ENABLED` | 整個發文系統的總開關（Jenkins） |
 | `SERVICE_PROMOTION_SITE` | 測試用，預設正式站 |
 

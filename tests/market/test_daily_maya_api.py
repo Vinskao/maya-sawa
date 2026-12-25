@@ -106,6 +106,23 @@ def test_the_agent_can_list_todays_rejected_drafts_but_nobody_else_can():
     assert client.get('/market/daily-maya/proposals?status=rejected&day=nope', headers=headers).status_code == 422
 
 
+def test_the_reviewers_note_is_only_for_the_reviewers():
+    """Until 2026-12-25 the public list carried the note, and 20 of 48 notes named the shares the owner holds."""
+    engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+    app = FastAPI()
+    app.include_router(make_router(DailyMayaDatabase(engine), Analysis(), lambda request: request.headers.get('x-market-agent-key') == 'test',
+                                   lambda: datetime(2026, 11, 3, 2, tzinfo=timezone.utc)))
+    client, headers = TestClient(app), {'x-market-agent-key': 'test'}
+    body = {'day': '2026-11-03', 'content': '財報支持這個看法。今天的市場精讀到這裡，我們下次見。', 'sources': ['stock:2330:2']}
+    row = client.post('/market/daily-maya/proposals', json=body).json()
+    client.post('/market/daily-maya/proposals/' + row['id'] + '/review', headers=headers, json={'decision': 'approved', 'note': '持股逐筆核對過'})
+    public = client.get('/market/daily-maya')
+    assert len(public.json()['items']) == 1 and 'reviewNote' not in public.json()['items'][0] and '持股' not in public.text
+    address = '/market/daily-maya/proposals?status=approved&day=2026-11-03'
+    assert client.get(address).status_code == 401
+    assert [p['reviewNote'] for p in client.get(address, headers=headers).json()['proposals']] == ['持股逐筆核對過']
+
+
 def test_a_refused_draft_is_told_every_problem_at_once():
     """2026-12-25: one reason per attempt meant five or six rounds; the writer of a scheduled run has one chance."""
     engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)

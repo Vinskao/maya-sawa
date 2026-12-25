@@ -16,7 +16,7 @@ ROLES = {"maya": "大局與部位研究員", "chin": "總經研究員", "uiobbec
 FIELDS = {"maya": "大盤、槓桿與部位", "chin": "利率、通膨與流動性", "uiobbeci": "產業、營收與存貨"}
 NAME = "市場精讀分享會"
 NOTE = "講者是 AI 研究員，聲音為合成語音；內容由公開資料整理，非投資建議。"
-CLOSING = "結語"
+OPENING, CLOSING = "開場", "結語"
 WEEKDAYS = "一二三四五六日"
 _HEADING = re.compile(r"^##\s+(.+?)\s*$", re.M)
 # Labels for the writer and the reviewer; a guest only needs the subject.
@@ -75,10 +75,14 @@ def build(row: dict, recording: dict | None) -> dict | None:
         marks = [(turns[0]["speaker"], 0.0)]
     timed = [who for who, _ in marks] == [turn["speaker"] for turn in turns]
     speakers, programme = [], []
+    listed = {turn["speaker"] for turn in turns if set(turn["topics"]) - {CLOSING}}
     for index, turn in enumerate(turns):
         who = turn["speaker"]
         subjects = [topic for topic in turn["topics"] if topic != CLOSING]
         main = _best(subjects, title)
+        if not main and (index == 0 or who not in listed):   # no heading of its own: the opening, or this speaker's only part
+            main = FIELDS[who] if index else OPENING
+        listed.add(who)
         if main or turn["topics"]:
             others = [re.split(r"[：，]", topic)[0] for topic in subjects if topic != main]
             programme.append({"at": int(marks[index][1]) if timed else None, "speaker": who, "topic": main or CLOSING, "also": others})

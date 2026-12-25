@@ -181,17 +181,18 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
     @router.get('/proposals')
     async def pending(request: Request, status: str = 'pending', day: str | None = None):
         """Pending drafts by default. `status=rejected&day=YYYY-MM-DD` lists that day's rejected drafts with their review
-        notes, so the fallback writer can keep the parts of the GPT draft that were fine instead of starting over."""
+        notes, so the fallback writer can keep the parts of the GPT draft that were fine instead of starting over.
+        `status=approved` is the only place with the note of a published reading: it names the shares held."""
         require_agent(request)
         if status == 'pending':
             return {'proposals': await asyncio.to_thread(db.pending)}
-        if status != 'rejected':
-            raise HTTPException(422, 'status must be pending or rejected')
+        if status not in ('rejected', 'approved'):
+            raise HTTPException(422, 'status must be pending, rejected or approved')
         try:
             datetime.strptime(day or '', '%Y-%m-%d')
         except ValueError as exc:
-            raise HTTPException(422, 'day (YYYY-MM-DD) is required for rejected drafts') from exc
-        return {'proposals': await asyncio.to_thread(db.by_status, 'rejected', day)}
+            raise HTTPException(422, 'day (YYYY-MM-DD) is required for rejected and approved drafts') from exc
+        return {'proposals': await asyncio.to_thread(db.by_status, status, day)}
 
     @router.post('/proposals/{proposal_id}/review')
     async def review(proposal_id: str, body: Review, request: Request):
@@ -230,6 +231,7 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
     async def published():
         items = await asyncio.to_thread(db.published)
         for item in items:  # who is in the episode; older days keep their weekday presenter (None)
+            item.pop('reviewNote', None)   # for the reviewers only: it says which shares are held
             by_content = owners_apply(datetime.strptime(item['day'], '%Y-%m-%d').date())
             item['cast'] = cast_ids(cast_turns(item['content'], item.get('speakers'))) if by_content else None
         return {'items': items}

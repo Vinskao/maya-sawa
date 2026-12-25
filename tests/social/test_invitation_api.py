@@ -65,7 +65,7 @@ def test_before_the_recording_is_ready_the_page_already_has_its_speakers(client,
 def test_the_list_has_the_days_with_an_invitation_newest_first(client, stores):
     for row in EPISODES:
         approve(stores, row)
-    assert [row["day"] for row in client.get("/market/invitations").json()["items"]] == ["2026-12-24"]   # older days had a weekday presenter
+    assert [row["day"] for row in client.get("/market/invitations").json()["items"]] == ["2026-12-25", "2026-12-24"]   # older days had a weekday presenter
     assert client.get("/market/invitations").json()["items"][0]["speakers"] == ["maya", "chin", "uiobbeci"]
 
 

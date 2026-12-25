@@ -60,6 +60,13 @@ def test_the_post_lists_who_speaks_about_what_and_from_when():
     assert image_urls(source) == ["https://tymultiverse.cc/maya-sawa/market/publishing/invitations/2026-12-24/post.png"]
 
 
+def test_the_post_names_as_many_speakers_as_it_announces():
+    rows = json.loads((Path(__file__).parents[1] / "fixtures" / "daily_readings.json").read_text(encoding="utf-8"))
+    row = next(row for row in rows if row["day"] == "2026-12-25")
+    text = promo.text_of(invitation.build(row, row["recording"]))
+    assert "三位 AI 研究員" in text and "0:00 Maya｜開場\n0:34 陳子晴｜反彈減輕追繳壓力\n0:50 Uiobbeci｜聯亞與網通股出現分歧" in text
+
+
 def test_a_long_programme_still_fits_threads():
     long = item()
     long["programme"] = [{**part, "topic": "很長的主題" * 12} for part in long["programme"]] * 4

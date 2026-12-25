@@ -43,16 +43,17 @@ flowchart TD
 | 管道 | 時間 | 開關 |
 |---|---|---|
 | LINE | 週一、三、六錄音做好後，額度不夠就只剩週六（[LINE_OFFICIAL_ACCOUNT.md](LINE_OFFICIAL_ACCOUNT.md)） | `LINE_INVITATION_ENABLED`，開 |
-| Facebook、Instagram、Threads、LinkedIn | 每天一篇，錄音做好後、18:00 前，過了當天就不補發 | `INVITATION_PROMOTION_ENABLED`，**關**；使用者看過圖文後才開 |
+| Facebook、Instagram、Threads、LinkedIn | 每天一篇，錄音做好後、18:00 前，過了當天就不補發 | `INVITATION_PROMOTION_ENABLED`，**開**（使用者 2026-12-25 看過圖文後同意） |
 
 發送、重試、絕不重發沿用 [SERVICE_PROMOTION.md](SERVICE_PROMOTION.md) 的 outbox，貼文代碼是 `reading.invite-<日期>`。
 
 ## 開發方法
 
 1. 用真實公開的一集做固定樣本（`tests/fixtures/daily_readings.json`），先寫失敗測試再實作；2026-12-25 另把 48 集已發布的都跑過一次，人工讀過最新 16 集。
-2. **小標對到講者**：閱讀版和朗讀稿用字不同，比對兩邊共用的字組，找出最像的那一段，用那一段的講者。
-3. 錄音裡的講者順序和稿子不一致時不顯示時間，寧可少一個資訊也不標錯。
-4. 圖用 Pillow 畫，版型照使用者給的研討會海報：極淺藍底、大圓角棚拍照、粗體名字。標題在標點處換行，不斷在詞中間。
-5. 本機沒有正式站的字型，預覽時把 `card._font` 換成 `C:/Windows/Fonts/NotoSansTC-VF.ttf`。
+2. **每位講者至少一行，議程從 0:00 開始**：第一段沒有自己的小標時寫「開場」；某位講者整集都沒有小標時寫該領域（2026-12-25 實例：第一個小標對到第二位講者，Maya 的開場就不見了）。
+3. **小標對到講者**：閱讀版和朗讀稿用字不同，比對兩邊共用的字組，找出最像的那一段，用那一段的講者。
+4. 錄音裡的講者順序和稿子不一致時不顯示時間，寧可少一個資訊也不標錯。
+5. 圖用 Pillow 畫，版型照使用者給的研討會海報：極淺藍底、大圓角棚拍照、粗體名字。標題在標點處換行，不斷在詞中間。
+6. 本機沒有正式站的字型，預覽時把 `card._font` 換成 `C:/Windows/Fonts/NotoSansTC-VF.ttf`。
 
 執行：`poetry run python -m pytest tests/test_invitation.py tests/social/test_invitation_promo.py tests/social/test_invitation_api.py tests/line -q`

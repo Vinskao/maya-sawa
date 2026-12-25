@@ -32,6 +32,19 @@ def test_the_programme_follows_the_recording():
     assert programme[2]["also"] == ["半導體", "網通", "大銀微系統與力旺", "中華資安", "達發", "電源"] and programme[0]["also"] == []
 
 
+def test_an_opening_without_its_own_heading_is_still_on_the_programme():
+    """2026-12-25: the first heading went to the second speaker, so the programme began at 0:34 and Maya's opening was missing."""
+    assert [(part["at"], part["speaker"], part["topic"]) for part in of("2026-12-25")["programme"]] == [
+        (0, "maya", "開場"), (34, "chin", "反彈減輕追繳壓力"), (50, "uiobbeci", "聯亞與網通股出現分歧"), (183, "maya", "結語")]
+
+
+@pytest.mark.parametrize("day, changes", [("2026-12-24", {}), ("2026-12-25", {}), ("2026-12-25", {"reading": None}), ("2026-12-25", {"recording": None}),
+                                          ("2026-12-25", {"reading": "## 個股：聯亞的庫存與毛利率\n\n聯亞在大盤反彈時繼續下跌。"})])
+def test_everyone_with_a_picture_has_a_line_before_the_closing(day, changes):
+    found = of(day, **changes)
+    assert {part["speaker"] for part in found["programme"] if part["topic"] != invitation.CLOSING} == {person["id"] for person in found["speakers"]}
+
+
 def test_without_a_finished_recording_there_are_no_times():
     found = of(recording=None)
     assert found["seconds"] is None and [part["at"] for part in found["programme"]] == [None] * 4

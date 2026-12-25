@@ -65,7 +65,7 @@ flowchart LR
 
 ## 開發方法
 
-- 每輪先看證據再改：退稿理由在資料庫 `review_note`（`GET /market/daily-maya` 已核准稿的 `reviewNote` 會記下前一份草稿為什麼被退），Claude 端用 `RemoteTrigger list_runs / get_run_log`。
+- 每輪先看證據再改：退稿理由在資料庫 `review_note`（`GET /market/daily-maya/proposals?status=approved&day=D` 要授權，已核准稿的 `reviewNote` 會記下前一份草稿為什麼被退；公開網址自 2026-12-25 起沒有這一欄），Claude 端用 `RemoteTrigger list_runs / get_run_log`。
 - 能由程式判斷的錯誤交給伺服器在收稿時擋下，並在 `detail` 一次列出全部問題與改法；提示只留模型才判斷得了的事。
 - 改規則就改原句，不要在後面追加「以這段為準」的新段落。`tests/automation/test_routine_prompts.py` 會檢查。
 
