@@ -61,6 +61,8 @@ class Every:
 
     def words(self, now: datetime) -> tuple[str, str]:
         minutes = int(self.gap.total_seconds() // 60)
+        if minutes == 1:
+            return "每分鐘", "Every minute"
         if minutes < 60:
             return f"每 {minutes} 分鐘", f"Every {minutes} minutes"
         hours = minutes // 60

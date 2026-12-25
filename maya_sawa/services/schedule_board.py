@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from .schedule_log import UNKNOWN
-from .schedules import SCHEDULES, TAIPEI, Schedule, from_title
+from .schedules import SCHEDULES, TAIPEI, At, Every, Schedule, from_title
 
 logger = logging.getLogger(__name__)
 SINCE = datetime(2026, 12, 26, tzinfo=TAIPEI)   # the first full day of the board: a run due before it was never asked to report
@@ -28,12 +28,12 @@ def state(one: Schedule, times: Times, now: datetime) -> str:
         return "failed"
     if one.reports == "output":
         return "ok" if ok else "unseen"
-    if ok is None:
-        if one.place == "server":
-            return "off"
-        due = one.when.last_due(now - one.when.grace) if hasattr(one.when, "last_due") else now
-        return "late" if due >= SINCE else "waiting"
-    return "late" if one.when.late(ok, now) else "ok"
+    if ok is None and isinstance(one.when, Every):
+        return "off"
+    if ok is not None and not one.when.late(ok, now):
+        return "ok"
+    # A run before the board began may have left nothing: a routine without news sends no notification.
+    return "waiting" if isinstance(one.when, At) and one.when.last_due(now - one.when.grace) < SINCE else "late"
 
 
 def newest(*found: datetime | None) -> datetime | None:

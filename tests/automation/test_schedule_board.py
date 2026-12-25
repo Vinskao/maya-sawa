@@ -100,6 +100,7 @@ def test_times_are_written_for_taipei_in_both_languages():
     assert BY_ID["weekly-article"].when.words(now) == ("每週一 09:00", "Mon 09:00")
     assert BY_ID["diary"].when.words(now)[0] == "每月 22 日 23:30"
     assert BY_ID["social-posts"].when.words(now) == ("每 10 分鐘", "Every 10 minutes")
+    assert BY_ID["macro-releases"].when.words(now) == ("每分鐘", "Every minute")
     assert BY_ID["timestamps"].when.words(now) == ("每小時", "Every hour")
 
 
@@ -113,6 +114,11 @@ def test_states():
     assert sb.state(peer, (None, None), now) == "late"
     assert sb.state(BY_ID["diary"], (None, None), now) == "waiting"
     assert sb.state(BY_ID["youtube"], (None, None), now) == "off"
+    # Seen on the first day: an old notification is not proof that yesterday's run was missed, and 17:45 had simply not come yet.
+    assert sb.state(BY_ID["annual-claims"], (at(12, 9, 19, 40), None), at(12, 25, 16, 42)) == "waiting"
+    assert sb.state(BY_ID["annual-claims"], (at(12, 9, 19, 40), None), at(12, 26, 21, 5)) == "late"
+    assert sb.state(BY_ID["institutions"], (None, None), at(12, 25, 16, 42)) == "waiting"
+    assert sb.state(BY_ID["institutions"], (None, None), at(12, 28, 20)) == "late"
     assert sb.state(BY_ID["skills-audit"], (None, None), now) == "unseen"
     assert sb.state(BY_ID["opportunity-draft"], (at(10, 1, 1), None), now) == "ok"   # sends nothing in a week without a find
 
