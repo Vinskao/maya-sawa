@@ -304,12 +304,12 @@ spec:
         # One post a day about one standalone service (docs/SERVICE_PROMOTION.md). Off until the owner has seen the texts.
         - name: SERVICE_PROMOTION_ENABLED
           value: "true"
-        # Services with a film are posted as a video. Off until the owner has seen the texts.
+        # Services with a film are posted as a video. The owner saw the texts and the film and agreed on 2026-12-25.
         - name: SERVICE_PROMOTION_VIDEO_ENABLED
-          value: "false"
-        # One data card a day in the evening (docs/SHARE_CARDS.md). Off until the owner has seen the texts and pictures.
+          value: "true"
+        # One data card a day in the evening (docs/SHARE_CARDS.md). The owner saw the texts and pictures and agreed on 2026-12-25.
         - name: SHARE_CARD_PROMOTION_ENABLED
-          value: "false"
+          value: "true"
         # The invitation to today's reading on Facebook, Instagram, Threads and LinkedIn (docs/INVITATIONS.md). Off until the owner has seen it.
         - name: INVITATION_PROMOTION_ENABLED
           value: "false"
