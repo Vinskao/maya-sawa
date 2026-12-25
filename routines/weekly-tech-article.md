@@ -89,7 +89,7 @@ publishDate: "YYYY-MM-DDT09:00:00+08:00"
 1. 再 GET 一次 https://tymultiverse.cc/maya-sawa/blog/articles/<slug>，200 就停止，不覆蓋。
 2. POST https://tymultiverse.cc/maya-sawa/blog/agent/weekly，Content-Type: application/json，body 是 {"markdown": article.md 的完整內容}（用 python json.dump 產生 body.json，`curl -sS --data @body.json`）。它只能建立本週這一篇，不會覆蓋或刪除。
 3. 422：照訊息修正後重送一次。409：文章已存在，GET 確認後回報。5xx 或逾時：等 5 分鐘，先 GET 確認有沒有建立成功，沒有才重送，最多三次。
-4. 401，或連不到網站：不要繞過。在最後回報附上完整 Markdown 全文，寫明「尚未入庫」與原因（401＝「TY Blog Weekly」環境沒有設定 key；連不到＝該環境沒有允許 tymultiverse.cc），讓使用者能從 https://tymultiverse.cc/work/manage 貼上發布。
+4. 401，或連不到網站：不要繞過。在最後回報附上完整 Markdown 全文，寫明「尚未入庫」與原因（401＝環境沒有設定 key；連不到＝該環境沒有允許 tymultiverse.cc），讓使用者能從 https://tymultiverse.cc/work/manage 貼上發布。
 5. 成功後 GET 同一個 slug，核對標題與正文。向量索引由後端自己補，不要重試，也不要呼叫任何 sync、batch、purge 或匯出入口，不把文章加進前端倉庫。
 
 ## 8. 最後回報

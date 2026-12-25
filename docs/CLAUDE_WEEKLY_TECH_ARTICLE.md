@@ -18,12 +18,9 @@ flowchart TD
 
 ## 設定
 
-- Routine：`trig_01FtMQHUTxGJZtX6vwYHT3pY`，`CRON_TZ=Asia/Taipei 0 9 * * 1`，模型 Claude Sonnet 5.5，環境「TY Blog Weekly」，來源 repo 是 maya-sawa 與 ty-multiverse，沒有 connector。
+- Routine：`trig_01FtMQHUTxGJZtX6vwYHT3pY`，`CRON_TZ=Asia/Taipei 0 9 * * 1`，模型 Claude Sonnet 5.5，環境 Default，來源 repo 是 maya-sawa 與 ty-multiverse，沒有 connector。
 - 寫入端點 `POST /maya-sawa/blog/agent/weekly`，body `{"markdown":"完整內容"}`：只能建立並發布 `weekly-tech-YYYY-wNN`；其他 slug 回 422，已存在回 409。不覆蓋、不更新、不刪除。key 沿用 `MARKET_AGENT_KEY_SHA256`，由環境的代理加上。
-- **待使用者做一次**（在「TY Blog Weekly」環境）：
-  1. 網路允許清單加入 `tymultiverse.cc`。
-  2. 網路密鑰：header `X-Market-Agent-Key`、host `tymultiverse.cc`、路徑 `/maya-sawa/`、前綴留空，值和 Default 環境那組相同。
-  沒設定之前，排程照樣把文章寫完，只是交 Markdown，不會自動發布。
+- 環境用 Default（使用者 2026-12-25 改），和市場排程共用已設好的網路允許清單與 `X-Market-Agent-Key`。原本的「TY Blog Weekly」沒有這組 key，也連不到 `tymultiverse.cc`。
 
 ## 2026-12-25：為什麼連三週沒有文章，改了什麼
 
