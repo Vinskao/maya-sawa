@@ -230,6 +230,29 @@ def test_foreign_companies_get_english_names_from_the_quote_source():
     assert asked[-1] == "9.T" and len(asked) == 5
 
 
+def test_the_first_reader_after_a_restart_waits_for_the_slowest_source_only():
+    # 2026-12-25: right after a release the sources were asked one after the other for 23 seconds. The site gives up after 20,
+    # so the English pages showed Chinese company names.
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from maya_sawa.services.english_names import EnglishNames, OverseasNames
+    files, companies, asked = threading.Barrier(3, timeout=2), threading.Barrier(2, timeout=2), []
+
+    def file(url):
+        asked.append(url)
+        files.wait()                                       # passes only while all three are being asked
+        return [{"公司代號": "1", "英文簡稱": "ONE"}]
+
+    def company(symbol):
+        companies.wait()
+        return {"1.T": "First Corp.", "2.T": "Second Corp."}[symbol]
+    names = EnglishNames(file)
+    with ThreadPoolExecutor(2) as readers:                 # two readers at the same time share one download
+        assert list(readers.map(lambda _: names(), range(2))) == [{"1": "ONE"}] * 2
+    assert len(asked) == 3
+    assert OverseasNames(company)(["1-JP", "2-JP"]) == {"1-JP": "First", "2-JP": "Second"}
+
+
 def test_the_group_asks_only_for_companies_without_an_english_name(service):
     asked = []
     service.english = lambda: {}

@@ -643,6 +643,8 @@ async def _startup_event():
         # Backfill: approved readings that predate the blog copy (idempotent, one article per day).
         asyncio.get_running_loop().run_in_executor(None, _backfill_daily_reading_blog)
         asyncio.get_running_loop().run_in_executor(None, _seed_researcher_experience)
+        from .services.english_names import english_names  # ready before the first reader of the English site asks
+        asyncio.get_running_loop().run_in_executor(None, english_names)
         await _start_market_audio_worker_if_configured()
         asyncio.create_task(_youtube_daily_loop())
         asyncio.create_task(_insider_transfer_loop())

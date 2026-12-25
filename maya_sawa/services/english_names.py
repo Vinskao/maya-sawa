@@ -1,7 +1,9 @@
 """English names of companies: Taiwan from exchange open data, Japan and Korea from the quote source, so nobody writes them from memory."""
 import logging
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
@@ -31,6 +33,7 @@ class EnglishNames:
         self._names: dict[str, str] = {}
         self._short: dict[str, str] = {}
         self._until = 0.0
+        self._lock = threading.Lock()
 
     @staticmethod
     def _download(url: str) -> list[dict]:
@@ -38,22 +41,31 @@ class EnglishNames:
         answer.raise_for_status()
         return answer.json()
 
+    def _read(self, url: str) -> tuple[dict[str, str], dict[str, str]] | None:
+        try:
+            rows = self.fetch(url)
+            return read_names(rows), read_short_names(rows)
+        except Exception as exc:
+            logger.warning("English names unavailable from %s: %s", url.split("/")[2], type(exc).__name__)
+            return None
+
     def __call__(self) -> dict[str, str]:
-        """Refreshed daily; a source that is down keeps yesterday's names and is asked again after ten minutes."""
+        """Refreshed daily; a source that is down keeps yesterday's names and is asked again after ten minutes.
+        All sources are asked at the same time, and readers who come meanwhile wait for the same download."""
         if self.clock() < self._until:
             return self._names
-        found, short, complete = {}, {}, True
-        for url in SOURCES:
-            try:
-                rows = self.fetch(url)
-                found.update(read_names(rows))
-                short = {**read_short_names(rows), **short}  # a listed company keeps its name over an emerging one
-            except Exception as exc:
-                complete = False
-                logger.warning("English names unavailable from %s: %s", url.split("/")[2], type(exc).__name__)
-        self._names = {**self._names, **found}
-        self._short = {**self._short, **short}
-        self._until = self.clock() + (DAY if complete else 600)
+        with self._lock:
+            if self.clock() < self._until:
+                return self._names
+            with ThreadPoolExecutor(len(SOURCES)) as pool:
+                files = list(pool.map(self._read, SOURCES))
+            found, short = {}, {}
+            for by_code, by_name in filter(None, files):
+                found.update(by_code)
+                short = {**by_name, **short}  # a listed company keeps its name over an emerging one
+            self._names = {**self._names, **found}
+            self._short = {**self._short, **short}
+            self._until = self.clock() + (DAY if None not in files else 600)
         return self._names
 
     def by_chinese_name(self) -> dict[str, str]:
@@ -96,13 +108,13 @@ class OverseasNames:
         return ""
 
     def __call__(self, record_codes: list[str]) -> dict[str, str]:
-        for code in record_codes:
-            if code in self._names or self.clock() < self._retry.get(code, 0):
-                continue
-            if name := self._find(code):
-                self._names[code] = name
-            else:
-                self._retry[code] = self.clock() + 600
+        asked = [code for code in record_codes if code not in self._names and self.clock() >= self._retry.get(code, 0)]
+        with ThreadPoolExecutor(8) as pool:
+            for code, name in zip(asked, pool.map(self._find, asked)):
+                if name:
+                    self._names[code] = name
+                else:
+                    self._retry[code] = self.clock() + 600
         return {code: self._names[code] for code in record_codes if code in self._names}
 
 
