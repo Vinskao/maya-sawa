@@ -5,13 +5,14 @@ Contains Visit and Queue functionality using Redis.
 """
 
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException, Form, Query
+from fastapi import APIRouter, Depends, HTTPException, Form, Query
 from fastapi.responses import JSONResponse
 import logging
 from ..databases.visit_count_db import visit_count_db
 
 from ..core.database.connection_pool import get_pool_manager
 from ..core.config.config import Config
+from ..core.auth.keycloak import require_manage_users_request
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +96,7 @@ async def get_visit_history(days: int = Query(default=365, ge=1, le=1825)):
         logger.error("Error getting persistent visit history: %s", exc)
         raise HTTPException(status_code=500, detail="Visit history unavailable")
 
-@router.post("/push/")
+@router.post("/push/", dependencies=[Depends(require_manage_users_request)])
 async def push_to_queue(value: int = Form(1)):
     """
     Push value to Redis queue.

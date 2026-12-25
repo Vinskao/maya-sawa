@@ -35,11 +35,20 @@ async def get_foo(code: str): ...
 
 不加 swagger：它的公開端點是人物、武器、圖庫與 AI 用量統計，都不是市場資料。
 
-## 已知但不在這次範圍的未驗證端點
+## 不用登入就能寫入的端點（2026-12-25）
 
-探測時發現下列 GET 不需要任何驗證：`/qa/chat-users`、`/qa/chat-history/{user_id}`（對話紀錄）、`/maya-v2/conversations/`、
-`/maya-v2/ai-models/`、`/paprika/articles`（回應 560 KB）。其中對話紀錄與使用者名單是否該公開，需要擁有者決定。
+只有 `tests/security/test_open_endpoints.py` 的 `OPEN_WRITES` 清單上那幾條，每條旁邊寫了自己的保護方式。新增寫入端點卻沒有驗證呼叫者，這個測試會失敗。
 
+```mermaid
+flowchart LR
+  V[訪客] -->|自己瀏覽器產生的隨機代號| H[讀自己的聊天紀錄]
+  M[已登入] --> Q[問 Maya，每日有額度]
+  M --> L[合成影片]
+  O[擁有者] --> A[聊天名單、統計、刪除、同步、轉向量]
+```
+
+- 合成影片在 `core/security.py` 就先擋掉未登入的請求，不會先收下最大 1 GB 的上傳。
+- 開發方法：新增寫入端點時先決定誰能用，加上 `require_*` 相依，再於該測試補一筆；真的要公開才加進 `OPEN_WRITES` 並寫明保護方式。
 
 ## 回應結構（schema）與各平台合法查詢範例
 

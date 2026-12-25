@@ -129,6 +129,11 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 detail = getattr(exc, "detail", "Invalid bearer token")
                 return self._error(status_code, "invalid_token", str(detail))
 
+        # Refused here, before up to 1 GB of upload is read; the route itself also requires the sign-in.
+        if (Config.SECURITY_ENABLED and not claims and request.method == "POST"
+                and request.url.path.rstrip("/").endswith("/videos/merge-videos")):
+            return self._error(401, "sign_in_required", "Please sign in to merge videos")
+
         identity = (
             f"user:{claims.get('sub')}"
             if claims and claims.get("sub")

@@ -47,7 +47,7 @@ from ..core.services.ai_rate_limiter import enforce_ai_rate_limit
 from ..core.services.qa_daily_quota import check_daily_quota, refusal_answer
 from ..core.config.config import Config
 from ..core.config import chat_settings
-from ..core.auth.keycloak import require_manage_users
+from ..core.auth.keycloak import require_manage_users, require_manage_users_request
 from fastapi import Depends
 from ..people import PeopleWeaponManager
 from ..people import sync_data
@@ -206,6 +206,9 @@ def get_chat_history():
 # 創建 API 路由器，設置前綴和標籤
 router = APIRouter(prefix="/qa", tags=["Q&A"])
 
+# Maintenance and everybody's chats. A visitor reads only the chat whose random id the browser made (GET /chat-history/{id}).
+OWNER_ONLY = [Depends(require_manage_users_request)]
+
 # ==================== 請求模型定義 ====================
 
 # 新增 self 角色名字，讓前端可動態指定
@@ -277,7 +280,7 @@ class ConvertToVectorRequest(BaseModel):
 
 # ==================== API 端點定義 ====================
 
-@router.post("/sync-from-api")
+@router.post("/sync-from-api", dependencies=OWNER_ONLY)
 @legacy_sync_guard
 async def sync_articles_from_api(request: SyncFromAPIRequest, http_request: Request = None):
     """
@@ -403,7 +406,7 @@ async def sync_articles_from_api(request: SyncFromAPIRequest, http_request: Requ
         logger.error(f"同步文章時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"同步失敗: {str(e)}")
 
-@router.post("/sync-articles")
+@router.post("/sync-articles", dependencies=OWNER_ONLY)
 @legacy_sync_guard
 async def sync_articles_from_remote(request: SyncRequest, http_request: Request = None):
     """
@@ -761,7 +764,7 @@ async def get_user_chat_history(user_id: str = "default", limit: int = 50):
         logger.error(f"獲取對話歷史時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"獲取對話歷史失敗: {str(e)}")
 
-@router.get("/chat-stats/{user_id}")
+@router.get("/chat-stats/{user_id}", dependencies=OWNER_ONLY)
 async def get_chat_stats(user_id: str = "default"):
     """
     獲取用戶的對話統計資訊
@@ -793,7 +796,7 @@ async def get_chat_stats(user_id: str = "default"):
         logger.error(f"獲取對話統計時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"獲取對話統計失敗: {str(e)}")
 
-@router.delete("/chat-history/{user_id}")
+@router.delete("/chat-history/{user_id}", dependencies=OWNER_ONLY)
 async def clear_chat_history(user_id: str = "default"):
     """
     清除用戶的對話歷史記錄
@@ -828,7 +831,7 @@ async def clear_chat_history(user_id: str = "default"):
         logger.error(f"清除對話歷史時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"清除對話歷史失敗: {str(e)}")
 
-@router.get("/chat-users")
+@router.get("/chat-users", dependencies=OWNER_ONLY)
 async def get_all_chat_users():
     """
     獲取所有有對話記錄的用戶列表
@@ -856,7 +859,7 @@ async def get_all_chat_users():
         logger.error(f"獲取用戶列表時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"獲取用戶列表失敗: {str(e)}")
 
-@router.post("/sync-people-weapons")
+@router.post("/sync-people-weapons", dependencies=OWNER_ONLY)
 async def sync_people_weapons_data(
     request: PeopleWeaponsSyncRequest = PeopleWeaponsSyncRequest(),
     http_request: Request = None,
@@ -902,7 +905,7 @@ async def sync_people_weapons_data(
         logger.error(f"同步人員和武器數據時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"同步失敗: {str(e)}")
 
-@router.get("/sync-config")
+@router.get("/sync-config", dependencies=OWNER_ONLY)
 async def get_sync_configuration():
     """
     獲取同步配置信息
@@ -930,7 +933,7 @@ async def get_sync_configuration():
         logger.error(f"獲取同步配置時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"獲取配置失敗: {str(e)}")
 
-@router.post("/stop-sync")
+@router.post("/stop-sync", dependencies=OWNER_ONLY)
 async def stop_sync_tasks():
     """
     停止所有同步任務
@@ -957,7 +960,7 @@ async def stop_sync_tasks():
         logger.error(f"停止同步任務時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"停止同步失敗: {str(e)}")
 
-@router.post("/search-people")
+@router.post("/search-people", dependencies=OWNER_ONLY)
 async def search_people_by_semantics(request: PeopleSearchRequest, http_request: Request):
     """
     基於語義搜索人員資料
@@ -1010,7 +1013,7 @@ async def search_people_by_semantics(request: PeopleSearchRequest, http_request:
         logger.error(f"人員語義搜索時發生錯誤: {str(e)}")
         raise HTTPException(status_code=500, detail=f"搜索失敗: {str(e)}")
 
-@router.post("/convert-to-vector")
+@router.post("/convert-to-vector", dependencies=OWNER_ONLY)
 async def convert_content_to_vector(request: ConvertToVectorRequest, http_request: Request):
     """
     將文本內容轉換為向量嵌入 (通用的 content 轉向量 API)

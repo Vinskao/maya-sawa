@@ -6,8 +6,10 @@ import logging
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, UploadFile, File, Form, BackgroundTasks, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form, BackgroundTasks, HTTPException
 from fastapi.responses import FileResponse
+
+from ..core.auth.keycloak import require_authenticated
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +81,7 @@ async def download_video(job_id: str, ext: str):
     media_type = "video/mp4" if ext == "mp4" else "image/gif"
     return FileResponse(file_path, media_type=media_type, filename=filename)
 
-@router.post("/merge-videos")
+@router.post("/merge-videos", dependencies=[Depends(require_authenticated)])
 async def merge_videos(
     v1: Optional[UploadFile] = File(None),
     v2: Optional[UploadFile] = File(None),
