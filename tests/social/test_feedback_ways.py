@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 from maya_sawa.databases.feedback_db import FeedbackDatabase
 from maya_sawa.services import feedback_links
 from maya_sawa.services.social import likes
-from maya_sawa.services.social.meta import Rejected
+from maya_sawa.services.social.meta import AuthError, Rejected
 from maya_sawa.services.social.outbox import SocialOutbox
 from maya_sawa.services.social.post_text import SITE_LINE, build_post
 
@@ -108,10 +108,27 @@ def test_one_deleted_post_is_skipped(engine, monkeypatch):
 
     def read(channel, post, token, client):
         if "stock:1" in post:
-            raise Rejected("Object does not exist")
+            # Threads' own words for a deleted post, 2026-12-25: "permissions" in it is not about our access.
+            raise Rejected("Unsupported get request. Object with ID '1' does not exist, cannot be loaded due to missing permissions, or does not support this operation")
         return {"likes": 1}
     monkeypatch.setattr(likes, "_read", read)
     assert likes.refresh(outbox, db, {"threads": "t"}, NOW)["threads"] == {"ok": True, "posts": 1, "at": NOW.isoformat(), "why": None}
+
+
+def test_an_expired_sign_in_or_a_round_without_any_answer_is_not_called_connected(engine, monkeypatch):
+    outbox, db = SocialOutbox(engine), FeedbackDatabase(engine)
+    for number in range(3):
+        for channel in ("threads", "instagram"):
+            published(outbox, f"stock:233{number}:1", channel)
+    calls = []
+
+    def read(channel, post, token, client):
+        calls.append(channel)
+        raise AuthError("Session has expired") if channel == "threads" else Rejected("Please try again later")
+    monkeypatch.setattr(likes, "_read", read)
+    found = likes.refresh(outbox, db, {"threads": "t", "instagram": "i"}, NOW)
+    assert (found["threads"]["ok"], found["threads"]["why"], calls.count("threads")) == (False, "token", 1)
+    assert (found["instagram"]["ok"], found["instagram"]["why"], calls.count("instagram")) == (False, "failed", 3)
 
 
 def test_a_damaged_note_is_no_status(engine):

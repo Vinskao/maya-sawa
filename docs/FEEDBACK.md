@@ -53,7 +53,8 @@ flowchart LR
 - Instagram 的說明文字連結不能點，所以只讀讚。
 - **Facebook 的讚目前讀不到**（2026-12-25 實測）：現有授權少一個讀取權限（`pages_read_user_content`），要重新授權才會有；皇宮會寫「讀不到」。LinkedIn 個人貼文的數字只開放給登記公司。
 
-`feedback:reads`（`maya_sawa_social_state`）記著每個管道上次讀讚的結果，讓皇宮分得出「讀得到，還沒有讚」和「讀不到」。
+`feedback:reads`（`maya_sawa_social_state`）記著每個管道上次讀讚的結果，讓皇宮分得出「讀得到，還沒有讚」和「讀不到」。原因有三種：`permission`（平台沒給權限）、`token`（登入過期或沒設定）、`failed`（這一輪一篇都沒讀到）。
+**已刪除的貼文**，平台的錯誤訊息也會提到 permissions（2026-12-25 Threads 實例），只跳過那一篇，不算沒有權限。
 
 ## 端點
 
