@@ -20,12 +20,26 @@ flowchart TD
     Stub -->|讀不到檔案| Stop[停止，POST /market/notify attention，不憑記憶執行]
 ```
 
+## 市場分析一種只有一個排程（2026-12-25）
+
+```mermaid
+flowchart LR
+    US[美股與總經<br/>週二至週六 07:30] --> Out[年度格局<br/>距上版滿 3 天才寫]
+    US --> Cond[Benchmark 驗證條件<br/>週二、週五]
+    TW[台股收盤後<br/>週一至週五 21:15] --> Pos[持股定位檢查<br/>週二、週五]
+    Event[網站：事件更新、補跑] --> TW
+    AR[年報主張萃取<br/>每天 19:30] --> Out
+```
+
+開發方法：先比對兩班指示檔的差異，把只有 Opus 班做的段落列出來；已有專屬排程的（年報萃取）不搬，其餘照原本約每三次一次的
+頻率搬進留下的檔案。測試先改成「一種分析一個檔、不得出現輪班」並確認失敗，再合併。先停用分身排程，再推 `main`。
+
 ## 目前遷移的排程
 
 | 指示檔 | 排程 |
 |---|---|
-| `market-us-macro-sonnet.md` / `market-us-macro-opus.md` | 市場 AI 分析｜美股與總經（Sonnet／Opus 輪班），週二至週六 07:30 |
-| `market-taiwan-sonnet.md` / `market-taiwan-opus.md` | 市場 AI 分析｜台股收盤後（Sonnet／Opus 輪班），週一至週五 21:15 |
+| `market-us-macro-sonnet.md` | 市場 AI 分析｜美股與總經（Sonnet），週二至週六 07:30 |
+| `market-taiwan-sonnet.md` | 市場 AI 分析｜台股收盤後（Sonnet），週一至週五 21:15 |
 | `weekly-maintenance-{backend,maya-sawa,frontend}.md` | 每週維護，各自週三／週六／週日 01:00 |
 | `benchmark-claim-extraction.md` | 年報主張萃取（Sonnet），每天 19:30（台北）；只萃取 Benchmark 龍頭年報、每輪 6 份，提案由 20:30 的 Sonnet 審核班處理（2026-11-18） |
 | `weekly-tech-article.md` | 每週技術探討文，週一 09:00；環境是 Default，見 [CLAUDE_WEEKLY_TECH_ARTICLE.md](CLAUDE_WEEKLY_TECH_ARTICLE.md) |
@@ -39,8 +53,8 @@ flowchart TD
 | 規則檔 | 誰讀 |
 |---|---|
 | `guides/daily-reading.md` | `maya-daily-review.md`、`maya-daily-fallback.md`；ChatGPT 草稿從 `GET /market/daily-maya/guide` 讀同一份 |
-| `guides/taiwan-stock-chips.md` | 兩班台股收盤後 |
-| `guides/reader-post.md` | 四份 `market-*.md`：【給讀者】段（社群貼文）、背書事件、市場規模、總經貼文 |
+| `guides/taiwan-stock-chips.md` | `market-taiwan-sonnet.md` |
+| `guides/reader-post.md` | 兩份 `market-*.md`：【給讀者】段（社群貼文）、背書事件、市場規模、總經貼文 |
 
 **未遷移（原因）：**
 - 日記敘事：打的是 `/tymb/diary/agent`（另一個後端），而 agent key 的 network secret 路徑前綴只限 `/maya-sawa/`；要先決定它的 key 怎麼給。

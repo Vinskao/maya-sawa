@@ -22,7 +22,7 @@
 - 反駁占比（API `headwindPercent`）= 不符合條件權重 / 全部條件權重 × 100。
 - 未知占比 = 缺值、非有限值、未來期別、缺來源或過期權重 / 全部條件權重 × 100。
 - 條件少於三條或沒設定條件時，三項百分比為 null，只公布 `counts`（支持、反駁、未知與總條數）。這不是報酬率、產業衰退幅度或預測機率。
-- 權重分兩層（`weighted-evidence-v2`）：`weight`（0–100）是審核者（Opus 排程）對「這個指標對該主張有多關鍵」的判斷，越即時、越直接的指標給越高權重，例如月營收年增率通常高於季指標，年報已揭露的門檻高於研究者自選的代理門檻；`effectiveWeight` 由系統依資料新舊自動折減：資料在 `maxAgeDays` 的前一半內維持全權重，之後線性降到 25%，超過 `maxAgeDays` 視為未知。未知條件保留原權重留在分母。畫面上的百分比用 `effectiveWeight` 計算，每條條件顯示權重與占比。
+- 權重分兩層（`weighted-evidence-v2`）：`weight`（0–100）是審核者（美股與總經排程）對「這個指標對該主張有多關鍵」的判斷，越即時、越直接的指標給越高權重，例如月營收年增率通常高於季指標，年報已揭露的門檻高於研究者自選的代理門檻；`effectiveWeight` 由系統依資料新舊自動折減：資料在 `maxAgeDays` 的前一半內維持全權重，之後線性降到 25%，超過 `maxAgeDays` 視為未知。未知條件保留原權重留在分母。畫面上的百分比用 `effectiveWeight` 計算，每條條件顯示權重與占比。
 - 年報方向另有 `annual.recency`（`annual_strength(claims, today)`）：財年結束滿 365 天後線性降到 25%（730 天），之後維持；它與驗證資料的 `effectiveWeight` 是兩條獨立的軸。排程不要自己調低年報權重，也不要為了舊資料壓低驗證 `weight`。
 - 指標白名單：月營收年增率、季營收年增率、毛利率、毛利率年變動 pp、營業利益率。月年增與月增不混用，毛利率水準與變動 pp 分開。
 - 門檻若不是年報揭露，必須寫明是研究者選用的代理驗證門檻、基準與限制，不能聲稱年報說了該百分比。總營收或總毛利不能直接驗證特定 AI 產品的需求與良率；無直接數據就留缺口。
@@ -38,7 +38,7 @@ flowchart TD
   Select --> Proposal[OpenAI 萃取隔離提案]
   Proposal --> Review[既有主張審核]
   Review --> Claims[公開且 ready 的最新年報主張]
-  Claims --> Rules[Opus 審核指標門檻與持股定位]
+  Claims --> Rules[美股與總經排程審核指標門檻與持股定位]
   Portfolio[已公開的持股代號快照] --> Live[GET benchmark/monitor 每次重建]
   Groups[既有產業分組的精確代號與角色] --> Live
   Rules --> Live
@@ -88,7 +88,7 @@ flowchart TD
 6. 正式環境唯讀盤點：23 家最新年報已入庫，31 份年報摘錄仍為 claims_pending；日月光最新年報為 quarantined。單次既有設定的 OpenAI 診斷回 429，code=credit_balance_exhausted、type=insufficient_quota，確定 API 餘額不足。程式遇此錯誤停止本輪而不對二十四份連續重試；未修改帳務。補足餘額或既有 GPT 提案審核完成後，才有足夠主張校準規則。
 
 7. 2026-11-12 審查後補強：
-   - 年報主張萃取改由美股總經 Opus 班（routine 第 1.4 節）用訂閱額度做，帶 agent key 送進同一個提案箱，不受匿名每週 100 筆上限限制，仍由 Sonnet 審核。
+   - 年報主張萃取改由美股總經 Opus 班（routine 第 1.4 節）用訂閱額度做，帶 agent key 送進同一個提案箱，不受匿名每週 100 筆上限限制，仍由 Sonnet 審核。（2026-11-18 起改由每天 19:30 的專屬排程做；2026-12-25 起第 1.4 節已移除）
    - 條件必須標 `theme` 與 `relation`，兩條以上不可全是 self。
    - 少於三條條件時只公布條數。
    - PUT 加入 `expectedRevision`。

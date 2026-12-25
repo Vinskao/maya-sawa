@@ -1,6 +1,6 @@
 ---
 name: benchmark-monitor
-description: 半導體供應鏈 Benchmark：年報主張萃取、驗證條件、持股對照龍頭。用於「圖全灰」「持股沒接上」「PUT 422／409」；AI 排程 1.4、8.5 節動手前必讀。
+description: 半導體供應鏈 Benchmark：年報主張萃取、驗證條件、持股對照龍頭。用於「圖全灰」「持股沒接上」「PUT 422／409」；年報萃取排程與美股總經排程 8.5 節動手前必讀。
 ---
 
 # Benchmark：用龍頭年報定敘事，用持股數據判超前或落後
@@ -12,9 +12,9 @@ description: 半導體供應鏈 Benchmark：年報主張萃取、驗證條件、
 ## 資料流（一律依序，前一步沒資料，後一步就是灰）
 
 1. **年報收集**：`benchmark_filing`（台灣 MOPS、海外 SEC／EDINET／DART），每家最新一份；`analysis_status=quarantined` 代表原檔有問題，要人工看，不要重送。
-2. **主張萃取**（routine 1.4）：挑標題含「年股東年報｜產業與技術摘錄」或「年股東會年報｜產業與技術摘錄」、`status=claims_pending` 的報告 → `GET /market/reports/claim-proposals/source/{id}` → 每份最多 8 項 → 帶 `X-Market-Agent-Key` `POST /market/reports/claim-proposals/{id}`。每輪最多 6 份，上游先。
+2. **主張萃取**（每天 19:30 的年報萃取排程）：挑標題含「年股東年報｜產業與技術摘錄」或「年股東會年報｜產業與技術摘錄」、`status=claims_pending` 的報告 → `GET /market/reports/claim-proposals/source/{id}` → 每份最多 8 項 → 帶 `X-Market-Agent-Key` `POST /market/reports/claim-proposals/{id}`。每輪最多 6 份，上游先。
 3. **審核**：Sonnet 20:30 套用／駁回；**萃取的班不得自己核准**。審核通過才算「已審核主張」，圖上才會上色。
-4. **驗證條件**（routine 8.5）：`PUT /market/benchmark/monitor/{benchmarkCode}`。
+4. **驗證條件**（美股總經排程 8.5 節，週二與週五）：`PUT /market/benchmark/monitor/{benchmarkCode}`。
 5. **讀取**：`GET /market/benchmark/monitor` 每次即時重建（年報方向、條件計分、持股對照、超前落後）。
 
 ## 萃取規則（422 的常見原因）

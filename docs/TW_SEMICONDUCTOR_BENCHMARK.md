@@ -187,9 +187,9 @@ Benchmark 用龍頭的股東年報定調**當年度**的 AI 長線格局；總�
 ```mermaid
 flowchart TD
   AR[(benchmark 龍頭股東年報<br/>MOPS／SEC／IR／OpenDART)] --> Claims[年報主張<br/>AI 萃取 + 審核]
-  Lineup[benchmark/versions<br/>名單、環節、供應關係] --> Opus
-  Claims --> Opus[美股與總經 Opus 班<br/>寫年度格局]
-  Opus -->|PUT productType=outlook code=AI<br/>伺服器檢查格式| Outlook[(年度 AI 長線格局<br/>T1…T6：依據、環節、短線印證指標、反證)]
+  Lineup[benchmark/versions<br/>名單、環節、供應關係] --> Writer
+  Claims --> Writer[美股與總經排程<br/>寫年度格局]
+  Writer -->|PUT productType=outlook code=AI<br/>伺服器檢查格式| Outlook[(年度 AI 長線格局<br/>T1…T6：依據、環節、短線印證指標、反證)]
   Outlook --> Macro[總經評論]
   Outlook --> Stock[每檔 AI 分析<br/>「長線格局對照」段落]
   Outlook --> Daily[每日精讀<br/>先講今天落在哪條主軸]
@@ -205,22 +205,22 @@ flowchart TD
   - 每條主軸 `T1 標題` 下都要有「依據：」「環節：」「短線印證指標：」「反證：」，缺一回 422。
   - 這樣短線分析可以引用 T 編號，主軸也一定能被資料證偽。
 - 誰寫：
-  - 只有「美股與總經」Opus 班可以寫（第 1.5 節）。
-  - 觸發條件：沒有紀錄、benchmark 換版、年報主張新通過審核，或超過 7 天。
-  - Sonnet 班與台股例程只讀。
+  - 只有「美股與總經」排程可以寫（第 1.5 節）。
+  - 觸發條件：沒有紀錄、benchmark 換版、年報主張新通過審核，或超過 7 天；距上次未滿 3 天不寫。
+  - 台股例程只讀。
 - 誰讀：
   - 台股、美股例程的每檔分析加「長線格局對照」；
   - 每日精讀的審核、備援與 ChatGPT 草稿提示都要求先把當天重點放回主軸；
   - 審核會退回只複述新聞的稿。
   - 長線格局是背景，不推翻三項判斷規則。
-- 已知限制：年報 AI 萃取目前卡在 OpenAI `RateLimitError`。主張沒進來前，Opus 寫格局時只能用已有的主張，並寫明缺口。
+- 已知限制：年報 AI 萃取目前卡在 OpenAI `RateLimitError`。主張沒進來前，寫格局時只能用已有的主張，並寫明缺口。
 
 ### 開發方法
 
 1. 先寫測試：
-   - 後端：`tests/market/test_benchmark_outlook.py`（outlook 只接受代碼 AI、agent 可寫、格式檢查、sources 可引用、單集說明文字）；`tests/integrations/test_benchmark_versions.py`（第五版每條線有 kind、創意與 NVIDIA 連到雲端服務商、台積電指向 NVIDIA 而非反向、SK 海力士賣給 NVIDIA）；`tests/automation/test_routine_prompts.py`（只有 Opus 寫、其餘只讀、每份讀者提示都有「長線格局對照」與 sources 規則）。
+   - 後端：`tests/market/test_benchmark_outlook.py`（outlook 只接受代碼 AI、agent 可寫、格式檢查、sources 可引用、單集說明文字）；`tests/integrations/test_benchmark_versions.py`（第五版每條線有 kind、創意與 NVIDIA 連到雲端服務商、台積電指向 NVIDIA 而非反向、SK 海力士賣給 NVIDIA）；`tests/automation/test_routine_prompts.py`（只有美股與總經排程寫、其餘只讀、每份讀者提示都有「長線格局對照」與 sources 規則）。
    - 前端：`tests/market/benchmarkChain.test.ts`（線型、框住整層、圖例、首頁顯示格局、公開規則）。
 2. 確認紅，再實作 `benchmark_outlook.py`、`api/market.py` 的 outlook 類型、`daily_maya_sources.py`、`podcast_feed.py`、第五版 links 與前端 `benchmarkChain.ts`。
 3. 排程提示改原句或在既有清單裡加一項，不在檔尾追加「優先於上文」（見每日精讀的教訓）。
-4. 部署後確認：首頁圖例出現、創意有線連到雲端服務商框；下一次美股與總經 Opus 班寫出第 1 版格局（`GET /maya-sawa/market/dashboard/analysis/AI?productType=outlook`）；之後的個股分析與精讀出現「長線格局對照」。
+4. 部署後確認：首頁圖例出現、創意有線連到雲端服務商框；下一次美股與總經排程寫出第 1 版格局（`GET /maya-sawa/market/dashboard/analysis/AI?productType=outlook`）；之後的個股分析與精讀出現「長線格局對照」。
 5. 測試：`poetry run python -m pytest tests/market tests/integrations tests/automation -q`；前端 `node node_modules/vitest/vitest.mjs run tests/market/benchmarkChain.test.ts`。

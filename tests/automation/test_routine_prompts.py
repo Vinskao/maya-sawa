@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FILES = sorted((ROOT / "routines").glob("*.md")) if (ROOT / "routines").is_dir() else []
 EXPECTED = {
-    "market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md",
+    "market-us-macro-sonnet.md", "market-taiwan-sonnet.md",
     "weekly-maintenance-frontend.md", "weekly-maintenance-maya-sawa.md", "weekly-maintenance-backend.md",
     "report-claim-extraction.md", "report-finder.md", "maya-daily-fallback.md", "maya-daily-review.md",
     "ai-visibility-fix.md", "ai-visibility-codex.md", "benchmark-claim-extraction.md", "peer-comparison.md",
@@ -114,7 +114,7 @@ def test_instruction_files_hold_no_secret_and_never_ask_the_routine_to_set_one()
 
 
 def test_the_files_that_write_say_the_proxy_adds_the_key_for_the_current_host():
-    for name in ("market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md",
+    for name in ("market-us-macro-sonnet.md", "market-taiwan-sonnet.md",
                  "report-claim-extraction.md"):
         text = (ROOT / "routines" / name).read_text(encoding="utf-8")
         assert "tymultiverse.cc/maya-sawa/" in text and ("network secret" in text or "代理" in text), name
@@ -122,7 +122,7 @@ def test_the_files_that_write_say_the_proxy_adds_the_key_for_the_current_host():
 
 def test_market_analysis_routines_check_the_opening_200_characters_before_every_save():
     """2026-11-03: the opening 200 characters become the Threads post, so they lead with the new evidence, not price action."""
-    for name in ("market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md"):
+    for name in ("market-us-macro-sonnet.md", "market-taiwan-sonnet.md"):
         text = (ROOT / "routines" / name).read_text(encoding="utf-8")
         assert "check_analysis_lead.py" in text and "前 200 字" in text, name
         script_at, put_at = text.index("check_analysis_lead.py"), text.index("curl -sS -X PUT")
@@ -130,10 +130,10 @@ def test_market_analysis_routines_check_the_opening_200_characters_before_every_
     assert (ROOT / "maya_sawa" / "public_scripts" / "check_analysis_lead.py").is_file()
 
 
-MARKET = ("market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md")
+MARKET = ("market-us-macro-sonnet.md", "market-taiwan-sonnet.md")
 
 
-def test_the_public_paragraph_has_one_rule_set_shared_by_the_four_market_routines():
+def test_the_public_paragraph_has_one_rule_set_shared_by_the_market_routines():
     """2026-12-25: the rules stood in four files as dated patches; one said "every round rewrite it", another "keep the previous text"."""
     saving = set()
     for name in MARKET:
@@ -145,17 +145,17 @@ def test_the_public_paragraph_has_one_rule_set_shared_by_the_four_market_routine
         if "其餘段落沿用前版原文" in text:
             assert "【給讀者】除外" in text, name
         assert "/market/conferences/{code}" in instructions(name) and "/market/dashboard/market-sizes/{market-id}" in instructions(name)
-    assert len(saving) == 1, "the four files must save in the same way"
+    assert len(saving) == 1, "the market files must save in the same way"
 
 
 def test_the_usage_report_step_is_kept_where_a_routine_had_one():
-    for name in ("market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md",
+    for name in ("market-us-macro-sonnet.md", "market-taiwan-sonnet.md",
                  "report-claim-extraction.md"):
         assert "report_routine_usage.py" in (ROOT / "routines" / name).read_text(encoding="utf-8"), name
 
 
-def test_both_us_shifts_backfill_crypto_market_size_before_stock_selection():
-    for shift in ("sonnet", "opus"):
+def test_the_us_routine_backfills_crypto_market_size_before_stock_selection():
+    for shift in ("sonnet",):
         text = (ROOT / "routines" / f"market-us-macro-{shift}.md").read_text(encoding="utf-8")
         step = text.split("## 1.1 加密貨幣市場規模")[1].split("\n## ")[0]
         assert text.index("## 1.1 加密貨幣市場規模") < text.index("## 3. 美國持股")
@@ -184,25 +184,25 @@ def test_daily_reading_routines_ask_for_a_reader_version_beside_the_speech_scrip
 def test_market_routines_create_a_missing_research_map_and_cover_overseas_holdings():
     """2026-11-11: 6834-JP had an AI analysis but no research map: no routine was told to create a missing one,
     the Taiwan routine declared Japan and Korea out of scope, and the US routine was forbidden to write maps."""
-    for name in ("market-taiwan-sonnet.md", "market-taiwan-opus.md"):
+    for name in ("market-taiwan-sonnet.md",):
         text = (ROOT / "routines" / name).read_text(encoding="utf-8")
         assert "日本、韓國、美國標的與總經評論不在本例程範圍" not in text, name
         assert "6857-JP" in text and "000660-KR" in text, name
         assert "沒有研究圖" in text and "research-guide.md" in text, name
-    for name in ("market-us-macro-sonnet.md", "market-us-macro-opus.md"):
+    for name in ("market-us-macro-sonnet.md",):
         text = (ROOT / "routines" / name).read_text(encoding="utf-8")
         assert "排程不能寫" not in text, name
         assert "沒有研究圖" in text and "research-guide.md" in text, name
 
 
-def test_benchmark_outlook_is_written_by_opus_and_read_by_every_analysis_and_daily_reading():
+def test_benchmark_outlook_is_written_by_the_us_routine_and_read_by_every_analysis_and_daily_reading():
     """2026-11-11: the benchmark sets the year's AI long-term outlook; short-term analyses read their data against it."""
-    writer = (ROOT / "routines" / "market-us-macro-opus.md").read_text(encoding="utf-8")
+    writer = (ROOT / "routines" / "market-us-macro-sonnet.md").read_text(encoding="utf-8")
     assert "年度 AI 長線格局" in writer and "productType=outlook" in writer and "benchmark/versions" in writer
     assert "check_outlook" in writer or "【年度格局】" in writer
-    for name in ("market-us-macro-sonnet.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md"):
+    for name in ("market-taiwan-sonnet.md",):
         assert "不得寫入年度格局" in (ROOT / "routines" / name).read_text(encoding="utf-8"), name
-    readers = ["market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md", "market-taiwan-opus.md", *DAILY]
+    readers = ["market-us-macro-sonnet.md", "market-taiwan-sonnet.md", *DAILY]
     for name in readers:
         text = (ROOT / "routines" / name).read_text(encoding="utf-8")
         assert "analysis/AI?productType=outlook" in text and "長線格局對照" in text, name
@@ -212,7 +212,7 @@ def test_benchmark_outlook_is_written_by_opus_and_read_by_every_analysis_and_dai
     assert "productType=outlook" in draft and "outlook:AI:" in draft and "長線格局對照" in draft
 
 
-def test_holding_signal_workflow_reaches_both_market_shifts_and_all_daily_roles():
+def test_holding_signal_workflow_reaches_the_taiwan_routine_and_all_daily_roles():
     market = [p for p in FILES if p.name.startswith("market-")]
     prompts = {path.name: path.read_text(encoding="utf-8") for path in market}
     prompts |= {name: instructions(name) for name in DAILY} | {"ChatGPT": chatgpt_instructions()}
@@ -330,7 +330,7 @@ def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
                      "stock-chip-search", "每檔最多五行", "無資料", "至少 100 張且至少 10%",
                      "降至 0–9 張", "融資槓桿降溫"):
         assert evidence in rules
-    for shift in ("sonnet", "opus"):
+    for shift in ("sonnet",):
         text = (ROOT / "routines" / f"market-taiwan-{shift}.md").read_text(encoding="utf-8")
         before_save = text.split("## 4. 儲存")[0]
         notify = text.split("## 8. 通知本人")[1].split("\n## ")[0]
@@ -369,3 +369,18 @@ def test_every_address_in_the_instructions_exists():
     missing = {path: sorted(files) for path, files in named.items()
                if not any(re.fullmatch(f"(/maya-sawa)?{pattern}", path) for pattern in served)}
     assert missing == {}
+
+
+def test_each_market_analysis_is_one_routine_that_never_hands_its_day_to_a_twin():
+    """2026-12-25: both twins ran Sonnet, so taking turns only opened a second session that stopped at once. What only the
+    Opus twin did moved here, at its old pace of about every third run; the annual reports have their own 19:30 routine."""
+    assert not list((ROOT / "routines").glob("*-opus.md"))
+    for name in MARKET:
+        text = (ROOT / "routines" / name).read_text(encoding="utf-8")
+        assert "輪班" not in text and "routine_turn" not in text and "Opus" not in text, name
+        benchmark = text.split("## 8.5 ")[1].split("\n## ")[0]
+        assert "週二與週五" in benchmark.splitlines()[0], name
+    us = (ROOT / "routines" / "market-us-macro-sonnet.md").read_text(encoding="utf-8")
+    outlook = us.split("## 1.5 ")[1].split("\n## ")[0]
+    assert "未滿 3 天" in outlook
+    assert "claim-proposals" not in us

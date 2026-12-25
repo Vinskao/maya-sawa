@@ -108,7 +108,7 @@ async def taiwan_catch_up(store, now: datetime, last_write: datetime | None, sen
         try:
             await market_automation.fire_routine(run, (
                 f"補跑：{evening:%Y-%m-%d} 21:15 的台股收盤後分析沒有寫入任何標的（可能服務暫時中斷）。"
-                "這是補跑，不做輪班檢查，照原本規則完整執行一次；本日已更新的標的沒有新資料就略過。"))
+                "這是補跑，照原本規則完整執行一次；本日已更新的標的沒有新資料就略過。"))
             return "fired"
         except Exception as exc:
             store.release("taiwan:catch-up", evening)

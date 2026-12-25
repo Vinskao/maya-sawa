@@ -154,8 +154,7 @@ def test_no_pronouns_for_the_researchers_in_what_the_site_and_the_writers_read()
         assert "她" not in path.read_text(encoding="utf-8").replace("「她」", ""), path.name
 
 
-@pytest.mark.parametrize("name", ["market-us-macro-sonnet.md", "market-us-macro-opus.md", "market-taiwan-sonnet.md",
-                                  "market-taiwan-opus.md", "peer-comparison.md", "maya-daily-fallback.md", "maya-daily-review.md"])
+@pytest.mark.parametrize("name", ["market-us-macro-sonnet.md", "market-taiwan-sonnet.md", "peer-comparison.md", "maya-daily-fallback.md", "maya-daily-review.md"])
 def test_every_writer_reads_and_records_experience(name):
     text = (ROOT / "routines" / name).read_text(encoding="utf-8")
     assert "/market/researchers/{id}/experience" in text and "## 經驗" in text
