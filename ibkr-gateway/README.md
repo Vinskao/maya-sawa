@@ -98,6 +98,7 @@ route below also works.
 
 ```mermaid
 flowchart TD
+  T[Every minute: POST /tickle] -.->|keeps it open| C
   C[Every 4 minutes: is the market-data session live?] -->|yes| L[Collect quotes and bars]
   C -->|no| K{Another session competing?<br/>phone app or TWS}
   K -->|yes| N[Leave it alone]
@@ -110,6 +111,13 @@ flowchart TD
 
 Using the IBKR phone app ends this session. Close the app and it comes back
 within the wait above; there is no need to sign in again.
+
+IBKR closes the market-data session after five minutes without a call and asks
+for [`POST /tickle`](https://www.interactivebrokers.com/docs/web-api/v1/endpoints/session/ping-the-server)
+about once a minute. Reading the portfolio does not count, so the refresh every
+four minutes was not enough: a session reopened at 16:15 was gone by 16:23
+(2026-12-25). `_ping_loop` in `services/ibkr_market.py` sends it; a ping neither
+signs in nor takes the session back from the phone app.
 
 Manual route:
 
@@ -126,8 +134,7 @@ curl -sk https://localhost:5000/v1/api/portfolio/accounts
 ```
 
 Within ~4 min maya-sawa's background refresh writes the IBKR snapshot to Redis
-and the Account Portfolio card picks it up. The same refresh (every 240s) keeps
-the session alive between the ~daily manual logins.
+and the Account Portfolio card picks it up.
 
 ## Operational notes
 - If the card shows no IBKR data, check: gateway pod running, session still

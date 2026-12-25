@@ -299,7 +299,7 @@ Current durable overseas/SEC collection, cache, source gaps and verification: re
 [瀏覽器] ←─讀 Redis cache─ [maya-sawa] ←─每 240s 抓一次─ [ibkr-gw pod]
   看資料                                          ↑ session 在記憶體，只有這裡要人工登入
 ```
-- **看資料不需要任何人工介入**：前端只讀 Redis；maya-sawa 每 `IBKR_REFRESH_SECONDS`(240s) 從 gateway 抓 snapshot 寫進 Redis，這個 refresh 同時兼作 keepalive。
+- **看資料不需要任何人工介入**：前端只讀 Redis；maya-sawa 每 `IBKR_REFRESH_SECONDS`(240s) 從 gateway 抓 snapshot 寫進 Redis；另外每分鐘對 gateway 送一次 `POST /tickle`，行情連線才不會被關掉（IBKR 五分鐘沒收到就關，讀帳戶資料不算）。
 - **登入只在 session 失效時才需要**：IBKR 零售帳號 session 硬上限 ~24h，或 pod 重啟（記憶體 session 消失）。所以頻率是「約一天一次 / pod 重啟後一次」，不是每次看都要。
 - **零售帳號無法自動登入**：CPAPI 對零售帳號強制互動式瀏覽器登入 + 帳密 + 2FA（IBKR Mobile/簡訊），2FA 無法代理，因此**無法接到網站 login 自動觸發**（只有機構/advisor 帳號有 OAuth）。
 - **port-forward 不是永久、也不參與正式資料流**：maya-sawa 走叢集內 Service `https://ibkr-gw:5000`(ClusterIP)，一直都在。`kubectl port-forward` 只是登入那一刻讓本機瀏覽器能連到 gateway 的臨時隧道（綁終端機，關掉就斷），登入完即可關閉，session 留在 pod 記憶體繼續服務。
@@ -333,7 +333,7 @@ ssh -L 5000:localhost:5000 oke-node "kubectl port-forward deployment/ibkr-gw 500
 - 斷線提醒：兩個市場分析排程發現 IB 日線落後最近交易日時，會發手機推播提醒執行上面的腳本。
 
 ### 服務與快取（與 Shioaji 同政策）
-- `services/ibkr_market.py` 的 `IbkrMarketService` 為 Redis cache-backed：背景 loop（`IBKR_REFRESH_SECONDS`，預設 240s，同時兼作 keepalive）抓 gateway snapshot 寫入 Redis key `maya-sawa:market:ibkr`；request 只讀 cache。
+- `services/ibkr_market.py` 的 `IbkrMarketService` 為 Redis cache-backed：背景 loop（`IBKR_REFRESH_SECONDS`，預設 240s；保持連線是另一個每分鐘的 `_ping_loop`）抓 gateway snapshot 寫入 Redis key `maya-sawa:market:ibkr`；request 只讀 cache。
 - snapshot 內容：`/portfolio/{acct}/accounts`、`/ledger`（`BASE` key = USD 總額）、`/summary`、`/positions/{page}`（分頁 30、qty=0 略過）。
 - 多幣別 FX：`open.er-api.com` USD base，`TWD_per_cur = rates[TWD]/rates[cur]`，處理 USD 股票 + JPY CFD。可用 `USD_TWD_RATE` 覆寫。
 - `merge_ibkr_into_portfolio()` 把 IBKR（轉 NT$）併入 Shioaji portfolio 的 cashBalance / totalAssetsEstimated / totalPnl，並掛上 `ibkr` 與 `regions`（台灣 / 海外 / 總）。

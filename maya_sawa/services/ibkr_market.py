@@ -6,9 +6,9 @@ gateway that is already running and authenticated; it never handles credentials.
 
 Caching mirrors ``shioaji_market.py``: a background loop fetches a fresh snapshot
 from the gateway and writes it to Redis, and request handlers only ever read the
-cached payload. Because every authenticated gateway call also resets the session
-idle timer, refreshing on a short interval doubles as a keepalive, so the human
-only needs to re-authenticate (2FA) when the session hard-expires (~24h).
+cached payload. A second loop pings the gateway once a minute, which keeps the
+market-data session open, so the human only needs to re-authenticate (2FA) when
+the session hard-expires (~24h).
 
 Locally the gateway runs at https://localhost:5050 (port 5000 collides with the
 macOS AirPlay receiver). In the cluster the gateway URL is provided via env.
@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 _FX_FALLBACK_USD_TWD = 31.5
 
 
+_PING_SECONDS = 60
 REOPEN_MINUTES = (10, 30, 60, 120)  # after the first, second, third and every later opening of the same login
 
 
@@ -70,9 +71,8 @@ class IbkrUnavailableError(RuntimeError):
 class IbkrMarketService:
     def __init__(self) -> None:
         self._refresh_task: asyncio.Task[None] | None = None
+        self._ping_task: asyncio.Task[None] | None = None
         self._cached_account_id: str | None = None
-        # Keep the refresh interval below the gateway idle timeout (~6 min) so the
-        # background fetch also keeps the authenticated session alive.
         self._cache_seconds = int(os.getenv("IBKR_REFRESH_SECONDS", "240"))
         self._cache_prefix = os.getenv(
             "SHIOAJI_REDIS_CACHE_PREFIX",
@@ -121,6 +121,7 @@ class IbkrMarketService:
         if self._refresh_task is not None and not self._refresh_task.done():
             return
         self._refresh_task = asyncio.create_task(self._refresh_loop())
+        self._ping_task = asyncio.create_task(self._ping_loop())
 
     async def refresh_cache_now(self) -> bool:
         try:
@@ -253,14 +254,26 @@ class IbkrMarketService:
                 await asyncio.sleep(self._cache_seconds)
                 continue
 
-    async def close(self) -> None:
-        if self._refresh_task is not None:
-            self._refresh_task.cancel()
+    async def _ping_loop(self) -> None:
+        """Keep the market-data session open. IBKR closes it after five minutes without a call and asks for POST /tickle
+        about once a minute; portfolio reads do not count. A ping neither signs in nor takes the session from the phone."""
+        while True:
+            await asyncio.sleep(_PING_SECONDS)
             try:
-                await self._refresh_task
-            except asyncio.CancelledError:
-                pass
-            self._refresh_task = None
+                async with self._client() as client:
+                    (await client.post(f"{self._base}/tickle")).raise_for_status()
+            except Exception as exc:  # signed out or restarting: the refresh loop reports it, the next ping tries again
+                logger.debug("IBKR ping failed: %s", type(exc).__name__)
+
+    async def close(self) -> None:
+        for task in (self._refresh_task, self._ping_task):
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+        self._refresh_task = self._ping_task = None
 
     # ----- gateway fetch --------------------------------------------------------
 

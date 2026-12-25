@@ -449,7 +449,7 @@ spec:
           value: "true"
         - name: IBKR_GATEWAY_URL
           value: "https://ibkr-gw:5000"
-        # Refresh every 4 min: also keeps the gateway session alive (idle ~6 min)
+        # Refresh every 4 min; the app pings the gateway every minute on its own to keep the market-data session open
         - name: IBKR_REFRESH_SECONDS
           value: "240"
         # Vector search tuning

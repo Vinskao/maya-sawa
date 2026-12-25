@@ -119,6 +119,9 @@ Flow (asynchronous, human in the loop):
   It is now reopened after 10, 30, 60 and then every 120 minutes (`ibkr_market.reopen_due`), never while another session
   competes, and the waits start over after an hour of working session. `ib.signedIn` tells the page that nobody has to
   sign in.
+- **Why it dropped:** IBKR closes the session after five minutes without a call, and portfolio reads do not count. The app
+  now pings the gateway once a minute (`POST /tickle`, `ibkr_market._ping_loop`), so the waits above are only needed after
+  the phone app, TWS or a gateway restart.
 - **While logged out:** `/iserver` collection is skipped instead of failing every few minutes. On the first pass after a
   login, failed fetches are retried at once instead of waiting out the one-hour error backoff, so the bars arrive
   within about 4 minutes and the due routines can fire.

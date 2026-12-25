@@ -207,6 +207,51 @@ def test_the_waits_start_over_after_an_hour_of_working_session(monkeypatch):
     assert IbkrMarketService.session_note({**opened, 'openedAt': (now - timedelta(minutes=61)).isoformat()}, False, now)['tries'] == 3
 
 
+def test_a_ping_every_minute_keeps_the_market_data_session_until_the_app_stops(monkeypatch):
+    # 2026-12-25: reopened at 16:15:23, gone at 16:23:49. IBKR closes this session after five minutes without a call and
+    # asks for POST /tickle about once a minute; the refresh every four minutes mostly reads the portfolio, which does not count.
+    from maya_sawa.services import ibkr_market
+    replies = iter([GatewayResponse({'session': 'x'}), RuntimeError('gateway restarting'), GatewayResponse({}, 401)])
+    posted, pauses, refreshed = [], [], []
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def post(self, url):
+            posted.append(url.rsplit('/v1/api', 1)[1])
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+    async def scenario():
+        rest = asyncio.sleep
+
+        async def pause(seconds):
+            pauses.append(seconds)
+            await rest(0 if len(posted) < 3 else 60)
+
+        async def refresh(): refreshed.append(1)
+
+        monkeypatch.setenv('IBKR_ENABLED', 'true')
+        service = ibkr_market.IbkrMarketService()
+        monkeypatch.setattr(service, '_client', lambda: Client())
+        monkeypatch.setattr(service, 'refresh_once', refresh)
+        monkeypatch.setattr(ibkr_market.asyncio, 'sleep', pause)
+        await service.start_background_refresh()
+        await service.start_background_refresh()                          # a second start adds nothing
+        for _ in range(40):
+            await rest(0)
+        tasks = [service._refresh_task, service._ping_task]
+        await service.close()
+        return tasks
+
+    tasks = asyncio.run(scenario())
+    assert posted == ['/tickle'] * 3                                      # an error or a signed-out gateway does not end the pings
+    assert refreshed and 60 in pauses and 240 in pauses
+    assert all(task.done() for task in tasks)
+
+
 def test_refresh_skips_market_data_while_logged_out_and_catches_up_after_login(monkeypatch):
     from maya_sawa.services import ibkr_market, market_automation
     service = ibkr_market.IbkrMarketService()
