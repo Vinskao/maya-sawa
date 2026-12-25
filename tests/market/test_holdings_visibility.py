@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 
 from maya_sawa.api import market, tw_benchmark
 from maya_sawa.core.auth import keycloak
-from maya_sawa.services.holdings_visibility import largest, visitor_brief, visitor_dashboard, visitor_monitor, writer_numbers
+from maya_sawa.services.holdings_visibility import (largest, visitor_brief, visitor_dashboard, visitor_events, visitor_message,
+                                                    visitor_monitor, writer_numbers)
 
 # Made-up companies: this repository is public. Largest first, as stored; the future on 1111 and the stock are one holding.
 POSITIONS = [{"code": "FUT01", "name": "甲公司期貨", "productType": "futures", "market": "TW", "underlyingCode": "1111"},
@@ -34,6 +35,13 @@ def brief():
     stocks["5555"]["via"].append({"code": "5555", "productType": "stock", "group": "custom"})
     overseas = {key: {"code": key[:-3], "market": key[-2:], "group": "automatic"} for key in ("2222-JP", "ABCD-US")}
     return {"instruments": instruments, "stocks": stocks, "overseas": overseas, "collecting": {"history": ["4444", "3333"], "fundamentals": []}}
+
+
+def events():
+    """Holdings, and 7777 that was sold this week. 2222 is a Tokyo stock; the Taiwan stock with the same digits is another company."""
+    rows = [("1111", None), ("2222", "JP"), ("2222", None), ("4444", None), ("5555", None), ("7777", None)]
+    return {"events": [{"code": code, "name": code, "type": "volume_spike", "highlight": True, **({"market": market} if market else {})}
+                       for code, market in rows], "checkedAt": "2026-12-25T18:00:00+08:00"}
 
 
 def test_a_stock_and_the_future_on_it_are_one_holding():
@@ -63,6 +71,30 @@ def test_the_visitor_monitor_hides_the_mappings_too():
     assert [r["code"] for r in shown["holdings"]] == ["1111", "2222-JP"] == [r["code"] for r in shown["nodes"][0]["configuration"]["holdings"]]
 
 
+def test_the_visitor_event_list_has_the_largest_holdings_and_the_public_lists():
+    """The homepage table listed the news of every holding, and of what was sold this week, to anybody (2026-12-25)."""
+    shown = visitor_events(events(), POSITIONS, [{"code": "5555", "market": "TW"}])
+    assert [(e["code"], e.get("market")) for e in shown["events"]] == [("1111", None), ("2222", "JP"), ("5555", None)]
+    assert shown["more"] == 3 and shown["checkedAt"] == events()["checkedAt"]
+    assert visitor_events({"events": []}, POSITIONS, [])["more"] == 0
+
+
+def test_a_visitor_message_leaves_out_what_is_held_and_keeps_the_market():
+    """The morning summary has a section with every holding by name; the bell showed it to anybody who was on the site."""
+    body = ("📌 持股公告（原文）\n4444 丁公司 12/25 08:00 庫藏股\n\n🏦 外資動向\n外資買超 253 億元，外資持股 41%。\n\n"
+            "💼 持股與觀察清單\n丁公司 4444：［利多］訂單\n戊公司 5555：［中性］盤中走強")
+    shown = visitor_message({"id": 1, "kind": "update", "title": "台股盤前摘要（2 則）", "body": body})
+    assert shown == {"id": 1, "kind": "update", "title": "台股盤前摘要（2 則）", "body": "🏦 外資動向\n外資買超 253 億元，外資持股 41%。"}
+
+
+def test_only_the_line_about_holdings_goes_when_the_rest_is_about_the_market():
+    shown = visitor_message({"title": "盤中", "body": "博通上修展望，ASIC 需求加溫。\n台股對照：關聯持股 4444 丁公司\n下一步看 1/8 營收"})
+    assert shown["body"] == "博通上修展望，ASIC 需求加溫。\n下一步看 1/8 營收"
+    assert visitor_message({"title": "盤中", "body": "持股 4444 丁公司大跌"}) is None     # nothing else in it
+    assert visitor_message({"title": "持股 4444 財報", "body": "營收"}) is None
+    assert visitor_message({"title": "美國 CPI", "body": ""}) == {"title": "美國 CPI", "body": ""}
+
+
 def test_the_writers_figures_do_not_say_what_is_held():
     figures = writer_numbers(brief())
     assert set(figures) == {"1111", "3333", "4444", "5555", "2222-JP", "ABCD-US"}
@@ -77,6 +109,9 @@ def client(monkeypatch):
     async def summary():
         return brief()
 
+    async def news():
+        return events()
+
     async def history(limit):
         return {"returnHistory": [{"date": "2026-12-25", "returnPercent": -27.0}], "returnBasis": {"accounts": ["sinopac"], "estimated": []},
                 "history": [{"totalAssets": 123456}]}
@@ -85,6 +120,9 @@ def client(monkeypatch):
     monkeypatch.setattr(market, "get_market_dashboard", dashboard)
     monkeypatch.setattr(market.market_brief_service, "get", summary)
     monkeypatch.setattr(market, "_portfolio_history", history)
+    monkeypatch.setattr(market, "get_market_dashboard_events", news)
+    monkeypatch.setattr(market.market_dashboard_db, "custom_symbols", lambda: [])
+    monkeypatch.setattr(market.market_dashboard_db, "watch_symbols", lambda: [])
     monkeypatch.setattr(tw_benchmark, "benchmark_monitor_view", lambda: {"holdings": [{"code": "4444"}], "nodes": []})
     monkeypatch.setattr(tw_benchmark.market_dashboard_db, "latest_auto", lambda: {"positions": [dict(p) for p in POSITIONS]})
     monkeypatch.setattr("maya_sawa.services.market_selection.attach_underlying", lambda rows, quotes=None: rows)
@@ -104,7 +142,7 @@ VISITORS = [{}, {"Authorization": "Bearer expired"}, {"X-Market-Agent-Key": "gue
 ALLOWED = [{"Authorization": "Bearer member"}, {"X-Market-Agent-Key": "routine"}]
 
 
-@pytest.mark.parametrize("path", ["/market/dashboard", "/market/dashboard/brief", "/market/benchmark/monitor"])
+@pytest.mark.parametrize("path", ["/market/dashboard", "/market/dashboard/brief", "/market/dashboard/events", "/market/benchmark/monitor"])
 def test_only_a_signed_in_account_or_a_routine_gets_the_whole_list(client, path):
     for headers in VISITORS:
         answer = client.get(path, headers=headers)

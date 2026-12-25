@@ -5,6 +5,7 @@ server, so nothing has to be hidden on a page. Data about any single stock stays
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -65,6 +66,33 @@ def visitor_brief(brief: dict[str, Any]) -> dict[str, Any]:
             "stocks": {code: unlabelled(row) if code in hidden else row for code, row in brief["stocks"].items() if code not in gone},
             "overseas": {code: row for code, row in brief["overseas"].items() if code not in gone},
             "collecting": {kind: [code for code in codes if code not in gone] for kind, codes in brief["collecting"].items()}}
+
+
+def visitor_events(answer: dict[str, Any], positions: list[dict[str, Any]], public: list[dict[str, Any]]) -> dict[str, Any]:
+    """Company news of the largest holdings and of the public lists (custom, watch); `more` says how many are left out.
+    The full list has every holding and every stock traded this week, so it is as good as the list of holdings."""
+    shown = largest(positions) | {instrument(item) for item in public}
+    kept = [event for event in answer["events"] if instrument(event) in shown]
+    return {**answer, "events": kept, "more": len(answer["events"]) - len(kept)}
+
+
+_HEADING = re.compile(r"[^，。；：、]{1,20}")
+
+
+def visitor_message(row: dict[str, Any]) -> dict[str, Any] | None:
+    """A bell message without what the founder holds: the whole section when its heading says so (the morning summary's
+    「💼 持股與觀察清單」 names every holding), otherwise only that line. None when nothing else was in it."""
+    from .daily_maya_editorial import holding_disclosures as says_held
+    if says_held(row["title"]):
+        return None
+    kept = []
+    for section in re.split(r"\n\s*\n", row["body"] or ""):
+        lines = section.split("\n")
+        if says_held(lines[0]) and _HEADING.fullmatch(lines[0].strip()):
+            continue
+        kept.append("\n".join(line for line in lines if not says_held(line)))
+    body = "\n\n".join(section for section in kept if section.strip())
+    return {**row, "body": body} if body or not row["body"] else None
 
 
 def writer_numbers(brief: dict[str, Any]) -> dict[str, dict[str, Any]]:

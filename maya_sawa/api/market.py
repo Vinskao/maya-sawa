@@ -50,7 +50,8 @@ from ..services.market_selection import attach_underlying
 from ..services.market_history_collector import market_history_collector
 from ..services.market_fundamentals import market_fundamentals_service
 from ..services.market_company_events import market_company_events_service
-from ..services.holdings_visibility import instrument, largest, sees_all_holdings, visitor_brief, visitor_dashboard
+from ..services.holdings_visibility import (instrument, largest, sees_all_holdings, visitor_brief, visitor_dashboard, visitor_events,
+                                            visitor_message)
 from ..services.market_brief import brief_markdown, market_brief_service
 from ..services.relative_strength import closes_from_history, event_tracking, relative_streak
 from ..databases.market_signal_events_db import market_signal_events_db
@@ -371,10 +372,12 @@ VISIT = timedelta(hours=24)  # the longest a visit can last; the site starts a n
 
 
 @router.get("/notifications")
-async def list_notifications(limit: int = 100, since: datetime | None = None, owner: dict | None = Depends(optional_owner)):
+async def list_notifications(limit: int = 100, since: datetime | None = None, owner: dict | None = Depends(optional_owner),
+                             everything: bool = Depends(sees_all_holdings)):
     """Routine notification history (newest first), shown in the site's bell. The owner sees everything. Everybody else sees
     only what was published during this visit (`since`, never further back than VISIT; without it nothing), and never a work
-    report or something the owner has to do. Decided here: the address can be read without the site."""
+    report or something the owner has to do; without signing in also not which shares are held. Decided here: the address
+    can be read without the site."""
     limit = max(1, min(limit, 200))
     try:
         if owner:
@@ -383,7 +386,8 @@ async def list_notifications(limit: int = 100, since: datetime | None = None, ow
             return {"notifications": []}
         since = since.replace(tzinfo=timezone.utc) if since.tzinfo is None else since
         rows = await asyncio.to_thread(market_notification_db.recent, limit, ("update",), max(since, datetime.now(timezone.utc) - VISIT))
-        return {"notifications": [row for row in rows if telegram_notify.category(row["kind"], row["title"]) == "read"]}
+        rows = [row for row in rows if telegram_notify.category(row["kind"], row["title"]) == "read"]
+        return {"notifications": rows if everything else [shown for row in rows if (shown := visitor_message(row))]}
     except Exception as exc:
         logger.exception("Notification history read failed")
         raise HTTPException(status_code=503, detail="Notification database unavailable") from exc
@@ -1207,8 +1211,18 @@ async def get_investor_conferences(code: str, limit: int = 6):
 
 
 @router.get("/dashboard/events", **public_data("近期營收／財報發布與法說會", "行情與標的"))
+async def read_market_dashboard_events(everything: bool = Depends(sees_all_holdings)):
+    """Recent revenue/report releases, upcoming investor conferences, volume spikes and insider filings of the founder's
+    three largest holdings (`more` says how many events are left out); of every followed stock when signed in."""
+    answer = await get_market_dashboard_events()
+    if everything:
+        return answer
+    held = await asyncio.to_thread(lambda: attach_underlying(market_dashboard_db.latest_auto()["positions"]))
+    return visitor_events(answer, held, [*market_dashboard_db.custom_symbols(), *market_dashboard_db.watch_symbols()])
+
+
 async def get_market_dashboard_events():
-    """Recent revenue/report releases and upcoming investor conferences for selected stock targets."""
+    """The full event list, for the server's own checks of the daily draft."""
     from ..services.market_company_events import event_symbols
     symbols = event_symbols(market_dashboard_db, datetime.now(ZoneInfo("Asia/Taipei")))
     quote_rows: list = []

@@ -53,8 +53,17 @@ class Review(BaseModel):
     note: str = Field(min_length=1, max_length=1000)
 
 
-def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.utc), on_approved=None, conference_check=None, coverage_check=None, changes=None, numbers=None):
+def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.utc), on_approved=None, conference_check=None, coverage_check=None, changes=None, numbers=None, events=None):
     router = APIRouter(prefix='/market/daily-maya', tags=['daily maya'])
+
+    async def or_empty(read, what):
+        """What the writer's list adds to an analysis; the list itself never fails because of it."""
+        try:
+            return await read() if read is not None else None
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning('%s for the daily draft unavailable', what, exc_info=True)
+            return None
 
     async def invented_conferences(content, day):
         """Company names the text gives a conference to that the event list does not have; [] when the list cannot be read."""
@@ -106,20 +115,27 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
                 latest[key] = row
         # Macro and outlook set the frame of an episode, so they come first.
         order = {'macro': 0, 'outlook': 1}
-        # Each stock comes with its figures: the writer reads without a key, and the summary of all holdings needs one.
-        try:
-            figures = await numbers() if numbers is not None else {}
-        except Exception:
-            import logging
-            logging.getLogger(__name__).warning('Figures for the daily draft unavailable', exc_info=True)
-            figures = {}
+        # Each stock comes with its figures and its news: the writer reads without a key, and the full lists need one.
+        figures = await or_empty(numbers, 'Figures') or {}
+        news = {}
+        for event in await or_empty(events, 'Company news') or []:
+            market = (event.get('market') or 'TW').upper()
+            code = event['code'] if market == 'TW' else f"{event['code']}-{market}"
+            news.setdefault(code, []).append({k: v for k, v in event.items() if k not in ('code', 'name', 'market')})
+        # A company with news is listed even when its analysis did not change: a draft that skips it is refused.
+        for code in news:
+            if code in figures and ('stock', code) not in latest:
+                row = (await asyncio.to_thread(analyses.read, 'stock', code))['analysis']
+                if row:
+                    latest[('stock', code)] = row
         items = []
         for row in sorted(latest.values(), key=lambda r: (order.get(r['productType'], 2), r['productType'], r['code'])):
             ref = f"{row['productType']}:{row['code']}:{row['revision']}"
+            facts = (('numbers', figures), ('events', news)) if row['productType'] == 'stock' else ()
             items.append({'productType': row['productType'], 'code': row['code'], 'revision': row['revision'],
                           'updatedAt': row['updatedAt'], 'excerpt': row['content'][:300],
                           'source': ref if _REFERENCE.fullmatch(ref) else ANALYSIS_URL.format(**row),
-                          **({'numbers': figures[row['code']]} if row['productType'] == 'stock' and row['code'] in figures else {})})
+                          **{key: found[row['code']] for key, found in facts if row['code'] in found}})
         # What was said last time, so the writer follows up on it instead of repeating it.
         last = previous and {key: previous[key] for key in ('day', 'title', 'content')}
         return {'since': since.isoformat(), 'previous': last, 'updates': items}

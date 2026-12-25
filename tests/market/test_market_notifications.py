@@ -183,6 +183,16 @@ def test_a_visitor_only_sees_what_was_published_during_this_visit(db, monkeypatc
     assert visitor.get("/market/notifications", params={"since": "garbage"}).status_code == 422
 
 
+def test_what_is_held_is_left_out_for_a_visitor_but_not_for_a_signed_in_reader(db, monkeypatch):
+    from maya_sawa.services.holdings_visibility import sees_all_holdings
+    db.add("update", "台股盤前摘要（1 則）", "📈 大盤回顧\n加權指數上漲\n\n💼 持股與觀察清單\n丁公司 4444：［利多］訂單")
+    client = client_for(db, monkeypatch, owner=False)
+    seen = lambda: client.get("/market/notifications", params=visit()).json()["notifications"][0]["body"]
+    assert seen() == "📈 大盤回顧\n加權指數上漲"
+    client.app.dependency_overrides[sees_all_holdings] = lambda: True
+    assert "丁公司" in seen()
+
+
 def test_the_owner_always_sees_the_whole_history_whatever_since_says(db, monkeypatch):
     from datetime import datetime, timezone
     db.add("update", "舊訊息", at=datetime(2026, 11, 1, tzinfo=timezone.utc))

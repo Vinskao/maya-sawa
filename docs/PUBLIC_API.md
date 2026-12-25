@@ -33,26 +33,28 @@ async def get_foo(code: str): ...
 
 使用者原話：「登入才能看創辦人前三大以外的標的物以及報酬率」。
 
-| 誰 | 持股 | 報酬率 |
-|---|---|---|
-| 沒登入 | 部位最大的三個標的，另附 `more`＝還有幾檔沒列 | 看不到（401） |
-| 登入（任何帳號） | 全部標的 | 看得到，只有百分比 |
-| 排程（agent key） | 全部標的，分析才不會漏 | 不需要，看不到 |
-| 擁有者 | 全部，加上金額 | 全部 |
+| 誰 | 持股 | 公司事件 | 鈴鐺訊息 | 報酬率 |
+|---|---|---|---|---|
+| 沒登入 | 部位最大的三個標的，另附 `more`＝還有幾檔沒列 | 這三個標的的事件，另附 `more`＝還有幾則 | 拿掉「持股與觀察清單」整段，以及提到持股的那一行 | 看不到（401） |
+| 登入（任何帳號） | 全部標的 | 全部 | 原文 | 看得到，只有百分比 |
+| 排程（agent key） | 全部標的，分析才不會漏 | 全部 | 不讀 | 不需要，看不到 |
+| 擁有者 | 全部，加上金額 | 全部 | 全部歷史 | 全部 |
 
 ```mermaid
 flowchart LR
-  R["讀 /market/dashboard、/dashboard/brief、<br/>/benchmark/monitor、/industries/unclassified"] --> Q{有登入，或帶排程金鑰？}
+  R["讀 /market/dashboard、/dashboard/brief、/dashboard/events、<br/>/benchmark/monitor、/industries/unclassified、/notifications"] --> Q{有登入，或帶排程金鑰？}
   Q -->|有| A[全部標的]
   Q -->|沒有，或憑證無效| V[前三大＋more]
   P["讀 /market/portfolio/returns"] --> S{有登入？}
   S -->|有| T[報酬率與計算範圍]
   S -->|沒有| X[401，網頁請訪客登入]
-  W[每日精讀的撰稿人，沒有金鑰] --> U["/market/daily-maya/updates<br/>每檔附 numbers，不說是不是持股"]
+  W[每日精讀的撰稿人，沒有金鑰] --> U["/market/daily-maya/updates<br/>每檔附 numbers 與 events，不說是不是持股"]
 ```
 
 - 規則寫在 `services/holdings_visibility.py`，由伺服器刪掉名稱，不是在網頁上遮起來。同一檔的現股和期貨算一個標的，順序照部位大小。
 - 單一股票的行情、籌碼、分析仍然公開；不公開的是「這一檔是創辦人的持股」。
+- 事件清單涵蓋全部持股和這週交易過的股票，等於持股清單，所以跟持股用同一條規則（2026-12-26 補上；原本任何人都讀得到）。盤前摘要的「持股與觀察清單」逐檔點名，鈴鐺也一樣處理。
+- 撰稿人沒有金鑰，所以 `updates` 除了改版的分析，也列出有新事件的公司；少了它，稿子會因為漏寫被退，撰稿人卻不知道要寫誰。
 - 每日精讀是公開的，所以稿子不說哪一檔是持股；`daily_maya_editorial.holding_disclosures` 會退稿（外資持股、大戶持股這類籌碼用語不受影響）。
 - 新增會列出持股的端點時，加上 `everything: bool = Depends(sees_all_holdings)`，並在 `tests/market/test_holdings_visibility.py` 的清單補一筆。
 

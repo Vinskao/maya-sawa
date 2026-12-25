@@ -49,5 +49,5 @@ def unlisted_conferences(content: str, day: str, names: set[str], events: list[d
 
 
 def message(missing: list[str]) -> str:
-    return ("事件清單（GET /market/dashboard/events）裡沒有這些公司近期的法說：" + "、".join(missing)
+    return ("事件清單（GET /market/daily-maya/updates 每檔的 events）裡沒有這些公司近期的法說：" + "、".join(missing)
             + "。法說、財報等事件只能引用清單裡有的，不得憑印象或推測寫入；請刪除或改成清單上的事件後重新提交。")

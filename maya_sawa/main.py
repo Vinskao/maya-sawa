@@ -370,14 +370,18 @@ def _daily_maya_authorized(request):
     _verify_agent_key(request)
     return True
 
+async def _daily_events():
+    """All company news, for the draft's writer and the checks below; the public list has the largest holdings only."""
+    from .api.market import get_market_dashboard_events
+    return (await get_market_dashboard_events())["events"]
+
+
 async def _daily_conference_check(content, day):
     """Conferences the reading claims that are not in the event list (services/daily_maya_events.py)."""
-    from .api.market import get_market_dashboard_events
     from .services.daily_maya_events import company_names, unlisted_conferences
     auto = market_dashboard_db.latest_auto()
     symbols = [*auto.get("positions", []), *market_dashboard_db.custom_symbols(), *market_dashboard_db.watch_symbols()]
-    events = (await get_market_dashboard_events())["events"]
-    return unlisted_conferences(content, day, company_names(symbols), events)
+    return unlisted_conferences(content, day, company_names(symbols), await _daily_events())
 
 
 async def _daily_numbers():
@@ -389,10 +393,9 @@ async def _daily_numbers():
 
 async def _daily_coverage_check(content, day):
     """Held Taiwan stocks with a highlighted event that the draft never mentions (services/daily_maya_coverage.py)."""
-    from .api.market import get_market_dashboard_events
     from .services.daily_maya_coverage import uncovered_holdings
     positions = market_dashboard_db.latest_auto().get("positions", [])
-    return uncovered_holdings(content, positions, (await get_market_dashboard_events())["events"])
+    return uncovered_holdings(content, positions, await _daily_events())
 
 
 async def _social_metrics_loop():
@@ -551,7 +554,8 @@ app.include_router(make_daily_maya_router(daily_maya_db,
                                          market_ai_analysis_db, _daily_maya_authorized,
                                          on_approved=_on_daily_approved,
                                          conference_check=_daily_conference_check, coverage_check=_daily_coverage_check,
-                                         changes=analysis_timestamp_db.revisions_between, numbers=_daily_numbers))
+                                         changes=analysis_timestamp_db.revisions_between, numbers=_daily_numbers,
+                                         events=_daily_events))
 app.include_router(make_market_audio_router(market_audio_db, daily_maya_db))
 
 # What each researcher has learned; shown on /about and read by the routines before they write.

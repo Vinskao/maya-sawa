@@ -62,6 +62,40 @@ def test_the_writer_also_gets_the_last_episode_so_it_can_follow_up_instead_of_re
     assert client_with([], []).get('/market/daily-maya/updates').json()['previous'] is None
 
 
+def test_each_stock_comes_with_its_news_and_a_company_with_news_is_listed_even_when_its_analysis_did_not_change():
+    """Without a key the event list has three holdings only, and a draft that skips a company with news is refused (2026-12-25)."""
+    class Analyses:
+        def read(self, kind, code):
+            return {'analysis': None if code == '8888' else revision(kind, code, 5), 'history': []}
+
+    def updates(events, analyses=Analyses()):
+        async def figures():
+            return {'1111': {'price': 1}, '2222-JP': {'price': 2}, '3333': {'price': 3}, '8888': {'price': 4}}
+        db = DailyMayaDatabase(create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool))
+        app = FastAPI()
+        app.include_router(make_router(db, analyses, lambda request: False, lambda: NOW,
+                                       changes=lambda start, end: [revision('stock', '1111', 4), revision('macro', 'US', 7)],
+                                       numbers=figures, events=events))
+        return TestClient(app).get('/market/daily-maya/updates').json()['updates']
+
+    async def news():
+        return [{'code': '1111', 'name': '甲公司', 'type': 'investor_conference', 'date': '2026-12-20', 'highlight': True},
+                {'code': '3333', 'name': '丙公司', 'type': 'volume_spike', 'date': '2026-12-12', 'highlight': True},
+                {'code': '2222', 'name': '乙公司', 'type': 'volume_spike', 'date': '2026-12-12', 'highlight': True, 'market': 'JP'},
+                {'code': '8888', 'name': '沒有分析', 'type': 'volume_spike', 'date': '2026-12-12', 'highlight': True},
+                {'code': '9999', 'name': '沒在追蹤', 'type': 'volume_spike', 'date': '2026-12-12', 'highlight': True}]
+
+    async def down():
+        raise RuntimeError('event list down')
+
+    rows = {u['code']: u for u in updates(news)}
+    assert list(rows) == ['US', '1111', '2222-JP', '3333']               # macro first; nothing to cite for 8888, 9999 is not followed
+    assert rows['1111']['events'] == [{'type': 'investor_conference', 'date': '2026-12-20', 'highlight': True}]
+    assert rows['3333']['source'] == 'stock:3333:5' and rows['3333']['numbers'] == {'price': 3}
+    assert rows['2222-JP']['events'][0]['type'] == 'volume_spike' and 'events' not in rows['US']
+    assert [u['code'] for u in updates(down)] == ['US', '1111'] and 'events' not in updates(down)[1]
+
+
 def test_each_stock_comes_with_its_figures_and_a_failure_only_leaves_them_out():
     """The writer has no key, so the summary of all holdings is closed to it (2026-12-25)."""
     rows = [revision('stock', '2330', 4), revision('stock', '6857-JP', 9), revision('stock', '9999', 1), revision('macro', 'US', 7)]

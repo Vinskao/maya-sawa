@@ -54,7 +54,7 @@ stateDiagram-v2
 - `POST /market/daily-maya/proposals`：匿名提交 `{day, title, content, sources}`（`title` 選填，2026-11-09 新增：每集公開標題，純文字單行 1–120 字；缺少時補「每日市場精讀｜YYYY/MM/DD」，審核提示會退回預設標題；Podcast RSS 見 [PODCAST_FEED.md](PODCAST_FEED.md)），day 必須是當天台北日期，最多 20,000 字及 50 個來源。相同內容與來源同日重送去重，每日最多十份；PostgreSQL 以交易鎖保護限額。
   2026-12-25 起欄位為 `{day, title, content, reading, speakers, sources}`；不合格時回 422，`detail` **一次列出全部問題與改法**（見文末「一份規則」）。
 - `GET /market/daily-maya/guide`：寫作規則全文（純文字，公開），內容就是 `routines/guides/daily-reading.md`。
-- `GET /market/daily-maya/updates`：上一集之後改版的分析，每項附可直接放進 sources 的 `source`；`previous` 是上一集的日期、標題與稿子。
+- `GET /market/daily-maya/updates`：上一集之後改版的分析，加上有新事件的公司；每項附可直接放進 sources 的 `source`，個股另附 `numbers`（漲跌、籌碼、營收與財報）與 `events`（法說、營收、財報、爆量、內部人申報）；`previous` 是上一集的日期、標題與稿子。
 - `GET /market/daily-maya/proposals`：以現有 `X-Market-Agent-Key` 讀待審提案。
 - `POST /market/daily-maya/proposals/{id}/review`：同一金鑰，`{decision: "approved"|"rejected", note}`；僅 pending 可轉換。核准前再次確認引用的分析版本存在。
 - `GET /market/daily-maya`：公開列出已核准內容。
@@ -321,12 +321,13 @@ flowchart TD
 ```mermaid
 flowchart LR
   A[首頁 AI 分析改版] --> R[(分析版次紀錄)]
-  R --> U[GET /market/daily-maya/updates<br/>上一集核准之後的版次]
+  E[(公司事件)] --> U
+  R --> U[GET /market/daily-maya/updates<br/>上一集核准之後的版次，加上有新事件的公司]
   U --> W[撰稿：ChatGPT／Claude 備援]
   W --> V[審核：漏接就退回]
 ```
 
-**開發方法：** 清單由既有的分析版次紀錄即時算出，不另存狀態；每項目只列最新版次。範圍是 AI 分析（總經、格局、個股等）；首頁由程式即時計算的訊號卡與原始總經數值不在清單內。測試 `tests/market/test_daily_maya_updates.py`。
+**開發方法：** 清單由既有的分析版次紀錄即時算出，不另存狀態；每項目只列最新版次。範圍是 AI 分析（總經、格局、個股等）；首頁由程式即時計算的訊號卡與原始總經數值不在清單內。2026-12-26 起，有新事件的公司即使分析沒改版也會列出：完整的事件清單要登入或金鑰才讀得到，撰稿人兩個都沒有，只讀得到這裡。測試 `tests/market/test_daily_maya_updates.py`。
 
 ## 分工（2026-12-24）
 
