@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 TAIPEI = ZoneInfo("Asia/Taipei")
@@ -215,10 +216,12 @@ class PriceTargetCollector:
         while True:
             try:
                 logger.info("Price targets collected: %s", await self.collect_now())
+                await beat("price-targets")
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("Price target collection failed")
+                await beat("price-targets", False)
             now = datetime.now(TAIPEI)
             run = now.replace(hour=RUN_AT[0], minute=RUN_AT[1], second=0, microsecond=0)
             await asyncio.sleep(((run if run > now else run + timedelta(days=1)) - now).total_seconds())

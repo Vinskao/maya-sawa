@@ -24,8 +24,15 @@ def compose(rows: list[dict]) -> tuple[str, str]:
     return f"今天完成 {len(rows)} 項", "\n".join(lines)
 
 
-def run_once(now: datetime, store, history, send) -> bool:
-    """Sends what was reported since the last digest. True when a digest went out."""
+def with_missed(title: str, body: str, missed: list[str]) -> tuple[str, str]:
+    """What did not run comes first: that is what the owner can still do something about."""
+    if not missed:
+        return title, body
+    return f"{title}，{len(missed)} 個排程沒跑好", f"⚠️ {'、'.join(missed)}" + (f"\n{body}" if body else "")
+
+
+def run_once(now: datetime, store, history, send, missed=lambda: []) -> bool:
+    """Sends what was reported since the last digest, and which schedules did not run. True when a digest went out."""
     local = now.astimezone(TAIPEI)
     if local.time() < AT:
         return False
@@ -35,9 +42,10 @@ def run_once(now: datetime, store, history, send) -> bool:
         return False
     try:
         rows = history.recent(200, ("log",), max(since, local - LONGEST_GAP))[::-1]
-        if not rows:
+        late = _missed(missed)
+        if not rows and not late:
             return False
-        if send("digest", *compose(rows)).get("sent"):
+        if send("digest", *with_missed(*compose(rows), late)).get("sent"):
             return True
     except Exception:
         logger.exception("Evening digest failed")
@@ -45,13 +53,28 @@ def run_once(now: datetime, store, history, send) -> bool:
     return False
 
 
+def _missed(read) -> list[str]:
+    try:
+        return read()
+    except Exception as exc:
+        logger.warning("Schedules could not be checked for the digest: %s", type(exc).__name__)
+        return []
+
+
 async def loop():
     from . import telegram_notify
+    from . import schedule_board
     from .market_automation import automation_store
+    from .schedule_log import beat
     from ..databases.market_notification_db import market_notification_db
     while True:
         try:
-            await asyncio.to_thread(run_once, datetime.now(timezone.utc), automation_store(), market_notification_db, telegram_notify.send)
+            now = datetime.now(timezone.utc)
+            await asyncio.to_thread(run_once, now, automation_store(), market_notification_db, telegram_notify.send,
+                                    lambda: schedule_board.missed(schedule_board.read_board()))
+            if now.astimezone(TAIPEI).time() >= AT:
+                await beat("notice-digest")
         except Exception as exc:
+            await beat("notice-digest", False)
             logger.warning("Evening digest check failed: %s", type(exc).__name__)
         await asyncio.sleep(CHECK_EVERY)

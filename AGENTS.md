@@ -1161,6 +1161,8 @@ https://localhost:5000/
 
 See `docs/JOB_ALERTS_GMAIL.md` (salary gate NT$1.3M/yr, read-only Gmail polling).
 
+排程總表（新增、改時間、停用任何排程都要同步這份清單）：[docs/SCHEDULE_BOARD.md](docs/SCHEDULE_BOARD.md)。
+
 Notification receipt identity and rollout: [docs/NOTIFICATION_RECEIPTS.md](docs/NOTIFICATION_RECEIPTS.md).
 
 PDF 上傳安全審查及其限制：[docs/REPORT_SECURITY.md](docs/REPORT_SECURITY.md)。

@@ -19,6 +19,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -300,6 +301,7 @@ class MacroReleaseMonitor:
                     await self.poll_bls(client, now)
                 except Exception as exc:
                     logger.warning("BLS release check failed: %s", type(exc).__name__)
+                await beat("macro-releases")
                 await asyncio.sleep(TICK_SECONDS)
 
     async def poll_source(self, client, source: Source, now: datetime) -> None:

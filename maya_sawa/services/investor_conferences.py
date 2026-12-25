@@ -14,6 +14,7 @@ import os
 import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 TPE = ZoneInfo("Asia/Taipei")
@@ -207,7 +208,9 @@ class InvestorConferenceCollector:
         while True:
             try:
                 await self.run_once()
+                await beat("conferences")
             except Exception:
+                await beat("conferences", False)
                 logger.exception("Investor conference collection failed")
             await asyncio.sleep(_seconds_to_next_run(datetime.now(TPE)))
 

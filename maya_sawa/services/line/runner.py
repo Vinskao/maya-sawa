@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from . import digest, invite, menu, replies
 from .client import LineClient, LineRefused, LineUnknown, text_message, with_choices
+from ..schedule_log import beat
 
 logger = logging.getLogger(__name__)
 TAIPEI = ZoneInfo("Asia/Taipei")
@@ -277,6 +278,8 @@ async def loop() -> None:
             result = await asyncio.to_thread(check)
             if result not in ("not due", "waiting for the reading"):
                 logger.warning("LINE broadcast: %s", result)
+            await beat("line")
         except Exception:
+            await beat("line", False)
             logger.exception("LINE broadcast failed")
         await asyncio.sleep(CHECK_SECONDS)

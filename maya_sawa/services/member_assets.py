@@ -15,6 +15,7 @@ import re
 from datetime import datetime
 from functools import lru_cache
 from zoneinfo import ZoneInfo
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -240,6 +241,8 @@ async def member_assets_loop():
         try:
             today = datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
             await asyncio.to_thread(save_days, get_member_assets_db(), get_price_fallback().read, today)
+            await beat("member-assets")
         except Exception as exc:
+            await beat("member-assets", False)
             logger.warning("Member asset totals not stored: %s", type(exc).__name__)   # never the values
         await asyncio.sleep(1800)

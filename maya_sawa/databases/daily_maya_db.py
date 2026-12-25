@@ -1,11 +1,11 @@
 """Isolated daily brief proposals; only reviewed records are public."""
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 import hashlib
 import json
 import uuid
 
-from sqlalchemy import Column, DateTime, Text, UniqueConstraint, inspect, update, text
+from sqlalchemy import Column, DateTime, Text, UniqueConstraint, func, inspect, update, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 Base = declarative_base()
@@ -108,6 +108,16 @@ class DailyMayaDatabase:
                 DailyMayaProposal.id == proposal_id, DailyMayaProposal.status == 'pending'
             ).values(status=decision, review_note=note, reviewed_at=now)).rowcount
             return changed == 1
+
+    def activity(self):
+        """When drafts came in and when one was last decided, for the schedule board; no text."""
+        def aware(value):
+            return value.replace(tzinfo=value.tzinfo or timezone.utc) if value else None
+        with self.sessions() as session:
+            drafted = session.query(DailyMayaProposal.submitted_at).order_by(DailyMayaProposal.submitted_at.desc()).limit(20).all()
+            published = session.query(func.max(DailyMayaProposal.day)).filter_by(status='approved').scalar()
+            return {'drafted': [aware(at) for at, in drafted], 'published': published,
+                    'reviewed': aware(session.query(func.max(DailyMayaProposal.reviewed_at)).scalar())}
 
     def published(self, *, day=None, limit=100):
         with self.sessions() as session:

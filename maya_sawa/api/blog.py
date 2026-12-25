@@ -114,8 +114,11 @@ def agent_weekly(payload: MarkdownImport, request: Request, service=Depends(get_
         raise HTTPException(422, str(exc))
     if not WEEKLY_SLUG.match(slug):
         raise HTTPException(422, 'Only weekly-tech-YYYY-wNN slugs are accepted')
-    return import_markdown(MarkdownImport(markdown=payload.markdown, slug=slug, operation='create', publish=True),
-                           None, {'sub': 'agent:weekly-tech'}, service)
+    saved = import_markdown(MarkdownImport(markdown=payload.markdown, slug=slug, operation='create', publish=True),
+                            None, {'sub': 'agent:weekly-tech'}, service)
+    from ..services.schedule_log import note
+    note('weekly-article')
+    return saved
 
 
 class SkillArticleImport(MarkdownImport):

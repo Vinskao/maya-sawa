@@ -25,6 +25,7 @@ from ..databases.market_dashboard_db import market_dashboard_db
 from ..databases.market_history_db import market_history_db
 from ..services.shioaji_market import shioaji_market_service
 from .chip_fallback import PAGE_URL as FINMIND_URL, chip_rows
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")
@@ -498,12 +499,14 @@ class MarketHistoryCollector:
                         logger.info("Could not resolve futures underlying stocks for history: %s", exc)
                 codes = {code for item in selections if (code := stock_code(item))}
                 await self.collect_codes(sorted(code for code in codes if code), self._backfill_days)
+                await beat("price-history")
                 now = datetime.now(TAIPEI_TZ)
                 await asyncio.sleep(max(60, (next_collection_run(now) - now).total_seconds()))
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("Market history daily collection failed")
+                await beat("price-history", False)
                 await asyncio.sleep(900)
 
     async def _daily_futures_loop(self) -> None:
@@ -525,8 +528,10 @@ class MarketHistoryCollector:
                     # TAIFEX may temporarily throttle a range request or an
                     # individual daily price request. Retry those uncovered
                     # dates in this process instead of sleeping until tomorrow.
+                    await beat("futures-history", False)
                     await asyncio.sleep(300)
                     continue
+                await beat("futures-history")
                 now = datetime.now(TAIPEI_TZ)
                 next_run = now.replace(hour=18, minute=30, second=0, microsecond=0)
                 if next_run <= now:

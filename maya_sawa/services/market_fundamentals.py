@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from ..databases.market_dashboard_db import market_dashboard_db
 from ..databases.market_fundamentals_db import market_fundamentals_db
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 TZ = ZoneInfo("Asia/Taipei")
@@ -117,11 +118,13 @@ class MarketFundamentalsService:
                         logger.warning("Official fundamentals warm-up failed for %s: %s", key, exc)
                 for code in await asyncio.to_thread(self._watch_symbols):
                     self._enqueue(code)
+                await beat("fundamentals")
                 await asyncio.sleep(15 * 60)
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("Fundamentals collector loop failed")
+                await beat("fundamentals", False)
                 await asyncio.sleep(60 * 60)
 
     async def _mops_loop(self) -> None:
@@ -144,11 +147,13 @@ class MarketFundamentalsService:
                         await watchlist_disclosures.run_pass(codes, client)
                 except Exception:
                     logger.exception("Watchlist disclosure pass failed")
+                await beat("disclosures")
                 await asyncio.sleep(10 * 60 if written else 20 * 60)  # 20 min: filings and the 22:30 catch-up need it
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("MOPS fundamentals pass failed")
+                await beat("disclosures", False)
                 await asyncio.sleep(60 * 60)
 
     async def _fire_recent_analysis_events(self, codes: list[str], today: date) -> None:

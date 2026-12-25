@@ -19,6 +19,7 @@ import httpx
 
 from ..databases.market_reports_db import COLLECTOR_LISTED_PER_CHANNEL, COLLECTOR_UPLOADER
 from .web_articles import fetch_article
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -220,7 +221,9 @@ class TelegramPostCollector:
         while True:
             try:
                 logger.info("Telegram posts: %s", await self.collect_now())
+                await beat("channel-posts")
             except Exception:
+                await beat("channel-posts", False)
                 logger.exception("Telegram post collection failed")
             await asyncio.sleep(86400)
 

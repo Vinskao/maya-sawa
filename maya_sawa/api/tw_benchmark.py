@@ -19,6 +19,7 @@ from maya_sawa import overseas_benchmark_filings as overseas
 from maya_sawa.api.market_reports import _verify_agent
 from maya_sawa.benchmark_versions import VERSIONS, definition, members
 from maya_sawa.services import benchmark_monitor
+from maya_sawa.services.schedule_log import beat
 
 router = APIRouter(prefix="/market/benchmark")
 logger = logging.getLogger(__name__)
@@ -165,7 +166,9 @@ async def benchmark_worker():
         while True:
             try:
                 await asyncio.to_thread(sync)
+                await beat("annual-reports")
             except Exception:
+                await beat("annual-reports", False)
                 logger.exception("Benchmark sync failed")
             await asyncio.sleep(86400)
 

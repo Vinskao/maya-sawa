@@ -16,6 +16,7 @@ from ..databases.market_dashboard_db import market_dashboard_db
 from ..services.job_alerts.applications import ApplicationStore, analyse, private_detail
 from ..services.job_alerts.linkedin import JobQueue
 from ..services.job_alerts.linkedin_gmail import collect
+from ..services.schedule_log import beat
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/market/linkedin-jobs", tags=["linkedin-jobs"])
@@ -139,6 +140,8 @@ async def linkedin_gmail_loop():
     while True:
         try:
             await asyncio.to_thread(lambda: collect(queue(), credentials))
+            await beat("job-mail")
         except Exception as exc:
+            await beat("job-mail", False)
             logger.warning("LinkedIn Gmail poll failed (%s)", type(exc).__name__)
         await asyncio.sleep(15 * 60)

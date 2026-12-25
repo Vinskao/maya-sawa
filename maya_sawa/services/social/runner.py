@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from .meta import Ambiguous, AuthError, PublishError
 from . import linkedin
 from .outbox import MAX_ATTEMPTS
+from ..schedule_log import beat
 
 logger = logging.getLogger(__name__)
 CURSOR = 'cursor'
@@ -399,10 +400,12 @@ async def scheduler():
     while True:
         try:
             await asyncio.to_thread(trigger.fire)
+            await beat("social-posts")
         except asyncio.CancelledError:
             raise
         except Exception:
             logger.exception('Social publish sweep failed')
+            await beat("social-posts", False)
         await asyncio.sleep(CATCHUP_SECONDS)
 
 

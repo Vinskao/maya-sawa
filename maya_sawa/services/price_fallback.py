@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from .intraday_alerts import CHART_URL, USER_AGENT
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -258,6 +259,8 @@ async def price_fallback_loop():
             counts = await asyncio.to_thread(get_price_fallback().refresh, held, reported)
             if any(counts.values()):
                 logger.info("Fallback prices: %s", counts)
+            await beat("prices-backup")
         except Exception:
+            await beat("prices-backup", False)
             logger.exception("Fallback price round failed")
         await asyncio.sleep(120)

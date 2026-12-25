@@ -55,7 +55,7 @@ from ..services.relative_strength import closes_from_history, event_tracking, re
 from ..databases.market_signal_events_db import market_signal_events_db
 from ..services import market_macro as market_macro_module
 from ..services.market_macro import market_macro_service, MACRO_ENABLED
-from ..services import market_automation, market_watch, telegram_notify
+from ..services import market_automation, market_watch, schedule_log, telegram_notify
 from ..services.routine_cost import estimate_cost
 from ..services.token_reporter import report_token_usage_async
 
@@ -326,6 +326,7 @@ async def notify_owner(body: NotifyBody, request: Request):
     """A scheduled routine tells the owner something over Telegram: 'update' (work saved) or 'attention' (it needs a
     login or is stuck). Agent key only; the bot token and chat id stay in the deployment environment."""
     _verify_agent_key(request)
+    await schedule_log.told(body.title)
     try:  # routines often write bare codes; add the instrument names the owner reads by
         names = await asyncio.to_thread(instrument_names)
         body = body.model_copy(update={"title": telegram_notify.name_codes(body.title, names),
@@ -439,6 +440,7 @@ async def record_routine_usage(body: RoutineUsage, request: Request):
     """A scheduled cloud routine reports the tokens its own session used (agent key only). Recorded as provider
     claude-routine, which the portfolio chart plots as its cost line."""
     _verify_agent_key(request)
+    await schedule_log.reported(body.label)
     results = {}
     for item in body.models:
         results[item.model] = await report_token_usage_async(

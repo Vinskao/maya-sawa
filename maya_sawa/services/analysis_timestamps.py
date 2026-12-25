@@ -19,6 +19,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -298,10 +299,12 @@ class AnalysisTimestamper:
         while True:
             try:
                 logger.info("Analysis timestamps: %s", await asyncio.to_thread(self.run_once))
+                await beat("timestamps")
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("Analysis timestamping failed")
+                await beat("timestamps", False)
             await asyncio.sleep(3600)
 
 

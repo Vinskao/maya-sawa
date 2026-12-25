@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 from ..databases.market_macro_db import MacroFetchRun, MacroSeries, market_macro_db
 from .chinese_amounts import with_chinese_amounts
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 UTC = timezone.utc
@@ -1032,8 +1033,10 @@ class MarketMacroService:
         while True:
             try:
                 await self.refresh()
+                await beat("macro")
             except Exception:
                 logger.exception("Macro scheduled refresh failed")
+                await beat("macro", False)
             # Four refreshes daily; restarts reuse PostgreSQL (FRED_REFETCH_SECONDS).
             await asyncio.sleep(6 * 3600)
 

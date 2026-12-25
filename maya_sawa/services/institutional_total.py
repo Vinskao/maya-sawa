@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import chip_fallback
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 TPE = ZoneInfo("Asia/Taipei")
@@ -163,7 +164,9 @@ class InstitutionalTotalCollector:
                     stored = await collect(client, institutional_total_db, datetime.now(TPE).date(), days=45)
                 self._backfilled = True
                 logger.info("Institutional total: %d new days", stored)
+                await beat("institutions")
             except Exception:
+                await beat("institutions", False)
                 logger.exception("Institutional total collection failed")
             await asyncio.sleep(_seconds_to_next_run(datetime.now(TPE)))
 

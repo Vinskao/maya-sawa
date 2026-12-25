@@ -16,6 +16,7 @@ import logging
 import re
 import zipfile
 from datetime import date, datetime, timedelta, timezone
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -398,7 +399,9 @@ class TdnetFinancialsCollector:
                 saved = await self.run_once()
                 if saved:
                     logger.info("TDnet: stored %d new Japan releases", saved)
+                await beat("japan-releases")
             except Exception:
+                await beat("japan-releases", False)
                 logger.exception("TDnet financials scan failed")
             await asyncio.sleep(SCAN_INTERVAL_SECONDS)
 

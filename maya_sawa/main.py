@@ -78,6 +78,8 @@ from .services.share_card_sources import loop as share_card_loop
 from .api.share_cards import router as share_cards_router
 from .api.invitations import router as invitations_router
 from .api.feedback import router as feedback_router
+from .api.schedules import router as schedules_router
+from .services.schedule_log import beat
 from .services.social_publish_queue import start_monitor as start_publishing_monitor, stop_monitor as stop_publishing_monitor
 from .api.runpod import router as runpod_router
 from .api.research_pipeline import router as research_pipeline_router
@@ -399,7 +401,9 @@ async def _social_metrics_loop():
             saved = await asyncio.to_thread(social_metrics.snapshot_today, database, SocialOutbox(market_dashboard_db.engine),
                                             YoutubeDatabase(market_dashboard_db.engine).uploaded)
             logger.warning("Social metrics snapshot: %s values", saved)
+            await beat("social-metrics")
         except Exception:
+            await beat("social-metrics", False)
             logger.exception("Social metrics snapshot failed")
         try:
             from .services.social import service_promo
@@ -422,7 +426,9 @@ async def _sec_financials_loop():
     while True:
         try:
             logger.info("SEC financials refreshed: %s", await refresh_us_financials(ibkr_research_collector))
+            await beat("sec-financials")
         except Exception:
+            await beat("sec-financials", False)
             logger.exception("SEC financials refresh failed")
         await asyncio.sleep(6 * 3600)
 
@@ -447,7 +453,9 @@ async def _insider_transfer_loop():
             if rounds % 6 == 0:
                 counts = await asyncio.to_thread(market_insider_transfers.collect_monthly_and_untransferred, db)
                 logger.info("Insider untransferred / holdings: %s", counts)
+            await beat("insider-transfers")
         except Exception:
+            await beat("insider-transfers", False)
             logger.exception("Insider transfer collection failed")
         rounds += 1
         await asyncio.sleep(4 * 3600)  # published once a business day; four checks a day never miss one
@@ -473,8 +481,10 @@ async def _youtube_daily_loop():
                 logger.warning("YouTube upload: %s -> %s", *result)
                 continue  # more may be waiting; no pause between episodes
             failures = 0
+            await beat("youtube")
         except Exception as exc:
             logger.exception("YouTube daily upload failed")
+            await beat("youtube", False)
             failures += 1
             if failures in (1, 3):  # at once, then once more if it is still failing two hours later (hourly retries)
                 try:
@@ -571,7 +581,9 @@ async def _brief_mail_loop(mailer):
     while True:
         try:
             await asyncio.to_thread(lambda: mailer.run_once(_today_approved_brief()))
+            await beat("reading-mail")
         except Exception:
+            await beat("reading-mail", False)
             logger.exception('Brief mail loop failed')
         await asyncio.sleep(300)
 app.include_router(make_podcast_router(market_audio_db, daily_maya_db, stock_names=lambda: company_names(
@@ -588,6 +600,7 @@ app.include_router(member_assets_router)
 app.include_router(share_cards_router)
 app.include_router(invitations_router)
 app.include_router(feedback_router)
+app.include_router(schedules_router)
 app.include_router(social_publishing_router)
 app.include_router(line_router)
 

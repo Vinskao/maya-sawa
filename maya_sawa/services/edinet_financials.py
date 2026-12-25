@@ -17,6 +17,7 @@ import logging
 import os
 import zipfile
 from datetime import date, timedelta
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 API = "https://api.edinet-fsa.go.jp/api/v2"
@@ -175,7 +176,9 @@ class EdinetFinancialsCollector:
                 saved = await collect(self.db, self._listing, self._document)
                 if saved:
                     logger.info("EDINET: stored %d annual reports", saved)
+                await beat("japan-annual")
             except Exception as exc:
+                await beat("japan-annual", False)
                 logger.warning("EDINET collection failed: %s", str(exc)[:120])
             await asyncio.sleep(self.INTERVAL_SECONDS)
 

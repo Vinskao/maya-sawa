@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 from . import gemini_models
 from .gemini_text import split_prompt, unsupported_numbers, with_data, write_checked
 from .macro_releases import parse_feed
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -994,7 +995,9 @@ class NewsDigestScheduler:
                     self._attempted.add(due)
                     try:
                         await run_session(store, due[0], due[1], now, client)
+                        await beat(f"news-{due[0]}")
                     except Exception:
+                        await beat(f"news-{due[0]}", False)
                         logger.exception("News digest %s failed", due[0])
                 await asyncio.sleep(60)
 

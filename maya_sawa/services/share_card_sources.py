@@ -8,6 +8,7 @@ import logging
 from datetime import datetime, timedelta
 
 from .share_cards import KINDS, TAIPEI
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 HOURS = (6, 17, 21)      # Taipei: after the U.S. close, after the Taiwan close, after the margin figures
@@ -149,7 +150,9 @@ async def loop():
             try:
                 database = await asyncio.to_thread(share_card_db)
                 logger.warning("Share cards made: %s", await refresh_now(database, now))
+                await beat("share-cards")
             except Exception:
+                await beat("share-cards", False)
                 logger.exception("Share cards were not refreshed")
             done = (now.date(), now.hour)
         await asyncio.sleep(300)

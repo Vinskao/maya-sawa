@@ -20,6 +20,7 @@ import zipfile
 from datetime import date, datetime, timedelta, timezone
 
 from .tdnet_financials import build_financials as _merge
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -268,7 +269,9 @@ class DartFinancialsCollector:
                 saved = await collect(self.db, self._fetch)
                 if saved:
                     logger.info("OpenDART: stored %d new Korea reports", saved)
+                await beat("korea-financials")
             except Exception as exc:
+                await beat("korea-financials", False)
                 logger.warning("OpenDART collection failed: %s", str(exc)[:120])
             await asyncio.sleep(SCAN_INTERVAL_SECONDS)
 

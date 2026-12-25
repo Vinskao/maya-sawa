@@ -16,6 +16,7 @@ import os
 from datetime import date
 
 from .tdnet_financials import METRIC_NAMES, INSTANT_METRICS, rebuild_japan
+from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +168,9 @@ class JquantsFinancialsCollector:
                 saved = await collect(self.db, self._fetch)
                 if saved:
                     logger.info("J-Quants: stored %d new Japan summaries", saved)
+                await beat("japan-summaries")
             except Exception as exc:
+                await beat("japan-summaries", False)
                 logger.warning("J-Quants collection failed: %s", str(exc)[:120])
             await asyncio.sleep(SCAN_INTERVAL_SECONDS)
 
