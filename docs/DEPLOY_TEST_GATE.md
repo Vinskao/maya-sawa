@@ -7,6 +7,7 @@ Jenkins 第一步等同一個 commit 通過才繼續建置和部署。測試不�
 flowchart LR
   P[push 到 main] --> A[GitHub Actions：pytest]
   P --> J[Jenkins：Wait for tests]
+  J -- 斷線：20 秒後再問 --> J
   A -- success --> J
   J -- success --> B[建映像並部署]
   J -- 失敗／取消／40 分鐘沒結果 --> X[中止，不部署]
@@ -14,6 +15,7 @@ flowchart LR
 
 ## 開發方法
 
+- 等待時連線中斷、逾時或 GitHub 回 5xx／429，20 秒後再問，最多等 40 分鐘；憑證被拒則立刻中止。只有看到 success 才部署（2026-12-26 一次斷線讓建好的前端沒有上線）。
 - 等待邏輯在 `scripts/wait_for_tests.py`，測試在 `tests/automation/test_wait_for_tests.py`。
 - 測試要用的檔案必須進版控；`.gitignore` 的 `*.bin` 曾讓範例檔只存在本機。
 - `ci/**` 分支與 pull request 只跑測試，不部署。

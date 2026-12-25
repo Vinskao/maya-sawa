@@ -57,6 +57,7 @@ flowchart LR
 - 撰稿人沒有金鑰，所以 `updates` 除了改版的分析，也列出有新事件的公司；少了它，稿子會因為漏寫被退，撰稿人卻不知道要寫誰。
 - 每日精讀是公開的，所以稿子不說哪一檔是持股；`daily_maya_editorial.holding_disclosures` 會退稿（外資持股、大戶持股這類籌碼用語不受影響）。
 - 新增會列出持股的端點時，加上 `everything: bool = Depends(sees_all_holdings)`，並在 `tests/market/test_holdings_visibility.py` 的清單補一筆。
+- `tests/market/test_holdings_readers.py` 會自己找出每一個讀完整持股清單的函式。新的函式沒有登記「誰看得到結果」，或端點沒有確認呼叫者，測試就失敗，不會部署。先決定訪客看得到什麼，再登記。
 
 需要 SSO token 的端點無法在頁面上直接呼叫，頁面註明「請聯繫網站擁有者」。
 
