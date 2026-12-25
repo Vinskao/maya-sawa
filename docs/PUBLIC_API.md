@@ -25,7 +25,7 @@ async def get_foo(code: str): ...
 | 類型 | 怎麼驗證 | 例子 |
 |---|---|---|
 | 公開唯讀 | 無 | `/market/dashboard`、`/market/dashboard/history/{code}`、`/market/reports`、`/market/watch`（即本頁清單） |
-| 擁有者 | Keycloak JWT + `manage-users` 角色 | `/market/portfolio`、`/market/usage`、`/market/notifications`、`POST /market/reports`、`/market/reports/web` |
+| 擁有者 | Keycloak JWT + `manage-users` 角色 | `/market/portfolio`、`/market/usage`、`/market/notifications`（訪客只拿得到這次造訪期間的）、`POST /market/reports`、`/market/reports/web` |
 | 排程 agent | `X-Market-Agent-Key`（雲端環境的代理自動加；後端只存 SHA-256） | `PUT …/analysis/{code}`、`POST /market/notify`、`/market/watch`、`/market/routine-usage`、`/market/reports/pending` |
 | 內部 | `require_internal_secret` | `/market/internal/*` |
 

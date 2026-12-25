@@ -366,16 +366,23 @@ async def optional_owner(request: Request) -> dict | None:
         return None
 
 
+VISIT = timedelta(hours=24)  # the longest a visit can last; the site starts a new one after the same time (notifications/since.ts)
+
+
 @router.get("/notifications")
 async def list_notifications(limit: int = 100, since: datetime | None = None, owner: dict | None = Depends(optional_owner)):
-    """Routine notification history (newest first), shown in the site's bell. Anyone sees the 'update' rows; the
-    'attention' rows (an account needs a login, a run is stuck) are the owner's only. A new visitor passes `since` (when they
-    started using the site) so they are not shown messages from before; the owner always sees the whole history."""
-    kinds = None if owner else ("update",)
-    if since is not None and since.tzinfo is None:
-        since = since.replace(tzinfo=timezone.utc)
+    """Routine notification history (newest first), shown in the site's bell. The owner sees everything. Everybody else sees
+    only what was published during this visit (`since`, never further back than VISIT; without it nothing), and never a work
+    report or something the owner has to do. Decided here: the address can be read without the site."""
+    limit = max(1, min(limit, 200))
     try:
-        return {"notifications": await asyncio.to_thread(market_notification_db.recent, max(1, min(limit, 200)), kinds, None if owner else since)}
+        if owner:
+            return {"notifications": await asyncio.to_thread(market_notification_db.recent, limit)}
+        if since is None:
+            return {"notifications": []}
+        since = since.replace(tzinfo=timezone.utc) if since.tzinfo is None else since
+        rows = await asyncio.to_thread(market_notification_db.recent, limit, ("update",), max(since, datetime.now(timezone.utc) - VISIT))
+        return {"notifications": [row for row in rows if telegram_notify.category(row["kind"], row["title"]) == "read"]}
     except Exception as exc:
         logger.exception("Notification history read failed")
         raise HTTPException(status_code=503, detail="Notification database unavailable") from exc

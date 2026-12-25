@@ -66,16 +66,19 @@ def test_stored_text_is_masked_like_the_telegram_text(db, monkeypatch):
     assert secret not in db.recent()[0]["body"]
 
 
-def test_anyone_reads_routine_updates_but_only_the_owner_reads_attention(db, monkeypatch):
-    """2026-10-29: the owner wants the bell readable without signing in. 'attention' rows (IB login needed, a stuck run)
-    are about the owner's accounts, so they stay owner-only."""
-    db.add("update", "台股收盤後", "x")
+def visit(hours=1.0):
+    from datetime import datetime, timedelta, timezone
+    return {"since": (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()}
+
+
+def test_a_visitor_reads_market_updates_but_nothing_about_the_owners_work_or_accounts(db, monkeypatch):
+    db.add("update", "市場 AI 分析｜台股收盤後", "x")
     db.add("attention", "IB 斷線", "請重新登入")
-    public = client_for(db, monkeypatch, owner=False).get("/market/notifications?limit=5")
-    assert public.status_code == 200
-    assert [row["title"] for row in public.json()["notifications"]] == ["台股收盤後"]
-    data = client_for(db, monkeypatch).get("/market/notifications?limit=5").json()
-    assert [row["title"] for row in data["notifications"]] == ["IB 斷線", "台股收盤後"]
+    for title in ("每週維護", "年報主張萃取", "AI 機會池", "市場報告｜3 份待你貼到 ChatGPT"):
+        db.add("update", title)
+    public = client_for(db, monkeypatch, owner=False).get("/market/notifications", params=visit())
+    assert [row["title"] for row in public.json()["notifications"]] == ["市場 AI 分析｜台股收盤後"]
+    assert len(client_for(db, monkeypatch).get("/market/notifications").json()["notifications"]) == 6
 
 
 def test_the_public_list_still_returns_the_limit_of_updates(db):
@@ -166,14 +169,17 @@ def test_a_user_keeps_at_most_the_newest_receipts(db):
     assert RECEIPTS_PER_USER >= 500                                      # never smaller than the notifications a user can see
 
 
-def test_a_new_visitor_only_sees_messages_from_when_they_started_using_the_site(db, monkeypatch):
-    from datetime import datetime, timezone
-    old = db.add("update", "舊訊息", at=datetime(2026, 11, 1, tzinfo=timezone.utc))
-    new = db.add("update", "新訊息", at=datetime(2026, 12, 2, tzinfo=timezone.utc))
-    assert [row["id"] for row in db.recent(since=datetime(2026, 12, 1, tzinfo=timezone.utc))] == [new]
-    assert {row["id"] for row in db.recent()} == {old, new}
+def test_a_visitor_only_sees_what_was_published_during_this_visit(db, monkeypatch):
+    """2026-12-25: a returning visitor had 84 unread, and the bare address gave anybody the whole history."""
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    for title, hours in (("上週", 170), ("昨天以前", 25), ("造訪前", 3), ("造訪中", 1)):
+        db.add("update", title, at=now - timedelta(hours=hours))
     visitor = client_for(db, monkeypatch, owner=False)
-    assert [row["title"] for row in visitor.get("/market/notifications", params={"since": "2026-12-01T00:00:00Z"}).json()["notifications"]] == ["新訊息"]
+    seen = lambda **params: [row["title"] for row in visitor.get("/market/notifications", params=params).json()["notifications"]]
+    assert seen(**visit(2)) == ["造訪中"]
+    assert seen() == []                                                   # no visit given: nothing, not everything
+    assert seen(since="2026-12-01T00:00:00Z") == ["造訪中", "造訪前"]        # never further back than a day
     assert visitor.get("/market/notifications", params={"since": "garbage"}).status_code == 422
 
 
