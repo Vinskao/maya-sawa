@@ -55,7 +55,7 @@ def test_the_post_lists_who_speaks_about_what_and_from_when():
     assert "0:00 Maya｜台股融資緩衝快用完\n1:13 陳子晴｜利率沒有再升，也還沒鬆\n2:04 Uiobbeci｜聯亞：賣壓比大盤重，關鍵在存貨" in text
     assert "結語" not in text and "約 7 分鐘" in text
     assert "https://tymultiverse.cc/tools/reading/2026-12-24?utm_source=threads&utm_campaign=invite-2026-12-24" in text
-    assert "AI 研究員" in text and "合成語音" in text and text.endswith("非投資建議。")
+    assert "AI 研究員" in text and "合成" not in text and text.endswith("非投資建議。")
     assert len(text) <= LIMITS["threads"]
     assert image_urls(source) == ["https://tymultiverse.cc/maya-sawa/market/publishing/invitations/2026-12-24/post.png"]
 

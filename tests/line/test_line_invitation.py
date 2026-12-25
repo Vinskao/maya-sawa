@@ -196,11 +196,12 @@ def parts(node):
             yield from parts(value)
 
 
-def test_the_message_shows_the_speakers_the_programme_and_says_the_voices_are_synthetic():
+def test_the_message_shows_the_speakers_and_the_programme():
     message = invite.message(item())
     words = "\n".join(part["text"] for part in parts(message) if part.get("type") in ("text", "span") and part.get("text"))
-    for expected in ("融資追繳升溫", "1:13", "Maya", "陳子晴", "Uiobbeci", "約 7 分鐘", "AI", "合成語音", "非投資建議"):
+    for expected in ("融資追繳升溫", "1:13", "Maya", "陳子晴", "Uiobbeci", "約 7 分鐘", "AI 研究員", "非投資建議"):
         assert expected in words, expected
+    assert "合成" not in words and "真人" not in words  # researchers are introduced like people (skill ai-colleagues)
     assert message["contents"]["hero"]["url"] == "https://tymultiverse.cc/maya-sawa/market/publishing/invitations/2027-01-04/line.png"
     assert "Wavo" not in words and "創辦人" not in words
     opened = [part["uri"] for part in parts(message) if part.get("type") == "uri"]

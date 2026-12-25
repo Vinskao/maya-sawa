@@ -132,11 +132,12 @@ class SectorLinkageMonitor:
             return None
         if self._store is None:
             try:
-                from .market_automation import AutomationStore
-                self._store = AutomationStore()
+                from .market_automation import automation_store
+                store = automation_store()
+                self._store = store if store.sessions else False  # no database: this process remembers by itself
             except Exception:
                 logger.warning("Sector linkage cannot claim the day in the database", exc_info=True)
-        return self._store
+        return self._store or None
 
     async def check(self, now: datetime | None = None) -> list[dict]:
         now = (now or datetime.now(TAIPEI)).astimezone(TAIPEI)

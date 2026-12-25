@@ -81,3 +81,32 @@ def test_sectors_found_together_arrive_as_one_message():
     merged = linkage.compose([one, two])
     assert merged['title'] == '重點：2 個類股美股大漲、台股同步上漲'
     assert merged['body'].index('重點：a') < merged['body'].index('body-a') < merged['body'].index('重點：b')
+
+
+def test_a_restart_does_not_send_the_same_sector_again(monkeypatch):
+    """Every deployment during trading hours sent the alert once more: the claim was never written to the database."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import StaticPool
+
+    from maya_sawa.services import market_automation
+
+    engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+    monkeypatch.setattr(market_automation, '_store', market_automation.AutomationStore(engine))
+    moves = {'VST': (date(2026, 12, 16), 6.0), '1519.TW': (date(2026, 12, 17), 4.0)}
+    sent, now = [], datetime(2026, 12, 17, 9, 30, tzinfo=TAIPEI)
+
+    def pod():
+        return linkage.SectorLinkageMonitor(SECTORS, fetch=moves.get, send=lambda a: sent.append(a) or True, held=set)
+
+    assert len(asyncio.run(pod().check(now))) == 1
+    assert asyncio.run(pod().check(now)) == []
+    assert len(sent) == 1
+
+
+def test_without_a_database_the_alert_is_still_sent(monkeypatch):
+    from maya_sawa.services import market_automation
+
+    monkeypatch.setattr(market_automation, '_store', market_automation.AutomationStore(None))
+    moves = {'VST': (date(2026, 12, 16), 6.0), '1519.TW': (date(2026, 12, 17), 4.0)}
+    monitor = linkage.SectorLinkageMonitor(SECTORS, fetch=moves.get, send=lambda a: True, held=set)
+    assert len(asyncio.run(monitor.check(datetime(2026, 12, 17, 9, 30, tzinfo=TAIPEI)))) == 1
