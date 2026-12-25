@@ -528,7 +528,7 @@ class MarketHistoryCollector:
                     # TAIFEX may temporarily throttle a range request or an
                     # individual daily price request. Retry those uncovered
                     # dates in this process instead of sleeping until tomorrow.
-                    await beat("futures-history", False)
+                    # Not a failure yet: the schedule board calls it late when no retry has worked by the evening.
                     await asyncio.sleep(300)
                     continue
                 await beat("futures-history")
@@ -541,6 +541,7 @@ class MarketHistoryCollector:
                 raise
             except Exception:
                 logger.exception("TAIFEX daily history collection failed")
+                await beat("futures-history", False)
                 await asyncio.sleep(900)
 
     def _collect_futures_codes_sync(self, instruments: list[dict[str, str]], days: int) -> bool:
