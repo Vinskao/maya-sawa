@@ -92,6 +92,9 @@ def reference_line(row: dict) -> str:
 
 _DISCLAIMER = re.compile(r"安全港|前瞻性(?:陳述|敘述|說明)|免責|Safe Harbor|forward-looking", re.I)
 _DECK_PREFIX = re.compile(r"(?:根據|依據?)(?:這份|本)?簡報(?:內容|資料)?(?:顯示|指出|所示)?[，,]\s*")
+# 「針對聯亞法說會簡報，整理重點如下：」 before the first point, and 「(註：…依規定省略。)」: about the writing, not the company.
+_OPENING = re.compile(r"\A\s*[^・\n][^\n]*[：:]\s*\n\s*(?=・)")
+_OWN_NOTE = re.compile(r"^[\s*]*[（(]\s*註\s*[：:].*$")
 _OTHER_CURRENCY = re.compile(r"[（(]約(?:合|當)?\s*(?:美金|美元|US\$|USD)[^）)]*[）)]")
 _MILLIONS = re.compile(r"([\d,]+(?:\.\d+)?)\s*[百佰]萬元|(?:NT\$|NTD)\s*([\d,]+(?:\.\d+)?)\s*(?:M(?:illion)?\b|[百佰]萬(?:元)?)")
 
@@ -105,10 +108,10 @@ def _in_hundred_millions(match: re.Match) -> str:
 
 def clean_points(text: str | None) -> str | None:
     """The deck's key points as a reader needs them: NT$ millions as 億元, no US-dollar aside (one was ten times too small), no
-    「根據簡報顯示」, no safe-harbour line. Code does this for old rows too, so no deck has to be read again."""
+    「根據簡報顯示」, no safe-harbour line, no opening or note about the writing. Code does this for old rows too, so no deck has to be read again."""
     if not text:
         return text
-    lines = [line for line in text.splitlines() if not _DISCLAIMER.search(line)]
+    lines = [line for line in _OPENING.sub("", text).splitlines() if not _DISCLAIMER.search(line) and not _OWN_NOTE.match(line)]
     return _MILLIONS.sub(_in_hundred_millions, _OTHER_CURRENCY.sub("", _DECK_PREFIX.sub("", "\n".join(lines)))).strip()
 
 

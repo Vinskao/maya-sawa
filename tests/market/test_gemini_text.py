@@ -176,6 +176,17 @@ def test_conference_points_are_cleaned_by_code_when_saved_and_when_read(raw, cle
     assert ic.reference_line(_row(stored)).endswith(clean)
 
 
+def test_deck_points_lose_the_models_opening_and_its_note_about_the_rules():
+    """Both lines stood in published notes of 3081: the reader wants the points, not how they were made."""
+    points = "・2026年第二季營業收入為12.21億元。\n・出貨地區分三項：台灣、美國、日本。"
+    opening = "針對聯亞（3081）法說會簡報，整理重點如下：\n\n"
+    note = "\n\n*(註：簡報內未包含產能與未來指引等文字說明，故依規定省略。)*"
+    assert ic.clean_points(opening + points + note) == points
+    # A line that is a point stays, also when it ends with a colon or when the notes have no bullets at all.
+    assert ic.clean_points("第二季營收12.21億元。\n毛利率57%。") == "第二季營收12.21億元。\n毛利率57%。"
+    assert ic.clean_points("・主要產品：\n・雷射磊晶") == "・主要產品：\n・雷射磊晶"
+
+
 def test_the_deck_prompt_asks_for_numbers_as_printed_and_shows_an_example():
     prompt = ic.deck_prompt("5388", "中磊", date(2026, 12, 18))
     for word in ("照簡報抄", "不要換算", "得獎", "✗", "✓"):
