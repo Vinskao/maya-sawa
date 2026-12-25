@@ -208,3 +208,37 @@ def test_english_names_read_both_exchanges_and_survive_an_outage():
     now[0] += 601
     broken.clear()
     assert names() and len(asked) == 9
+
+
+def test_foreign_companies_get_english_names_from_the_quote_source():
+    from maya_sawa.services.english_names import OverseasNames, short_name
+    assert [short_name(n) for n in ("Kohoku Kogyo CO.,LTD.", "SEIKOH GIKEN Co., Ltd.", "SK hynix Inc.", "Lumentum")] == ["Kohoku Kogyo", "SEIKOH GIKEN", "SK hynix", "Lumentum"]
+    now, asked = [0.0], []
+
+    def fetch(symbol):
+        asked.append(symbol)
+        if symbol == "1.KQ":
+            return "Second Board Corp."
+        if symbol != "6524.T":
+            raise OSError("not found")
+        return "Kohoku Kogyo CO.,LTD."
+    names = OverseasNames(fetch, lambda: now[0])
+    assert names(["6524-JP", "9-JP", "1-KR"]) == {"6524-JP": "Kohoku Kogyo", "1-KR": "Second Board"}
+    assert names(["6524-JP", "9-JP"]) and asked == ["6524.T", "9.T", "1.KS", "1.KQ"]   # kept; a miss waits ten minutes
+    now[0] = 601
+    names(["9-JP"])
+    assert asked[-1] == "9.T" and len(asked) == 5
+
+
+def test_the_group_asks_only_for_companies_without_an_english_name(service):
+    asked = []
+    service.english = lambda: {}
+    service.industries.group = lambda _: {"id": "x", "name": {"zh": "光", "en": "Optics"}, "members": [
+        {"recordCode": "6524-JP", "name": "湖北工業", "role": ""}, {"recordCode": "LITE-US", "name": "Lumentum", "role": ""}]}
+    service.overseas_english = lambda codes: asked.append(codes) or {"6524-JP": "Kohoku Kogyo"}
+    assert [c.get("nameEn") for c in asyncio.run(service.group("x"))["companies"]] == ["Kohoku Kogyo", None] and asked == [["6524-JP"]]
+
+    def down(codes):
+        raise RuntimeError("offline")
+    service.overseas_english = down
+    assert len(asyncio.run(service.group("x"))["companies"]) == 2

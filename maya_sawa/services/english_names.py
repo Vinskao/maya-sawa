@@ -1,5 +1,6 @@
-"""Official English short names of Taiwan companies (exchange open data), so nobody writes them from memory."""
+"""English names of companies: Taiwan from exchange open data, Japan and Korea from the quote source, so nobody writes them from memory."""
 import logging
+import re
 import time
 
 import httpx
@@ -45,4 +46,50 @@ class EnglishNames:
         return self._names
 
 
+CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=1d"
+SUFFIXES = {"JP": [".T"], "KR": [".KS", ".KQ"], "HK": [".HK"]}
+LEGAL_FORM = re.compile(r"[\s,]+(co|corp|corporation|inc|ltd|limited|company|holdings)\.?(,?\s*ltd\.?)?$", re.IGNORECASE)
+
+
+def short_name(name: str) -> str:
+    """'Kohoku Kogyo CO.,LTD.' -> 'Kohoku Kogyo'"""
+    return LEGAL_FORM.sub("", name.strip()).strip(" ,.") or name.strip()
+
+
+class OverseasNames:
+    """English names for record codes such as 6524-JP. A name found is kept; a miss is asked again after ten minutes."""
+
+    def __init__(self, fetch=None, clock=time.monotonic):
+        self.fetch, self.clock = fetch or self._download, clock
+        self._names: dict[str, str] = {}
+        self._retry: dict[str, float] = {}
+
+    @staticmethod
+    def _download(symbol: str) -> str:
+        answer = httpx.get(CHART_URL.format(symbol=symbol), timeout=4, headers={"User-Agent": "Mozilla/5.0"})
+        answer.raise_for_status()
+        return answer.json()["chart"]["result"][0]["meta"].get("longName") or ""
+
+    def _find(self, record_code: str) -> str:
+        code, _, market = record_code.rpartition("-")
+        for suffix in SUFFIXES.get(market, []):
+            try:
+                if name := self.fetch(code + suffix):
+                    return short_name(name)
+            except Exception as exc:
+                logger.warning("English name of %s unavailable: %s", record_code, type(exc).__name__)
+        return ""
+
+    def __call__(self, record_codes: list[str]) -> dict[str, str]:
+        for code in record_codes:
+            if code in self._names or self.clock() < self._retry.get(code, 0):
+                continue
+            if name := self._find(code):
+                self._names[code] = name
+            else:
+                self._retry[code] = self.clock() + 600
+        return {code: self._names[code] for code in record_codes if code in self._names}
+
+
 english_names = EnglishNames()
+overseas_names = OverseasNames()

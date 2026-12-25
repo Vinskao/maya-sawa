@@ -186,8 +186,10 @@ def read_analysis(row: dict | None) -> dict | None:
 class PeerComparison:
     CACHE_SECONDS = 600
 
-    def __init__(self, industries, analyses, prices, taiwan, overseas, clock=time.monotonic, english=dict):
-        """taiwan(code) -> metrics; overseas(code, market) -> quarterly rows; both read stored data. english() -> official names by code."""
+    def __init__(self, industries, analyses, prices, taiwan, overseas, clock=time.monotonic, english=dict, overseas_english=lambda codes: {}):
+        """taiwan(code) -> metrics; overseas(code, market) -> quarterly rows; both read stored data. english() -> official names by code;
+        overseas_english(record codes) -> names of foreign companies."""
+        self.overseas_english = overseas_english
         self.english = english
         self.industries, self.analyses, self.prices, self.taiwan, self.overseas = industries, analyses, prices, taiwan, overseas
         self._cache: dict[str, tuple[float, dict]] = {}
@@ -239,6 +241,12 @@ class PeerComparison:
             named = [{"recordCode": c["recordCode"], "name": c["name"]} for c in analysis["companies"]]
             listed = named + [m for m in listed if m["recordCode"] not in {c["recordCode"] for c in named}]
         english = await self._english()
+        chinese_only = [c["recordCode"] for c in listed if "-" in c["recordCode"] and re.search(r"[\u3400-\u9fff]", c["name"])]
+        if chinese_only:
+            try:
+                english = {**english, **await asyncio.wait_for(asyncio.to_thread(self.overseas_english, chinese_only), 8)}
+            except Exception:   # the table is worth more than the name
+                pass
         listed = [{**c, **({"nameEn": english[c["recordCode"]]} if c["recordCode"] in english else {})} for c in listed]
         figures = await asyncio.gather(*(self.figures(c["recordCode"]) for c in listed))
         return {"id": group["id"], "name": group["name"],
@@ -272,9 +280,9 @@ async def _overseas(code: str, market: str) -> list[dict]:
 def _default() -> PeerComparison:
     from ..databases.market_ai_analysis_db import market_ai_analysis_db
     from ..databases.market_industry_db import market_industry_db
-    from .english_names import english_names
+    from .english_names import english_names, overseas_names
     from .price_fallback import get_price_fallback
-    return PeerComparison(market_industry_db, market_ai_analysis_db, lambda items: get_price_fallback().read(items), _taiwan, _overseas, english=english_names)
+    return PeerComparison(market_industry_db, market_ai_analysis_db, lambda items: get_price_fallback().read(items), _taiwan, _overseas, english=english_names, overseas_english=overseas_names)
 
 
 peer_comparison = _default()
