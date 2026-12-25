@@ -39,5 +39,5 @@ def uncovered_holdings(content: str, positions: list[dict], events: list[dict]) 
 
 
 def message(missing: list[str]) -> str:
-    return ("持股有重大事件但稿子沒有提到：" + "、".join(missing)
-            + "。事件清單（GET /market/dashboard/events）裡這些持股有新事件，請在個股段落補上，可與相關事件合併，再重新提交。")
+    return ("這些公司今天有重大事件但稿子沒有提到：" + "、".join(missing)
+            + "。事件清單（GET /market/dashboard/events）裡有它們的新事件，請在個股段落補上，可與相關事件合併，再重新提交。")

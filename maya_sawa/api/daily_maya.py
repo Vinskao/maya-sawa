@@ -10,7 +10,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 
 from ..services.daily_maya_cast import cast_ids, cast_turns, check_speakers, owners_apply
-from ..services.daily_maya_editorial import number_recitals
+from ..services.daily_maya_editorial import holding_disclosures, number_recitals
 from ..services.daily_maya_glossary import explain_message, missing_explanations
 from ..services.daily_maya_reading import FAREWELL, InvalidReading, validate_reading
 from ..services.daily_maya_sources import _REFERENCE, validate_sources
@@ -53,7 +53,7 @@ class Review(BaseModel):
     note: str = Field(min_length=1, max_length=1000)
 
 
-def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.utc), on_approved=None, conference_check=None, coverage_check=None, changes=None):
+def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.utc), on_approved=None, conference_check=None, coverage_check=None, changes=None, numbers=None):
     router = APIRouter(prefix='/market/daily-maya', tags=['daily maya'])
 
     async def invented_conferences(content, day):
@@ -106,12 +106,20 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
                 latest[key] = row
         # Macro and outlook set the frame of an episode, so they come first.
         order = {'macro': 0, 'outlook': 1}
+        # Each stock comes with its figures: the writer reads without a key, and the summary of all holdings needs one.
+        try:
+            figures = await numbers() if numbers is not None else {}
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning('Figures for the daily draft unavailable', exc_info=True)
+            figures = {}
         items = []
         for row in sorted(latest.values(), key=lambda r: (order.get(r['productType'], 2), r['productType'], r['code'])):
             ref = f"{row['productType']}:{row['code']}:{row['revision']}"
             items.append({'productType': row['productType'], 'code': row['code'], 'revision': row['revision'],
                           'updatedAt': row['updatedAt'], 'excerpt': row['content'][:300],
-                          'source': ref if _REFERENCE.fullmatch(ref) else ANALYSIS_URL.format(**row)})
+                          'source': ref if _REFERENCE.fullmatch(ref) else ANALYSIS_URL.format(**row),
+                          **({'numbers': figures[row['code']]} if row['productType'] == 'stock' and row['code'] in figures else {})})
         # What was said last time, so the writer follows up on it instead of repeating it.
         last = previous and {key: previous[key] for key in ('day', 'title', 'content')}
         return {'since': since.isoformat(), 'previous': last, 'updates': items}
@@ -136,6 +144,7 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
         if unexplained:
             problems.append(explain_message(unexplained))
         problems += number_recitals(body.content)
+        problems += holding_disclosures(body.content + '\n' + (body.reading or '') + '\n' + (body.title or ''))
         invented = await invented_conferences(body.content, body.day)
         if invented:
             from ..services.daily_maya_events import message

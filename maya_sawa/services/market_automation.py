@@ -251,7 +251,9 @@ async def check(store: AutomationStore, source, now: datetime | None = None) -> 
                 logger.warning("Routine %s not fired: %s", run.key, type(exc).__name__)
                 entry["state"] = "error"
         runs.append(entry)
-    return {"ib": {"authenticated": authenticated, "lastSeenAt": last_seen.isoformat() if last_seen else None,
+    # Signed in with the quote session down: it is reopened by itself (ibkr_market.reopen_due), nobody has to sign in again.
+    signed_in = last_seen is not None and now - last_seen <= IB_STALE_AFTER
+    return {"ib": {"authenticated": authenticated, "signedIn": signed_in, "lastSeenAt": last_seen.isoformat() if last_seen else None,
                    "loginUrl": os.environ.get("IBKR_LOGIN_URL", "")},
             "runs": runs}
 

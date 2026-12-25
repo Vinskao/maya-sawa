@@ -8,7 +8,7 @@ from datetime import datetime
 from hashlib import sha256
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
@@ -19,6 +19,7 @@ from maya_sawa import overseas_benchmark_filings as overseas
 from maya_sawa.api.market_reports import _verify_agent
 from maya_sawa.benchmark_versions import VERSIONS, definition, members
 from maya_sawa.services import benchmark_monitor
+from maya_sawa.services.holdings_visibility import sees_all_holdings, visitor_monitor
 from maya_sawa.services.schedule_log import beat
 
 router = APIRouter(prefix="/market/benchmark")
@@ -225,6 +226,16 @@ def benchmark_versions():
 
 
 @router.get('/monitor')
+def read_benchmark_monitor(response: Response, everything: bool = Depends(sees_all_holdings)):
+    """Annual-report claims against the founder's holdings; without signing in only the three largest holdings are listed."""
+    response.headers['Cache-Control'] = 'no-store'
+    monitor = benchmark_monitor_view()
+    if everything:
+        return monitor
+    from maya_sawa.services.market_selection import attach_underlying
+    return visitor_monitor(monitor, attach_underlying(market_dashboard_db.latest_auto()['positions']))
+
+
 def benchmark_monitor_view(response: Response = None):
     from maya_sawa.databases.market_reports_db import market_reports_db
     from maya_sawa.databases.market_industry_db import market_industry_db

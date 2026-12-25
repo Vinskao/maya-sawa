@@ -29,6 +29,33 @@ async def get_foo(code: str): ...
 | 排程 agent | `X-Market-Agent-Key`（雲端環境的代理自動加；後端只存 SHA-256） | `PUT …/analysis/{code}`、`POST /market/notify`、`/market/watch`、`/market/routine-usage`、`/market/reports/pending` |
 | 內部 | `require_internal_secret` | `/market/internal/*` |
 
+## 誰看得到創辦人的持股（2026-12-25）
+
+使用者原話：「登入才能看創辦人前三大以外的標的物以及報酬率」。
+
+| 誰 | 持股 | 報酬率 |
+|---|---|---|
+| 沒登入 | 部位最大的三個標的，另附 `more`＝還有幾檔沒列 | 看不到（401） |
+| 登入（任何帳號） | 全部標的 | 看得到，只有百分比 |
+| 排程（agent key） | 全部標的，分析才不會漏 | 不需要，看不到 |
+| 擁有者 | 全部，加上金額 | 全部 |
+
+```mermaid
+flowchart LR
+  R["讀 /market/dashboard、/dashboard/brief、<br/>/benchmark/monitor、/industries/unclassified"] --> Q{有登入，或帶排程金鑰？}
+  Q -->|有| A[全部標的]
+  Q -->|沒有，或憑證無效| V[前三大＋more]
+  P["讀 /market/portfolio/returns"] --> S{有登入？}
+  S -->|有| T[報酬率與計算範圍]
+  S -->|沒有| X[401，網頁請訪客登入]
+  W[每日精讀的撰稿人，沒有金鑰] --> U["/market/daily-maya/updates<br/>每檔附 numbers，不說是不是持股"]
+```
+
+- 規則寫在 `services/holdings_visibility.py`，由伺服器刪掉名稱，不是在網頁上遮起來。同一檔的現股和期貨算一個標的，順序照部位大小。
+- 單一股票的行情、籌碼、分析仍然公開；不公開的是「這一檔是創辦人的持股」。
+- 每日精讀是公開的，所以稿子不說哪一檔是持股；`daily_maya_editorial.holding_disclosures` 會退稿（外資持股、大戶持股這類籌碼用語不受影響）。
+- 新增會列出持股的端點時，加上 `everything: bool = Depends(sees_all_holdings)`，並在 `tests/market/test_holdings_visibility.py` 的清單補一筆。
+
 需要 SSO token 的端點無法在頁面上直接呼叫，頁面註明「請聯繫網站擁有者」。
 
 ## Spring Boot（ty-multiverse-backend）
@@ -80,6 +107,7 @@ flowchart LR
 
 ## 開發方法
 
+0. 持股規則（2026-12-25）先盤點誰在讀這些端點：網頁、AI 助理、Claude 排程（雲端代理自動帶金鑰）、ChatGPT 撰稿任務（沒有金鑰）。沒有金鑰的那一個改從它本來就會讀的端點拿同樣的數字，再關掉完整清單。
 1. 先到正式站打公開端點，取得真實回應，再寫 schema；不憑程式碼猜欄位（Binance 的代號是 `BTC` 而不是 `BTCUSDT`，就是這樣發現的）。
 2. 測試先行：`tests/api/test_public_api.py` 檢查每個範例都落在對應路由、query 參數有宣告、`market` 值合法；測試不呼叫 handler（避免連資料庫或官方來源）。
 3. 前端把「攤平 schema」「依平台分組」「組 curl」寫成純函式並測試（`tests/api/publicSpec.test.ts`），頁面只負責畫。

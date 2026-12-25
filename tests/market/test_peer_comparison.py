@@ -242,3 +242,13 @@ def test_the_group_asks_only_for_companies_without_an_english_name(service):
         raise RuntimeError("offline")
     service.overseas_english = down
     assert len(asyncio.run(service.group("x"))["companies"]) == 2
+
+
+def test_the_sites_english_layer_gets_names_by_their_chinese_name():
+    from maya_sawa.services.english_names import EnglishNames
+    answers = {"twse": [{"公司代號": "2301", "公司簡稱": "光寶科", "英文簡稱": "LTC"}],
+               "O": [{"SecuritiesCompanyCode": "3105", "CompanyAbbreviation": "穩懋", "Symbol": "WIN\u3000"},
+                     {"SecuritiesCompanyCode": "6000", "CompanyAbbreviation": "ABC", "Symbol": "ABC"}],
+               "R": [{"SecuritiesCompanyCode": "7000", "CompanyAbbreviation": "光寶科", "Symbol": "OTHER"}, {"SecuritiesCompanyCode": "7001"}]}
+    names = EnglishNames(fetch=lambda url: answers["twse" if "twse" in url else url[-1]], clock=lambda: 1.0)
+    assert names.by_chinese_name() == {"光寶科": "LTC", "穩懋": "WIN"} and names()["2301"] == "LTC"

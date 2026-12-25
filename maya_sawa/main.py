@@ -380,6 +380,13 @@ async def _daily_conference_check(content, day):
     return unlisted_conferences(content, day, company_names(symbols), events)
 
 
+async def _daily_numbers():
+    """The day's figures per stock for the draft's writer (services/holdings_visibility.py)."""
+    from .services.holdings_visibility import writer_numbers
+    from .services.market_brief import market_brief_service
+    return writer_numbers(await market_brief_service.get())
+
+
 async def _daily_coverage_check(content, day):
     """Held Taiwan stocks with a highlighted event that the draft never mentions (services/daily_maya_coverage.py)."""
     from .api.market import get_market_dashboard_events
@@ -544,7 +551,7 @@ app.include_router(make_daily_maya_router(daily_maya_db,
                                          market_ai_analysis_db, _daily_maya_authorized,
                                          on_approved=_on_daily_approved,
                                          conference_check=_daily_conference_check, coverage_check=_daily_coverage_check,
-                                         changes=analysis_timestamp_db.revisions_between))
+                                         changes=analysis_timestamp_db.revisions_between, numbers=_daily_numbers))
 app.include_router(make_market_audio_router(market_audio_db, daily_maya_db))
 
 # What each researcher has learned; shown on /about and read by the routines before they write.

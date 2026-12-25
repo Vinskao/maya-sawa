@@ -93,8 +93,23 @@ node's `kubectl port-forward`. If the session is already live it just exits.
 
 A browser login alone signs in to the portal (`/sso/validate` answers 200) but
 leaves `/iserver/auth/status` at `authenticated:false` until `ssodh/init`.
-maya-sawa now sends that itself, once per login (`AUTH_TIME`) and never while
-another session competes, so the manual route below also works.
+maya-sawa sends that itself for every new login (`AUTH_TIME`), so the manual
+route below also works.
+
+```mermaid
+flowchart TD
+  C[Every 4 minutes: is the market-data session live?] -->|yes| L[Collect quotes and bars]
+  C -->|no| K{Another session competing?<br/>phone app or TWS}
+  K -->|yes| N[Leave it alone]
+  K -->|no| S{Signed in?}
+  S -->|no| P[Page asks for a login]
+  S -->|new login| O[Open it at once]
+  S -->|same login, it dropped| W[Reopen after 10, 30, 60,<br/>then every 120 minutes]
+  O & W --> C
+```
+
+Using the IBKR phone app ends this session. Close the app and it comes back
+within the wait above; there is no need to sign in again.
 
 Manual route:
 

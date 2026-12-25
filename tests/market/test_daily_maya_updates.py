@@ -60,3 +60,23 @@ def test_the_writer_also_gets_the_last_episode_so_it_can_follow_up_instead_of_re
     body = client_with([], [], approved_at=NOW - timedelta(hours=20)).get('/market/daily-maya/updates').json()
     assert body['previous'] == {'day': '2026-12-13', 'title': None, 'content': '稿'}
     assert client_with([], []).get('/market/daily-maya/updates').json()['previous'] is None
+
+
+def test_each_stock_comes_with_its_figures_and_a_failure_only_leaves_them_out():
+    """The writer has no key, so the summary of all holdings is closed to it (2026-12-25)."""
+    rows = [revision('stock', '2330', 4), revision('stock', '6857-JP', 9), revision('stock', '9999', 1), revision('macro', 'US', 7)]
+
+    def updates(numbers):
+        db = DailyMayaDatabase(create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool))
+        app = FastAPI()
+        app.include_router(make_router(db, None, lambda request: False, lambda: NOW, changes=lambda start, end: rows, numbers=numbers))
+        return {u['code']: u.get('numbers') for u in TestClient(app).get('/market/daily-maya/updates').json()['updates']}
+
+    async def figures():
+        return {'2330': {'price': {'close': 1500}}, '6857-JP': {'price': {'close': 9}}, 'US': {'price': 1}}
+
+    async def down():
+        raise RuntimeError('database down')
+
+    assert updates(figures) == {'US': None, '2330': {'price': {'close': 1500}}, '6857-JP': {'price': {'close': 9}}, '9999': None}
+    assert updates(down) == {'US': None, '2330': None, '6857-JP': None, '9999': None}

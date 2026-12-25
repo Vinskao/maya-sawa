@@ -18,10 +18,18 @@ def read_names(rows: list[dict]) -> dict[str, str]:
     return {code: name for code, name in pairs if code and name}
 
 
+def read_short_names(rows: list[dict]) -> dict[str, str]:
+    """{Chinese short name: English short name}, for pages that only have the Chinese one (the site's English layer)."""
+    pairs = ((str(row.get("公司簡稱") or row.get("CompanyAbbreviation") or "").strip(),
+              str(row.get("英文簡稱") or row.get("Symbol") or "").strip()) for row in rows)
+    return {zh: en for zh, en in pairs if zh and en and not zh.isascii()}
+
+
 class EnglishNames:
     def __init__(self, fetch=None, clock=time.monotonic):
         self.fetch, self.clock = fetch or self._download, clock
         self._names: dict[str, str] = {}
+        self._short: dict[str, str] = {}
         self._until = 0.0
 
     @staticmethod
@@ -34,16 +42,23 @@ class EnglishNames:
         """Refreshed daily; a source that is down keeps yesterday's names and is asked again after ten minutes."""
         if self.clock() < self._until:
             return self._names
-        found, complete = {}, True
+        found, short, complete = {}, {}, True
         for url in SOURCES:
             try:
-                found.update(read_names(self.fetch(url)))
+                rows = self.fetch(url)
+                found.update(read_names(rows))
+                short = {**read_short_names(rows), **short}  # a listed company keeps its name over an emerging one
             except Exception as exc:
                 complete = False
                 logger.warning("English names unavailable from %s: %s", url.split("/")[2], type(exc).__name__)
         self._names = {**self._names, **found}
+        self._short = {**self._short, **short}
         self._until = self.clock() + (DAY if complete else 600)
         return self._names
+
+    def by_chinese_name(self) -> dict[str, str]:
+        self()
+        return self._short
 
 
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=1d"

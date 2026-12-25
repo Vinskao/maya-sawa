@@ -42,3 +42,20 @@ def number_recitals(content: str) -> list[str]:
         return []
     return ['content 有段落連續唸帶小數的數字：' + '；'.join(heavy) + '。每段最多兩個數字，先講代表什麼，再取整或用比較，'
             '例如「是去年同期的三倍左右」「快百分之四」，精確數字只放 reading']
+
+
+# 外資持股, 大戶持股, 內部人十一月持股 and 持股比率 are chip data; what is left over is "this is one of our holdings".
+_CHIP_HOLDING = re.compile(r'(?:外資|投信|自營商|法人|大戶|散戶|內部人|董監事?|經理人|股東|合計|公司派|張以[上下])[^，。；：\n]{0,8}?持股'
+                           r'|持股(?:比[率例重]|占比|結構|分散|餘額|變化|增加|減少|增減|四百|一千|張數)')
+_OWN_HOLDING = re.compile(r'持股|(?:我們|手上|目前|沒有|已經?|創辦人)持有|持有的(?:標的|小型|股票裡)')
+
+
+def holding_disclosures(text: str) -> list[str]:
+    """Phrases that say what the founder does or does not hold. Visitors may know only the three largest holdings
+    (docs/PUBLIC_API.md), and a reading is public, so it talks about companies and never about whose they are."""
+    rest = _CHIP_HOLDING.sub('', text or '')
+    found = [rest[max(0, m.start() - 6):m.end() + 6].replace('\n', ' ').strip() for m in _OWN_HOLDING.finditer(rest)]
+    if not found:
+        return []
+    return ['稿子說出了哪些股票是持股：' + '、'.join(f'「{x}」' for x in found[:5]) + '。精讀是公開的，直接寫公司名稱就好，'
+            '不說是持股、有持有或沒有持有，也不用「接著看持股」這種轉場']

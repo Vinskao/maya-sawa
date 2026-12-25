@@ -55,7 +55,7 @@ flowchart TD
 
 ## API 與憑證
 
-`GET /market/benchmark/monitor` 公開回傳 nodes（年報方向、原文與逐條驗證）、holdings、holdingsSnapshotAt、revision。revision 為持股與證據內容的雜湊；資料未變不重畫。新表在既有 benchmark sync 初始化建立；尚未初始化回 503，頁面顯示不可用而不造數據。
+`GET /market/benchmark/monitor` 公開回傳 nodes（年報方向、原文與逐條驗證）、holdings、holdingsSnapshotAt、revision。沒登入只列前三大持股；登入或帶 agent key 才有全部，PUT 前要用帶金鑰的 GET（docs/PUBLIC_API.md）。revision 為持股與證據內容的雜湊；資料未變不重畫。新表在既有 benchmark sync 初始化建立；尚未初始化回 503，頁面顯示不可用而不造數據。
 
 `PUT /market/benchmark/monitor/{benchmarkCode}` 沿用 Claude network secret 的 `X-Market-Agent-Key` 與既有驗證。key 不讀取或輸出；PostgreSQL 沿用 market engine。body：
 

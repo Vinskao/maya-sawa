@@ -178,13 +178,14 @@ def test_stale_ib_status_does_not_block_or_fire_taiwan_reconciliation(tmp_path, 
     now = tpe(30, 21, 30).astimezone(timezone.utc)
     fresh = FakeSource(now - timedelta(hours=2), [], {})
     status = asyncio.run(automation.check(store, fresh, now))
-    assert status["ib"]["authenticated"] is False
+    assert status["ib"]["authenticated"] is False and status["ib"]["signedIn"] is False
     assert {r["key"]: r["state"] for r in status["runs"]}["taiwan"] == "scheduled"
 
     portfolio_only = FakeSource(now - timedelta(minutes=3), [("6857", "JP")], {("6857", "JP"): tpe(16, 19)},
                                 market_data_at=tpe(19, 13).astimezone(timezone.utc))
     status = asyncio.run(automation.check(store, portfolio_only, now))
     assert status["ib"]["authenticated"] is False
+    assert status["ib"]["signedIn"] is True  # signed in; only the quote session is down, and that reopens by itself
     assert {r["key"]: r["state"] for r in status["runs"]}["taiwan"] == "scheduled"
 
 

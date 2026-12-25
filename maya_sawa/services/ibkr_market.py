@@ -18,7 +18,7 @@ import asyncio
 import json
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -31,6 +31,28 @@ logger = logging.getLogger(__name__)
 
 # Live USD->TWD rate, no API key required. Falls back to FX_FALLBACK on failure.
 _FX_FALLBACK_USD_TWD = 31.5
+
+
+REOPEN_MINUTES = (10, 30, 60, 120)  # after the first, second, third and every later opening of the same login
+
+
+def reopen_due(note: dict, login: int | None, now: datetime) -> bool:
+    """Open the market-data session: at once for a new login, after a growing wait when the same login dropped."""
+    if login is None:
+        return False
+    if login != note.get('initializedFor') or not note.get('openedAt'):
+        return True
+    wait = REOPEN_MINUTES[min(int(note.get('tries') or 1), len(REOPEN_MINUTES)) - 1]
+    return now - datetime.fromisoformat(note['openedAt']) >= timedelta(minutes=wait)
+
+
+def daily_nav(answer: dict) -> dict[str, float]:
+    """{date: net value} from POST /pa/performance; {} when it is not in the account's base currency (USD) or empty."""
+    nav = answer.get('nav') or {}
+    series = (nav.get('data') or [{}])[0]
+    if series.get('baseCurrency', 'USD') != 'USD':
+        return {}
+    return {f"{d[:4]}-{d[4:6]}-{d[6:8]}": float(v) for d, v in zip(nav.get('dates') or [], series.get('navs') or []) if v}
 
 
 class IbkrNotConfiguredError(RuntimeError):
@@ -122,6 +144,28 @@ class IbkrMarketService:
             logger.exception("Failed to write IBKR snapshot to Redis")
         return True
 
+    async def refresh_performance(self, now: datetime | None = None) -> bool:
+        """IBKR's own net value per day of the past year, about once a day. Our snapshots began on 2026-10-16 and miss
+        days without a login; this has every day, so the return over all accounts (account_series) needs no guess."""
+        now = now or datetime.now(timezone.utc)
+        db = get_ibkr_research_db()
+        last = await asyncio.to_thread(db.latest, 'ACCOUNT', 'PRIVATE', 'performance', successful=False)
+        rest = timedelta(hours=20 if last and last['status'] == 'ok' else 6)
+        if last and now - datetime.fromisoformat(last['fetchedAt']) < rest:
+            return False
+        try:
+            async with self._client() as client:
+                account = await self._resolve_account_id(client)
+                resp = await client.post(f"{self._base}/pa/performance", json={'acctIds': [account], 'period': '1Y'})
+                resp.raise_for_status()
+                nav = daily_nav(resp.json())
+        except Exception as exc:
+            logger.warning("IBKR daily net value not read: %s", type(exc).__name__)
+            nav = {}
+        await asyncio.to_thread(db.save, 'ACCOUNT', 'PRIVATE', 0, 'performance', {'currency': 'USD', 'nav': nav},
+                                status='ok' if nav else 'unavailable')
+        return bool(nav)
+
     async def market_data_session(self) -> tuple[bool, bool]:
         """(live, resumed) for the gateway's market-data session, recorded for market_automation.
 
@@ -129,27 +173,38 @@ class IbkrMarketService:
         Only authenticated observations count as successful, so `latest` is the last time it was live.
 
         A browser login only signs in to the portal; the market-data session still needs
-        POST /iserver/auth/ssodh/init. That is sent once per login (keyed by /sso/validate AUTH_TIME) and only
-        while nothing competes, so a session the owner's phone or TWS took over is never taken back every pass.
+        POST /iserver/auth/ssodh/init (`reopen_due` says when). It is never sent while another session competes, and
+        after a drop only with growing waits, so the owner's phone or TWS is not thrown out again and again.
         """
         db = get_ibkr_research_db()
         previous = await asyncio.to_thread(db.latest, 'ACCOUNT', 'PRIVATE', 'iserver_session', successful=False)
-        opened_for = ((previous or {}).get('payload') or {}).get('initializedFor')
+        note = {k: v for k, v in ((previous or {}).get('payload') or {}).items() if k in ('initializedFor', 'openedAt', 'tries')}
+        now = datetime.now(timezone.utc)
         try:
             async with self._client() as client:
                 state = await self._auth_status(client)
                 if not self._live(state) and not state.get('competing'):
                     login = await self._login_time(client)
-                    if login is not None and login != opened_for:
-                        opened_for = login
+                    if reopen_due(note, login, now):
+                        tries = int(note.get('tries') or 0) + 1 if login == note.get('initializedFor') else 1
+                        note = {'initializedFor': login, 'openedAt': now.isoformat(), 'tries': tries}
+                        logger.info("IBKR market-data session: opening it, try %s of this login", tries)
                         await client.post(f"{self._base}/iserver/auth/ssodh/init", json={'publish': True, 'compete': True})
                         state = await self._auth_status(client)
             live = self._live(state)
         except Exception:
             live = False
         await asyncio.to_thread(db.save, 'ACCOUNT', 'PRIVATE', 0, 'iserver_session',
-                                {'authenticated': live, 'initializedFor': opened_for}, status='ok' if live else 'unavailable')
+                                {'authenticated': live, **self.session_note(note, live, now)}, status='ok' if live else 'unavailable')
         return live, live and (previous is None or previous['status'] != 'ok')
+
+    @staticmethod
+    def session_note(note: dict, live: bool, now: datetime) -> dict:
+        """What to remember about the last opening; after an hour of working session the waits start over."""
+        opened = note.get('openedAt')
+        if live and opened and now - datetime.fromisoformat(opened) > timedelta(hours=1):
+            return {**note, 'tries': 1}
+        return note
 
     @staticmethod
     def _live(state: dict) -> bool:
@@ -172,6 +227,7 @@ class IbkrMarketService:
     async def refresh_once(self) -> None:
         if not await self.refresh_cache_now():
             return
+        await self.refresh_performance()
         try:
             live, resumed = await self.market_data_session()
             if live:

@@ -112,7 +112,8 @@ class BrokerAccountSnapshot(Base):
     created_at = Column(DateTime(timezone=True), nullable=False)
 
 
-BROKERS = {"schwab": "USD"}
+# "cash" is money outside every broker (bank account, cash at home), entered by hand like Schwab.
+BROKERS = {"schwab": "USD", "cash": "TWD"}
 
 
 BROKER_VALUED_AT_MAX_AGE_DAYS = 366
@@ -374,20 +375,19 @@ class PortfolioHistoryDatabase:
                     .order_by(BrokerAccountSnapshot.valued_at.desc()).limit(min(max(limit, 1), 1000)).all())
             return [broker_snapshot_json(r) for r in rows]
 
-    def ibkr_daily_twd(self) -> list[tuple[str, float]]:
-        """(Taipei date, NT$ net liquidation) from the last merged snapshot of each day that had IBKR."""
+    def daily_account_values(self) -> list[dict[str, Any]]:
+        """USD/TWD, IBKR and Binance (USD) from the last merged snapshot of every Taipei day, oldest first."""
         with self._engine.connect() as connection:
             rows = connection.exec_driver_sql("""
-                SELECT d, v FROM (
+                WITH last AS (
                     SELECT DISTINCT ON ((captured_at AT TIME ZONE 'Asia/Taipei')::date)
-                        (captured_at AT TIME ZONE 'Asia/Taipei')::date::text AS d,
-                        (snapshot::json->'ibkr'->'twd'->>'netLiquidation')::numeric AS v
+                        (captured_at AT TIME ZONE 'Asia/Taipei')::date::text AS d, usd_twd_rate, snapshot::json AS s
                     FROM public.maya_sawa_portfolio_history
-                    WHERE snapshot::json->'ibkr'->'twd'->>'netLiquidation' IS NOT NULL
-                    ORDER BY (captured_at AT TIME ZONE 'Asia/Taipei')::date, captured_at DESC
-                ) t ORDER BY d
+                    ORDER BY (captured_at AT TIME ZONE 'Asia/Taipei')::date, captured_at DESC)
+                SELECT d, usd_twd_rate, s->'ibkr'->'usd'->>'netLiquidation', s->'binance'->'usdt'->>'total' FROM last ORDER BY d
             """).fetchall()
-        return [(d, float(v)) for d, v in rows]
+        return [{"date": d, **{k: None if v is None else float(v) for k, v in (("usdTwd", fx), ("ibkr", ibkr), ("binance", binance))}}
+                for d, fx, ibkr, binance in rows]
 
     def history(self, limit: int = 90) -> list[dict[str, Any]]:
         """Return one Taiwan portfolio total per calendar day, oldest first."""

@@ -1,4 +1,4 @@
-from maya_sawa.services.daily_maya_editorial import number_recitals, review_price_language
+from maya_sawa.services.daily_maya_editorial import holding_disclosures, number_recitals, review_price_language
 
 
 def test_rejects_stock_price_level_anywhere_not_financial_data():
@@ -52,3 +52,14 @@ def test_digested_numbers_dates_and_clock_times_are_not_a_recital():
     assert number_recitals('十點三十分開會，十一點零五分散會，下午一點三十分開記者會，兩點十分收盤，三點二十分公布。') == []
     # Up to three decimals in one paragraph were approved since the rule of 2026-12-08.
     assert number_recitals('殖利率是五點零二，實質利率是二點八七，利差是三點五七。') == []
+
+
+def test_a_reading_never_says_which_shares_are_holdings():
+    """2026-12-25: visitors may know only the three largest holdings; 29 of 49 readings had named others."""
+    for said in ('甲公司是持股，股價漲勢跟大盤差不多。', '接著看持股，今天是全面急彈。', '其他持股方面，乙公司昨天也爆量大漲。', '丙公司不是持股。',
+                 '個股這邊，持有的標的裡，今天要驗證的是丁公司。', '## 個股：其他持股', '回到台股持股，利率壓力並沒有平均落在每一檔身上。'):
+        assert len(holding_disclosures(said)) == 1, said
+    # Chip data uses the same word.
+    for chips in ('四百張以上大戶持股週增一點七一。', '外資持股比率二十日增一個百分點。', '戊公司十一月有內部人持股增加，但可能包含員工認股。',
+                  '董事與經理人合計持股，分別增加約兩成。', '實質利率越高代表持有股票的機會成本越高。', '這些持股變化都不能直接說成買進。'):
+        assert holding_disclosures(chips) == [], chips

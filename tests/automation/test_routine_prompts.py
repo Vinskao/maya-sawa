@@ -293,7 +293,7 @@ def test_the_daily_reading_has_one_rule_set_instead_of_patches_that_overrule_eac
 def test_the_chatgpt_prompt_names_what_its_drafts_were_rejected_for():
     """The ten reasons of 12-20 to 12-24, in the pasted text itself: they still work when the rules cannot be fetched."""
     prompt = chatgpt_prompt()
-    for rule in ("每段最多兩個數字", "## 總經", "## 個股", "## 結語", "淨流動性", "instruments", "海外持股", "相對大盤", "有沒有爆量",
+    for rule in ("每段最多兩個數字", "## 總經", "## 個股", "## 結語", "淨流動性", "numbers", "海外股票", "不說是持股", "相對大盤", "有沒有爆量",
                  "不唸 T 編號", "夜盤", "流水帳", "不要問候", "422", "全部改完", "不要暫停"):
         assert rule in prompt, rule
     assert len(prompt) <= 2600  # the length the form is known to accept

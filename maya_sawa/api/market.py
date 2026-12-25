@@ -50,6 +50,7 @@ from ..services.market_selection import attach_underlying
 from ..services.market_history_collector import market_history_collector
 from ..services.market_fundamentals import market_fundamentals_service
 from ..services.market_company_events import market_company_events_service
+from ..services.holdings_visibility import instrument, largest, sees_all_holdings, visitor_brief, visitor_dashboard
 from ..services.market_brief import brief_markdown, market_brief_service
 from ..services.relative_strength import closes_from_history, event_tracking, relative_streak
 from ..databases.market_signal_events_db import market_signal_events_db
@@ -854,12 +855,30 @@ async def get_peer_comparison(group_id: str):
     return found
 
 
+@router.get("/dashboard/company-names", **public_data("公司中文簡稱對英文簡稱（交易所公開資料，每天更新）", "行情與標的"))
+async def list_company_names():
+    """{Chinese name: English name}: every Taiwan company from the exchanges, plus the foreign ones in the industry groups."""
+    from ..services.english_names import english_names, overseas_names
+    names = dict(await asyncio.to_thread(english_names.by_chinese_name))
+    try:
+        members = {m["recordCode"]: m["name"] for group in await asyncio.to_thread(market_industry_db.list_groups)
+                   for m in group["members"] if "-" in m["recordCode"] and not str(m["name"]).isascii()}
+        found = await asyncio.to_thread(overseas_names, sorted(members))
+        names.update({members[code]: name for code, name in found.items()})
+    except Exception:
+        logger.warning("Foreign company names unavailable", exc_info=True)
+    return {"names": names}
+
+
 @router.get("/dashboard/industries/unclassified", **public_data("尚未歸入任何產業分組的持股", "AI 分析與研究"))
-async def list_unclassified_holdings():
+async def list_unclassified_holdings(everything: bool = Depends(sees_all_holdings)):
     """Stock holdings that belong to no industry group. The scheduled routine files each one into a group (or a new
     one) on its next run, so the holdings list never keeps an 未分類 section for long."""
     try:
         positions = (await asyncio.to_thread(market_dashboard_db.latest_auto))["positions"]
+        if not everything:
+            await asyncio.to_thread(attach_underlying, positions)
+            positions = [item for item in positions if instrument(item) in largest(positions)]
         grouped = {member["recordCode"] for group in await asyncio.to_thread(market_industry_db.list_groups)
                    for member in group["members"]}
     except Exception as exc:
@@ -1044,8 +1063,14 @@ async def get_institutional_total(days: int = 30):
 
 
 @router.get("/dashboard", **public_data("儀表板標的清單與即時報價（固定、自動、自訂、AI 觀察）", "行情與標的"))
+async def read_market_dashboard(everything: bool = Depends(sees_all_holdings)):
+    """Quotes and lists. `automatic` is what the founder holds, largest first: the first three without signing in
+    (`more` says how many are left out), all of them when signed in. Never account values."""
+    board = await get_market_dashboard()
+    return board if everything else visitor_dashboard(board)
+
+
 async def get_market_dashboard():
-    """Public, privacy-safe selection and live quotes; never returns account values."""
     auto = market_dashboard_db.latest_auto()
     custom = market_dashboard_db.custom_symbols()
     seen: set[tuple[str, ...]] = set()
@@ -1234,9 +1259,11 @@ async def get_volatility_live():
 
 
 @router.get("/dashboard/brief", **public_data("持股籌碼摘要", "AI 分析與研究"))
-async def get_market_brief(format: str = "json", lang: str = "zh"):
-    """Public agent-readable chip summary of the selected holdings; codes only, never account values."""
+async def get_market_brief(format: str = "json", lang: str = "zh", everything: bool = Depends(sees_all_holdings)):
+    """Agent-readable chip summary of the founder's holdings: the three largest without signing in, all when signed in.
+    Codes only, never account values."""
     brief = await market_brief_service.get()
+    brief = brief if everything else visitor_brief(brief)
     if format == "md":
         return PlainTextResponse(brief_markdown(brief, "en" if lang == "en" else "zh"), media_type="text/markdown; charset=utf-8")
     return brief
@@ -1508,14 +1535,16 @@ async def _portfolio_with_ibkr() -> dict:
     except Exception:
         logger.exception("Skipping Binance merge")
 
-    # Schwab: latest manual/API snapshot (USD) joins the overseas region.
+    # Entered by hand: the latest Schwab snapshot (USD) joins the overseas region, cash outside the brokers is its own.
     try:
         if portfolio_history_db.is_available():
-            from ..services.schwab_account import merge_schwab_into_portfolio
+            from ..services.schwab_account import merge_cash_into_portfolio, merge_schwab_into_portfolio
             schwab = await asyncio.to_thread(portfolio_history_db.broker_snapshots, "schwab", 1)
             merged = merge_schwab_into_portfolio(merged, schwab[0] if schwab else None)
+            cash = await asyncio.to_thread(portfolio_history_db.broker_snapshots, "cash", 1)
+            merged = merge_cash_into_portfolio(merged, cash[0] if cash else None)
     except Exception:
-        logger.exception("Skipping Schwab merge")
+        logger.exception("Skipping hand-entered accounts")
 
     try:
         await asyncio.to_thread(market_dashboard_db.record_portfolio, merged,
@@ -1686,6 +1715,13 @@ async def get_portfolio_history(
     return await _portfolio_history(limit)
 
 
+@router.get("/portfolio/returns")
+async def get_portfolio_returns(limit: int = 1830, _claims: dict = Depends(require_authenticated)):
+    """The founder's return for any signed-in account: percentages, dates and account names, never an amount."""
+    answer = await _portfolio_history(limit)
+    return {"history": answer["returnHistory"], "basis": answer["returnBasis"]}
+
+
 @router.get("/broker-accounts/{broker}")
 async def get_broker_snapshots(broker: str, limit: int = 60, _claims: dict = Depends(require_palais_reader)):
     from ..databases.portfolio_history_db import BROKERS, portfolio_history_db
@@ -1715,28 +1751,23 @@ async def get_portfolio_history_internal(limit: int = 90, _=Depends(require_inte
 
 
 async def _portfolio_history(limit: int) -> dict:
+    """Daily totals and the return over every account. If one account cannot be read the answer is an error: a return
+    over some of the accounts looks right and is wrong."""
+    from ..databases.ibkr_research_db import get_ibkr_research_db
+    from ..services import account_series
     try:
         rows = await asyncio.to_thread(portfolio_history_db.history, limit)
+        accounts, fx = await asyncio.to_thread(lambda: account_series.load(portfolio_history_db, get_ibkr_research_db()))
     except Exception as exc:
         logger.exception("Failed to read portfolio history")
         raise HTTPException(
             status_code=503,
             detail={"code": "history_unavailable", "message": "Portfolio history unavailable"},
         ) from exc
-    returns = None
-    try:
-        from ..services.schwab_account import (add_accounts_to_daily_rows, combined_return_history,
-                                               portfolio_usd_twd, schwab_daily_twd)
-        schwab = await asyncio.to_thread(portfolio_history_db.broker_snapshots, "schwab", 1000)
-        latest = await asyncio.to_thread(portfolio_history_db.latest_snapshot) or {}
-        series = {"ibkr": await asyncio.to_thread(portfolio_history_db.ibkr_daily_twd),
-                  "schwab": schwab_daily_twd(schwab, portfolio_usd_twd(latest) or 32.0)}
-        returns = combined_return_history(rows, series)
-        rows = add_accounts_to_daily_rows(rows, series)
-    except Exception:
-        logger.exception("Combined return history unavailable")
-    # returnHistory: Taiwan + IBKR + Schwab, deposit-adjusted; only percentages, safe for the public chart.
-    return {"count": len(rows), "history": rows, "returnHistory": returns}
+    returns, basis = account_series.combined_return_history(rows, accounts, fx)
+    # returnHistory and returnBasis hold percentages, dates and account names only, never an amount.
+    return {"count": len(rows), "history": account_series.add_accounts_to_daily_rows(rows, accounts, fx),
+            "returnHistory": returns, "returnBasis": basis}
 
 
 @router.get("/usage")

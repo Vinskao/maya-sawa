@@ -6,6 +6,8 @@ reconciliation run. The routine has no Keycloak login, so it writes with a dedic
 
 - **Server side:** `MARKET_AGENT_KEY_SHA256` in `k8s/deployment.yaml` holds only the key's SHA-256. The repository
   and the deployment config never contain a usable secret.
+- **Reading:** with the key the holdings lists are complete; without it only the three largest are listed (2026-12-25,
+  docs/PUBLIC_API.md). The cloud environment adds the header to every request, so the routines did not change.
 - **Scope:** the key can call `PUT /market/dashboard/analysis/{code}` for `productType` stock, futures, research, macro or
   macro-node (one analysis per macro logic-chain node, code = the node id upper-cased; all of them are read with
   `GET /market/dashboard/macro/nodes`, see the frontend `docs/MACRO_LOGIC_CHAINS.md`), and the
@@ -112,6 +114,11 @@ Flow (asynchronous, human in the loop):
   portfolio kept answering while `/iserver` returned `400 no bridge`, so no bars came in for a day and, because only the
   portfolio was checked, no login reminder appeared. Each 4-minute pass now records the session as
   `ACCOUNT/PRIVATE/iserver_session`.
+- **A dropped session comes back by itself (2026-12-25):** the owner had signed in at 02:20 and the market-data session
+  dropped at 02:43; it was opened once per login, so quotes stood still for 20 hours while the page said "IB 未登入".
+  It is now reopened after 10, 30, 60 and then every 120 minutes (`ibkr_market.reopen_due`), never while another session
+  competes, and the waits start over after an hour of working session. `ib.signedIn` tells the page that nobody has to
+  sign in.
 - **While logged out:** `/iserver` collection is skipped instead of failing every few minutes. On the first pass after a
   login, failed fetches are retried at once instead of waiting out the one-hour error backoff, so the bars arrive
   within about 4 minutes and the due routines can fire.

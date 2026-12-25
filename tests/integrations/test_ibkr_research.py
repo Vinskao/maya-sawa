@@ -127,7 +127,7 @@ def test_market_data_session_is_recorded_from_gateway_auth_status(monkeypatch):
     assert 'MAC' not in str(db.latest('ACCOUNT', 'PRIVATE', 'iserver_session'))
 
 
-def test_a_fresh_browser_login_opens_the_market_data_session_once(monkeypatch):
+def test_a_fresh_browser_login_opens_the_market_data_session(monkeypatch):
     # 2026-10-23: the owner logged in through the browser (/sso/validate 200) but /iserver/auth/status stayed
     # authenticated=false until POST /iserver/auth/ssodh/init; bars stayed stuck at 10/15 meanwhile.
     from maya_sawa.services import ibkr_market
@@ -157,7 +157,7 @@ def test_a_fresh_browser_login_opens_the_market_data_session_once(monkeypatch):
     assert asyncio.run(service.market_data_session()) == (True, True)
     assert ('post', '/iserver/auth/ssodh/init', {'publish': True, 'compete': True}) in calls
 
-    # The same login lapses again (e.g. the owner's phone took the brokerage session): never take it back.
+    # The same login lapses minutes later (e.g. the owner's phone took the brokerage session): not taken back at once.
     calls.clear()
     gateway['status'] = [lapsed]
     assert asyncio.run(service.market_data_session()) == (False, False)
@@ -181,6 +181,32 @@ def test_a_fresh_browser_login_opens_the_market_data_session_once(monkeypatch):
     assert not [c for c in calls if c[1] == '/iserver/auth/ssodh/init']
 
 
+def test_a_dropped_market_data_session_is_reopened_with_longer_and_longer_waits():
+    # 2026-12-25: signed in at 02:20, the session dropped at 02:43 and stayed down for 20 hours, because it was opened
+    # only once per login. The page said "IB 未登入" although the owner was signed in.
+    from datetime import datetime, timedelta, timezone
+    from maya_sawa.services.ibkr_market import reopen_due
+    at = datetime(2026, 12, 24, 18, 43, tzinfo=timezone.utc)
+    opened = {'initializedFor': 7, 'openedAt': at.isoformat(), 'tries': 1}
+    later = lambda minutes: at + timedelta(minutes=minutes)
+    assert reopen_due({}, 7, at) and reopen_due(opened, 8, at)          # a new login is opened at once
+    assert not reopen_due(opened, None, later(600))                       # nobody is signed in
+    assert not reopen_due(opened, 7, later(9)) and reopen_due(opened, 7, later(10))
+    assert not reopen_due({**opened, 'tries': 2}, 7, later(29)) and reopen_due({**opened, 'tries': 2}, 7, later(30))
+    assert not reopen_due({**opened, 'tries': 9}, 7, later(119)) and reopen_due({**opened, 'tries': 9}, 7, later(120))
+    assert reopen_due({'initializedFor': 7}, 7, at)                       # rows written before the waits existed
+
+
+def test_the_waits_start_over_after_an_hour_of_working_session(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from maya_sawa.services.ibkr_market import IbkrMarketService
+    now = datetime(2026, 12, 25, 3, 0, tzinfo=timezone.utc)
+    opened = {'initializedFor': 7, 'openedAt': (now - timedelta(minutes=30)).isoformat(), 'tries': 3}
+    assert IbkrMarketService.session_note(opened, True, now)['tries'] == 3
+    assert IbkrMarketService.session_note({**opened, 'openedAt': (now - timedelta(minutes=61)).isoformat()}, True, now)['tries'] == 1
+    assert IbkrMarketService.session_note({**opened, 'openedAt': (now - timedelta(minutes=61)).isoformat()}, False, now)['tries'] == 3
+
+
 def test_refresh_skips_market_data_while_logged_out_and_catches_up_after_login(monkeypatch):
     from maya_sawa.services import ibkr_market, market_automation
     service = ibkr_market.IbkrMarketService()
@@ -192,10 +218,12 @@ def test_refresh_skips_market_data_while_logged_out_and_catches_up_after_login(m
     async def session(): return next(sessions)
     async def collect(gateway, positions, retry_failed=False): collected.append(retry_failed)
     async def check(store, source): checks.append(1)
+    async def performance(): return False
 
     monkeypatch.setattr(service, 'refresh_cache_now', refreshed)
     monkeypatch.setattr(service, 'get_snapshot', snapshot)
     monkeypatch.setattr(service, 'market_data_session', session)
+    monkeypatch.setattr(service, 'refresh_performance', performance)
     monkeypatch.setattr(ibkr_market.ibkr_research_collector, 'collect', collect)
     monkeypatch.setattr(market_automation, 'check', check)
     monkeypatch.setattr(market_automation, 'automation_store', lambda: None)
