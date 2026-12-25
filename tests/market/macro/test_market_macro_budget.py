@@ -82,3 +82,19 @@ def test_a_restart_does_not_refetch_what_the_database_already_has(monkeypatch):
     assert not db.succeeded_within('FRED', 'dates:10', 5 * 3600)       # older than the refresh interval
     assert not db.succeeded_within('FRED', 'series:ICSA', 5 * 3600)    # a failure is retried
     assert not db.succeeded_within('FRED', 'series:WALCL', 5 * 3600)   # never fetched
+
+
+def test_a_source_rests_after_its_last_call_failed():
+    from datetime import timedelta
+    db = database()
+    now = datetime.now(timezone.utc)
+
+    def ran(source, status, hours):
+        with db.sessions.begin() as session:
+            session.add(MacroFetchRun(source=source, started_at=now - timedelta(hours=hours), status=status, record_count=0, detail=''))
+    ran('Refused', 'success', 9), ran('Refused', 'error', 2)
+    ran('Recovered', 'error', 3), ran('Recovered', 'success', 1)
+    assert db.failed_within('Refused', 6 * 3600)
+    assert not db.failed_within('Refused', 3600)          # rested long enough: ask again
+    assert not db.failed_within('Recovered', 6 * 3600)
+    assert not db.failed_within('Never asked', 6 * 3600)

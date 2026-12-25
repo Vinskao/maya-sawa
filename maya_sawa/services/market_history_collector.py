@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import csv
-import io
 import calendar
 import http.client
 import json
@@ -75,27 +73,6 @@ def _dict_rows(payload: dict[str, Any], fields_alias: dict[str, str]) -> list[di
         metrics = {target: _number(row.get(source)) for source, target in fields_alias.items()}
         result.append({"code": code, "name": name, "values": {key: value for key, value in metrics.items() if value is not None}})
     return result
-
-
-def _download_taifex_csv(request: urllib.request.Request, *, required_fields: set[str],
-                         timeout: float = 45, attempts: int = 3) -> str:
-    """Download a TAIFEX CSV, retry transient throttling/timeouts, and reject alert HTML."""
-    last_error: Exception | None = None
-    for attempt in range(attempts):
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                document = response.read().decode("cp950", errors="replace")
-            headers = set(next(csv.reader(io.StringIO(document)), []))
-            if not required_fields.issubset(headers):
-                raise ValueError("TAIFEX endpoint returned a non-CSV response")
-            return document
-        except (urllib.error.URLError, TimeoutError, http.client.HTTPException, ConnectionError,
-                UnicodeError, ValueError) as exc:
-            last_error = exc
-            if attempt + 1 >= attempts or getattr(exc, "code", None) in (403, 429):  # refused: asking again makes it worse
-                raise
-            time.sleep(min(2 ** attempt, 8))
-    raise last_error or ValueError("TAIFEX CSV download failed")
 
 
 def parse_exchange_valuation(payload: dict[str, Any]) -> list[dict[str, Any]]:

@@ -258,7 +258,6 @@ POLICY_RATE_SERIES = {
 }
 BIS_POLICY_AREAS = {"US": "POLICY_RATE_US", "XM": "POLICY_RATE_EZ", "JP": "POLICY_RATE_JP", "KR": "POLICY_RATE_KR"}
 BIS_POLICY_URL = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/D.US+XM+JP+KR?format=csv&startPeriod={start}"
-TAIFEX_FUTURES_URL = "https://www.taifex.com.tw/cht/3/futDataDown"
 TWSE_SHARES_URL = "https://openapi.twse.com.tw/v1/opendata/t187ap03_L"
 TWSE_PAST_DIVIDENDS_URL = "https://www.twse.com.tw/rwd/zh/exRight/TWT49U?startDate={start}&endDate={end}&response=json"
 TWSE_UPCOMING_DIVIDENDS_URL = "https://www.twse.com.tw/rwd/zh/exRight/TWT48U?response=json"
@@ -750,7 +749,7 @@ def tx_contract_settlements() -> dict[str, dict[str, float]]:
 
 def _save_tx_contract_settlements(contracts: dict[str, dict[str, float]], keep_days: int = 400) -> None:
     cutoff = (datetime.now(UTC).date() - timedelta(days=keep_days)).isoformat()
-    entry = {"code": TX_CONTRACTS_CODE, "fetchedAt": datetime.now(UTC).isoformat(), "source": "TAIFEX futDataDown",
+    entry = {"code": TX_CONTRACTS_CODE, "fetchedAt": datetime.now(UTC).isoformat(), "source": "TAIFEX open data",
              "history": [{"period": day, "contracts": prices} for day, prices in sorted(contracts.items()) if day >= cutoff]}
     _macro_local_cache.set(f"series:{TX_CONTRACTS_CODE}", entry, FREE_SERIES_FALLBACK_SECONDS)
     try:
@@ -909,16 +908,6 @@ def _request_free_cached(cache_key: str, url: str, ttl_seconds: int = FREE_HTTP_
     response = _request(url, extra_headers=extra_headers)
     _macro_local_cache.set(key, response, ttl_seconds)
     return response
-
-
-def _taifex_tx_csv(start: date, end: date) -> str:
-    """TAIFEX daily futures CSV for TX (every contract month) between two dates; TAIFEX allows up to one month per request."""
-    from maya_sawa.services.market_history_collector import _download_taifex_csv
-    form = urllib.parse.urlencode({"down_type": "1", "queryStartDate": start.strftime("%Y/%m/%d"),
-                                   "queryEndDate": end.strftime("%Y/%m/%d"), "commodity_id": "TX", "commodity_id2": ""}).encode()
-    request = urllib.request.Request(TAIFEX_FUTURES_URL, data=form, headers={
-        "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "TY-Multiverse-MarketDashboard/1.0"})
-    return _download_taifex_csv(request, required_fields={"交易日期", "契約", "到期月份(週別)", "交易時段"}, timeout=25)
 
 
 def _fetched_within(code: str, seconds: int) -> bool:
@@ -1651,12 +1640,13 @@ class MarketMacroService:
             market_macro_db.finish_source_call(run_id, "error", detail=str(exc))
             raise
 
-    def _fetch_tx_roll_spread(self, today: date | None = None, months: int = 13) -> int:
-        """TX calendar spread and its excess over fair carry, one TAIFEX request per month: the current month every run,
-        earlier months only while they have no stored day. Inputs: CBC rediscount rate (cached CBC series), shares issued
+    def _fetch_tx_roll_spread(self, today: date | None = None) -> int:
+        """TX calendar spread and its excess over fair carry, from one request to TAIFEX's open data. That holds the latest
+        trading day only, so it is added to what is stored; a failure rests six hours. Other inputs: CBC rediscount rate (cached CBC series), shares issued
         (open data), the index divisor (latest MI_INDEX), and cash dividends (TWT49U past, TWT48U announced)."""
-        from maya_sawa.services import futures_roll
+        from maya_sawa.services import futures_roll, market_history_collector
         if _fetched_within("TX_ROLL_EXCESS_SPREAD", 5 * 3600): return 0
+        if market_macro_db.failed_within("TAIFEXRoll", 6 * 3600): return 0
         rates = sorted((row["period"], float(row["value"])) for row in
                        (_macro_local_cache.get("series:CBC_REDISCOUNT") or {}).get("history") or [])
         if not rates: raise RuntimeError("cbc_rediscount_rate_missing")
@@ -1668,12 +1658,8 @@ class MarketMacroService:
         contracts = tx_contract_settlements()
         status = None
         try:
-            settlements: dict[date, dict[str, float]] = {}
-            for index, (start, end) in enumerate(futures_roll.month_ranges(today, months)):
-                prefix = start.strftime("%Y-%m")
-                if index == 0 or not any(period.startswith(prefix) for period in stored["TX_CALENDAR_SPREAD"])                         or not any(period.startswith(prefix) for period in contracts):
-                    settlements.update(futures_roll.parse_tx_settlements(_taifex_tx_csv(start, end)))
-                    time.sleep(1)                     # TAIFEX throttles bursts
+            settlements = futures_roll.parse_open_settlements(market_history_collector._taifex_open_data("DailyMarketReportFut"))
+            if not settlements: raise ValueError("tx_settlements_not_found")
             status, raw = _request_free_cached("twse:shares", TWSE_SHARES_URL, ttl_seconds=24 * 3600)
             shares = futures_roll.parse_shares(json.loads(raw))
             divisor = None

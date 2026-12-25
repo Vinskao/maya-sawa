@@ -12,10 +12,8 @@ service fetches the inputs (`MarketMacroService._fetch_tx_roll_spread`).
 from __future__ import annotations
 
 import calendar
-import csv
-import io
 import re
-from datetime import date, timedelta
+from datetime import date
 from typing import Callable, Iterable
 
 Dividend = tuple[date, str, float]  # ex-date, stock code, cash per share (NT$)
@@ -40,17 +38,16 @@ def _roc_date(value: str) -> date | None:
     return date(int(match.group(1)) + 1911, int(match.group(2)), int(match.group(3))) if match else None
 
 
-def parse_tx_settlements(document: str) -> dict[date, dict[str, float]]:
-    """TAIFEX futDataDown CSV (commodity TX) as {trading day: {YYYYMM: settlement}}, regular session, monthly contracts."""
+def parse_open_settlements(rows: Iterable[dict]) -> dict[date, dict[str, float]]:
+    """TAIFEX open data DailyMarketReportFut as {trading day: {YYYYMM: settlement}}: TX, regular session, monthly contracts."""
     days: dict[date, dict[str, float]] = {}
-    for row in csv.DictReader(io.StringIO(document)):
-        month = str(row.get("到期月份(週別)") or "").strip()
-        if str(row.get("交易時段") or "").strip() != "一般" or not re.fullmatch(r"\d{6}", month):
+    for row in rows:
+        month, day = str(row.get("ContractMonth(Week)") or "").strip(), str(row.get("Date") or "").strip()
+        if row.get("Contract") != "TX" or row.get("TradingSession") != "一般" or not re.fullmatch(r"\d{6}", month):
             continue
-        settlement = _number(row.get("結算價"))
-        match = re.fullmatch(r"(\d{4})/(\d{2})/(\d{2})", str(row.get("交易日期") or "").strip())
-        if settlement and match:
-            days.setdefault(date(*map(int, match.groups())), {})[month] = settlement
+        settlement = _number(row.get("SettlementPrice"))
+        if settlement and re.fullmatch(r"\d{8}", day):
+            days.setdefault(date(int(day[:4]), int(day[4:6]), int(day[6:])), {})[month] = settlement
     return days
 
 
@@ -140,14 +137,3 @@ def roll_rows(settlements: dict[date, dict[str, float]], dividends: list[Dividen
         rows.append({"period": day.isoformat(), "nearMonth": near, "nextMonth": following, "spread": spread,
                      "dividendPoints": points, "fair": fair, "excess": spread - fair})
     return rows
-
-
-def month_ranges(today: date, months: int) -> list[tuple[date, date]]:
-    """First and last day of the current month and the months before it, newest first (one TAIFEX request each)."""
-    first = today.replace(day=1)
-    ranges = []
-    for _ in range(months):
-        last = (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
-        ranges.append((first, min(last, today)))
-        first = (first - timedelta(days=1)).replace(day=1)
-    return ranges

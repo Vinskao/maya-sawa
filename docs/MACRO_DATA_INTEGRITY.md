@@ -21,7 +21,7 @@ ty-backend 每週掃描 `/maya-sawa/market/dashboard/macro`，檢查每條序列
 | 來源限制 | `UMICH_CPI_EXPECTED_1Y` | 密西根大學的表格檔只給近 13 個月 | 預期隨時間變長 |
 | 來源限制 | `TW_MARGIN_CALL_ACCOUNTS` | 證交所儀表板只回傳近 60 個交易日 | 預期隨時間變長 |
 | 來源限制 | `TPEx_GOLD_TWD` | 櫃買只公布最新一筆 | 預期隨時間變長 |
-| 刻意保留短 | `TX_CALENDAR_SPREAD`、`TX_ROLL_EXCESS_SPREAD` | 合理價差用今天的股本與指數除數，往回推太久會失真 | 維持 13 個月 |
+| 刻意保留短 | `TX_CALENDAR_SPREAD`、`TX_ROLL_EXCESS_SPREAD` | 合理價差用今天的股本與指數除數，往回推太久會失真 | 2026-12-25 起每天只加最新一個交易日，不回補 |
 | 刻意保留短 | `TW_MARKET_PE` | 要逐日用全部個股本益比計算，回補成本高 | 往後累積 |
 | 刻意保留短 | `VIX_FUT_FRONT` | 每天一個請求，只抓 45 天 | 往後累積 |
 | 本質如此 | `TIER_TW_GDP_FORECAST`、`TIER_TW_CPI_FORECAST` | 預測只有今年與明年 | 永遠 2 點 |

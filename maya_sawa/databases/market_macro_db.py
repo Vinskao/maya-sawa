@@ -198,6 +198,19 @@ class MarketMacroDatabase:
                 MacroFetchRun.source == source, MacroFetchRun.detail == detail,
                 MacroFetchRun.status == "success", MacroFetchRun.started_at >= since).first() is not None
 
+    def failed_within(self, source: str, seconds: float) -> bool:
+        """True when the last finished call to this source failed less than seconds ago: a refused source rests, deploys included."""
+        if not self.sessions:
+            return False
+        with self.sessions() as session:
+            last = session.query(MacroFetchRun.status, MacroFetchRun.started_at).filter(
+                MacroFetchRun.source == source, MacroFetchRun.status.in_(["success", "error"])).order_by(
+                MacroFetchRun.started_at.desc()).first()
+        if last is None or last.status != "error":
+            return False
+        started = last.started_at if last.started_at.tzinfo else last.started_at.replace(tzinfo=timezone.utc)
+        return started >= datetime.now(timezone.utc) - timedelta(seconds=seconds)
+
     def finish_source_call(self, run_id: int, status: str, count: int = 0, detail: str = "", http_status: int | None = None) -> None:
         if not self.sessions:
             return
