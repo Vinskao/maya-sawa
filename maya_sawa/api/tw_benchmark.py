@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 from maya_sawa.databases.market_dashboard_db import market_dashboard_db
 from maya_sawa.services.benchmark_analysis import process_annual_filings
-from maya_sawa.tw_benchmark_filings import catalog_url, download, listing
+from maya_sawa.tw_benchmark_filings import CatalogRefused, catalog_url, download, listing
 from maya_sawa import overseas_benchmark_filings as overseas
 from maya_sawa.api.market_reports import _verify_agent
 from maya_sawa.benchmark_versions import VERSIONS, definition, members
@@ -91,6 +91,7 @@ def sync():
             active_companies = conn.execute(text(
                 "SELECT code FROM benchmark WHERE is_active=TRUE ORDER BY code"
             )).mappings().all()
+            refused = False
             for company_row in active_companies:
                 code = company_row["code"]
                 if overseas.is_overseas(code):
@@ -98,7 +99,7 @@ def sync():
                     continue
                 # Benchmarks set the guidance and cycle view, they are not holdings: only the newest
                 # shareholder annual report is kept. This year's is tried first, then last year's.
-                for fiscal_year in (year, year - 1):
+                for fiscal_year in () if refused else (year, year - 1):
                     try:
                         source, files = listing(code, fiscal_year, "F")
                         for filename in files:
@@ -120,6 +121,11 @@ def sync():
                             conn.commit()
                         if files:
                             break
+                    except CatalogRefused:
+                        conn.rollback()
+                        refused = True
+                        logger.warning("The exchange refused its filing catalog at %s; the rest waits for the next round", code)
+                        break
                     except Exception:
                         conn.rollback()
                         logger.exception("Benchmark filing sync failed: %s %s", code, fiscal_year)

@@ -15,7 +15,7 @@ from ..core.auth.github_actions import verify_workflow
 from ..core.auth.keycloak import require_manage_users_request
 from ..databases.run_film_db import RunFilmDatabase
 
-MAX_BYTES = 30 * 1024 * 1024
+MAX_BYTES = 60 * 1024 * 1024   # a film is about 25 to 40 MB
 ROUTES_URL = os.getenv("RUN_ROUTES_URL", "http://ty-multiverse-backend/tymb/health-data/routes")
 router = APIRouter(prefix="/run-film", tags=["site"])
 _known: tuple[float, set[str]] = (0.0, set())
@@ -88,7 +88,7 @@ async def put_film(run_id: str, lang: str, v: str, request: Request, _writer: No
     async for part in request.stream():
         data += part
         if len(data) > MAX_BYTES:
-            raise HTTPException(status_code=413, detail="Film must be 30 MB or smaller")
+            raise HTTPException(status_code=413, detail="Film must be 60 MB or smaller")
     if data[4:8] != b"ftyp":
         raise HTTPException(status_code=422, detail="Film must be an MP4")
     return {"updatedAt": await asyncio.to_thread(films().save, run_id, lang, v, bytes(data))}

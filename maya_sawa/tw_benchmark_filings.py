@@ -1,11 +1,33 @@
 """TWSE electronic filing catalog and bounded PDF retrieval."""
 
 import re
+import time
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
 HOST = "https://doc.twse.com.tw"
 LIMIT = 64 * 1024 * 1024
+PAUSE = 4   # seconds between two questions; asked every 0.3 seconds the exchange refuses everything (2026-12-26)
+
+
+class CatalogRefused(ValueError):
+    """The exchange answered with something other than its catalog: stop asking until the next round."""
+
+
+class Pace:
+    """Keeps at least `seconds` between two calls."""
+
+    def __init__(self, seconds, clock=time.monotonic, sleep=time.sleep):
+        self.seconds, self.clock, self.sleep = seconds, clock, sleep
+        self.last = None
+
+    def wait(self):
+        if self.last is not None and (left := self.seconds - (self.clock() - self.last)) > 0:
+            self.sleep(left)
+        self.last = self.clock()
+
+
+_pace = Pace(PAUSE)
 
 
 def catalog_url(code, fiscal_year, kind):
@@ -35,6 +57,7 @@ def pdf_path(html):
 
 
 def read(url, limit):
+    _pace.wait()
     with urlopen(url, timeout=30) as response:
         data = response.read(limit + 1)
     if len(data) > limit:
@@ -46,7 +69,7 @@ def listing(code, fiscal_year, kind):
     source = catalog_url(code, fiscal_year, kind)
     html = read(source, 512 * 1024).decode("cp950", errors="replace")
     if "function readfile2" not in html:
-        raise ValueError("Unexpected TWSE filing catalog response")
+        raise CatalogRefused("Unexpected TWSE filing catalog response")
     return source, listed_files(html, code, fiscal_year, kind)
 
 

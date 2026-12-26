@@ -63,6 +63,11 @@ def test_a_hidden_run_hides_its_film_and_an_unknown_state_shows_nothing(app, mon
     assert client.get(URL).status_code == 503
 
 
+def test_a_film_of_the_usual_size_fits():
+    # The cloud job's film of 2026-12-22 was 37.4 MB and was refused every night by the old limit of 30 MB.
+    assert run_film.MAX_BYTES >= 45 * 1024 * 1024
+
+
 def test_refuses_other_files_sizes_and_names(app, monkeypatch):
     client = TestClient(app)
     assert client.put(URL, content=b"<svg onload=x>").status_code == 422

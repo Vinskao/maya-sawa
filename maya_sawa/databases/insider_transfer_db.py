@@ -128,3 +128,11 @@ class InsiderTransferDatabase:
             for row in rows:
                 latest[row.market] = max(latest.get(row.market, ""), row.month)
             return [{field: getattr(row, field) for field in CHANGE_FIELDS} for row in rows if row.month == latest[row.market]]
+
+
+def _default_db():
+    from .market_dashboard_db import market_dashboard_db
+    return InsiderTransferDatabase(market_dashboard_db.engine)
+
+
+insider_transfer_db = _default_db()
