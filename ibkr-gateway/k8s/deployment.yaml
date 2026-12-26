@@ -19,10 +19,10 @@ spec:
         app.kubernetes.io/name: ibkr-gw
     spec:
       imagePullSecrets:
-      - name: dockerhub-credentials
+      - name: ghcr-credentials
       containers:
       - name: ibkr-gw
-        image: docker.io/papakao/ibkr-gateway@sha256:41b1b81984b1411762891e223457141b5fd63d3f6e9c694966ae33079d361293
+        image: ghcr.io/vinskao/ibkr-gateway@sha256:41b1b81984b1411762891e223457141b5fd63d3f6e9c694966ae33079d361293
         imagePullPolicy: Always
         ports:
         - containerPort: 5000

@@ -112,7 +112,7 @@ pipeline {
     environment {
         DOCKER_IMAGE = 'docker.io/papakao/maya-sawa'
         DOCKER_TAG = "${BUILD_NUMBER}"
-        IBKR_GATEWAY_IMAGE = 'papakao/ibkr-gateway'
+        IBKR_GATEWAY_IMAGE = 'ghcr.io/vinskao/ibkr-gateway'
         MACRO_ENABLED = "${params.ENABLE_MACRO_COLLECTION}"
     }
     stages {
@@ -188,11 +188,11 @@ pipeline {
             steps {
                 container('docker') {
                     script {
-                        withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')]) {
+                        withCredentials([usernamePassword(credentialsId: 'ghcr-credentials', usernameVariable: 'GHCR_USERNAME', passwordVariable: 'GHCR_TOKEN')]) {
                             sh '''
                                 set -e
                                 cd "${WORKSPACE}"
-                                echo "${DOCKER_PASSWORD}" | docker login -u "${DOCKER_USERNAME}" --password-stdin
+                                echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USERNAME}" --password-stdin
                                 # Build context is the ibkr-gateway/ subdir (vendored CPAPI runtime).
                                 docker build \
                                     -t ${IBKR_GATEWAY_IMAGE}:latest \

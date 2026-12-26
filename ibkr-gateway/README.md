@@ -16,7 +16,7 @@ localhost can reach it; without that the gateway returns 403.
 ## Build & deploy
 This lives **inside the maya-sawa repo** (`maya-sawa/ibkr-gateway/`) and shares
 maya-sawa's Jenkins pipeline — the `Build & Push IBKR Gateway` stage builds this
-dir's image (`papakao/ibkr-gateway:latest`, build context `ibkr-gateway/`). The
+dir's image (`ghcr.io/vinskao/ibkr-gateway:latest`, build context `ibkr-gateway/`). The
 Deploy stage applies and restarts `ibkr-gateway/k8s/deployment.yaml` **only when
 `DEPLOY_IBKR_GATEWAY=true`**, because a restart drops the authenticated session.
 A normal maya-sawa release leaves the gateway and its login alone. The maya-sawa `.dockerignore` excludes `ibkr-gateway/` so the
@@ -25,8 +25,8 @@ A normal maya-sawa release leaves the gateway and its login alone. The maya-sawa
 Manual fallback (run from the `maya-sawa/` repo root):
 
 ```bash
-docker build -t papakao/ibkr-gateway:latest ibkr-gateway
-docker push papakao/ibkr-gateway:latest
+docker build -t ghcr.io/vinskao/ibkr-gateway:latest ibkr-gateway
+docker push ghcr.io/vinskao/ibkr-gateway:latest
 kubectl apply -f ibkr-gateway/k8s/deployment.yaml
 kubectl rollout restart deployment/ibkr-gw -n default
 ```

@@ -17,7 +17,7 @@ def test_the_build_never_writes_a_settings_file():
     build = _before_the_push()
     assert 'env.properties' not in build
     used = set(re.findall(r"credentialsId: '([A-Za-z_-]+)'", build))
-    assert used <= {'GITHUB_TOKEN', 'dockerhub-credentials'}, used
+    assert used <= {'GITHUB_TOKEN', 'dockerhub-credentials', 'ghcr-credentials'}, used  # registry sign-ins only
 
 
 def test_a_local_settings_file_stays_out_of_the_image_but_the_config_data_goes_in():
