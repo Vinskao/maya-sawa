@@ -47,7 +47,10 @@ spec:
               key: BLOG_ENABLED
               optional: true
         - name: OPENAI_API_KEY
-          value: "${OPENAI_API_KEY}"
+          valueFrom:
+            secretKeyRef:
+              name: openai-credentials
+              key: OPENAI_API_KEY
         - name: OPENAI_ORGANIZATION
           value: "${OPENAI_ORGANIZATION}"
         # Azure Speech credential is injected by the Jenkins credential-to-Kubernetes secret stage.
@@ -105,7 +108,10 @@ spec:
         - name: DB_USERNAME
           value: "${DB_USERNAME}"
         - name: DB_PASSWORD
-          value: "${DB_PASSWORD}"
+          valueFrom:
+            secretKeyRef:
+              name: postgres
+              key: postgres-password
         - name: DB_SSLMODE
           value: "disable"
         # === Paprika / Git Commit Knowledge Database Configuration ===
@@ -120,7 +126,10 @@ spec:
         - name: PAPRIKA_DB_USERNAME
           value: "${DB_USERNAME}"
         - name: PAPRIKA_DB_PASSWORD
-          value: "${DB_PASSWORD}"
+          valueFrom:
+            secretKeyRef:
+              name: postgres
+              key: postgres-password
         - name: PAPRIKA_DB_SSLMODE
           value: "disable"
         # === Keycloak Resource Server Configuration ===
@@ -168,7 +177,10 @@ spec:
         - name: PEOPLE_DB_USERNAME
           value: "${PEOPLE_DB_USERNAME}"
         - name: PEOPLE_DB_PASSWORD
-          value: "${PEOPLE_DB_PASSWORD}"
+          valueFrom:
+            secretKeyRef:
+              name: postgres
+              key: postgres-password
         - name: PEOPLE_DB_SSLMODE
           value: "disable"
         - name: REDIS_HOST
@@ -176,12 +188,19 @@ spec:
         - name: REDIS_CUSTOM_PORT
           value: "${REDIS_CUSTOM_PORT}"
         - name: REDIS_PASSWORD
-          value: "${REDIS_PASSWORD}"
+          valueFrom:
+            secretKeyRef:
+              name: redis-secret
+              key: redis-password
         - name: REDIS_QUEUE_MAYA
           value: "${REDIS_QUEUE_MAYA}"
         # === Voyeur Configuration (MONGODB_URI includes auth credentials) ===
         - name: MONGODB_URI
-          value: "${MONGODB_URI}"
+          valueFrom:
+            secretKeyRef:
+              name: voyeur-secrets
+              key: MONGODB_URI
+              optional: true
         - name: MONGODB_DB
           value: "voyeur"
         - name: MONGODB_COLLECTION
@@ -201,7 +220,10 @@ spec:
         - name: PUBLIC_TYMB_URL
           value: "http://ty-multiverse-backend/tymb"
         - name: AI_USAGE_INGEST_TOKEN
-          value: "${AI_USAGE_INGEST_TOKEN}"
+          valueFrom:
+            secretKeyRef:
+              name: ai-usage-ingest
+              key: AI_USAGE_INGEST_TOKEN
         # Fire tokens for the analysis routines (services/market_automation.py); absent until set in Jenkins.
         - name: MARKET_ROUTINE_TAIWAN_TOKEN
           valueFrom:

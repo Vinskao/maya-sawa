@@ -22,7 +22,7 @@ def test_secrets_are_flagged_but_placeholders_are_not():
     assert 'secret:github-token' in findings('push with ghp_' + 'a' * 36)
     assert 'secret:jwt' in findings('Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N')
     assert 'secret:private-key' in findings('-----BEGIN OPENSSH PRIVATE KEY-----')
-    assert 'secret:assignment' in findings('RABBITMQ_PASSWORD=admin123')
+    assert 'secret:assignment' in findings('RABBITMQ_PASSWORD=made-up-value-1')
     assert findings('RABBITMQ_PASSWORD=<from-secret>') == []
     assert findings('password: ${DB_PASSWORD}') == []
     assert 'secret:telegram-bot' in findings('123456789:AAH' + 'x' * 32)

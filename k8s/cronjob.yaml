@@ -18,6 +18,8 @@ spec:
       template:
         spec:
           serviceAccountName: jenkins-admin
+          imagePullSecrets:
+          - name: dockerhub-credentials
           containers:
           - name: sync-articles
             image: docker.io/papakao/maya-sawa:latest
@@ -45,7 +47,10 @@ spec:
                   sys.exit(exit_code)
             env:
             - name: OPENAI_API_KEY
-              value: "${OPENAI_API_KEY}"
+              valueFrom:
+                secretKeyRef:
+                  name: openai-credentials
+                  key: OPENAI_API_KEY
             - name: OPENAI_ORGANIZATION
               value: "${OPENAI_ORGANIZATION}"
             - name: OPENAI_API_BASE
@@ -59,7 +64,10 @@ spec:
             - name: DB_USERNAME
               value: "${DB_USERNAME}"
             - name: DB_PASSWORD
-              value: "${DB_PASSWORD}"
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: postgres-password
             - name: DB_SSLMODE
               value: "require"
             - name: REDIS_HOST
@@ -67,7 +75,10 @@ spec:
             - name: REDIS_CUSTOM_PORT
               value: "${REDIS_CUSTOM_PORT}"
             - name: REDIS_PASSWORD
-              value: "${REDIS_PASSWORD}"
+              valueFrom:
+                secretKeyRef:
+                  name: redis-secret
+                  key: redis-password
             - name: REDIS_QUEUE_MAYA
               value: "${REDIS_QUEUE_MAYA}"
             - name: PUBLIC_API_BASE_URL

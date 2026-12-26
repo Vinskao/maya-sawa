@@ -1,6 +1,8 @@
 # Python
 .env*
 **/.env*
+# Settings reach the pod from Kubernetes only; never bake them into the image.
+**/*.properties
 __pycache__/
 *.py[cod]
 *$py.class

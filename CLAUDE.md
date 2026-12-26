@@ -113,7 +113,7 @@ poetry run maya --port 8001
 redis-cli ping
 
 # 或
-poetry run python -c "import redis; r=redis.Redis(host='127.0.0.1',port=6379,password='RedisPassword123'); print(r.ping())"
+poetry run python -c "import redis; r=redis.Redis(host='127.0.0.1',port=6379); print(r.ping())"
 ```
 
 ### Shioaji 模組找不到
@@ -138,7 +138,7 @@ print('登入成功', api.usage())
 # 檢查 Redis cache 內容
 poetry run python -c "
 import redis
-r = redis.Redis(host='127.0.0.1', port=6379, password='RedisPassword123', decode_responses=True)
+r = redis.Redis(host='127.0.0.1', port=6379, decode_responses=True)
 print(r.keys('maya-sawa:market:*'))
 "
 ```

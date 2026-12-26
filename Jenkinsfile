@@ -138,94 +138,6 @@ pipeline {
                                 exit 1
                             fi
                         '''
-                        withCredentials([
-                            string(credentialsId: 'OPENAI_API_KEY', variable: 'OPENAI_API_KEY'),
-                            string(credentialsId: 'OPENAI_ORGANIZATION', variable: 'OPENAI_ORGANIZATION'),
-                            string(credentialsId: 'DB_HOST', variable: 'DB_HOST'),
-                            string(credentialsId: 'DB_PORT', variable: 'DB_PORT'),
-                            string(credentialsId: 'DB_DATABASE', variable: 'DB_DATABASE'),
-                            string(credentialsId: 'DB_USERNAME', variable: 'DB_USERNAME'),
-                            string(credentialsId: 'DB_PASSWORD', variable: 'DB_PASSWORD'),
-                            string(credentialsId: 'PEOPLE_DB_HOST', variable: 'PEOPLE_DB_HOST'),
-                            string(credentialsId: 'PEOPLE_DB_PORT', variable: 'PEOPLE_DB_PORT'),
-                            string(credentialsId: 'PEOPLE_DB_DATABASE', variable: 'PEOPLE_DB_DATABASE'),
-                            string(credentialsId: 'PEOPLE_DB_USERNAME', variable: 'PEOPLE_DB_USERNAME'),
-                            string(credentialsId: 'PEOPLE_DB_PASSWORD', variable: 'PEOPLE_DB_PASSWORD'),
-                            string(credentialsId: 'REDIS_HOST', variable: 'REDIS_HOST'),
-                            string(credentialsId: 'REDIS_CUSTOM_PORT', variable: 'REDIS_CUSTOM_PORT'),
-                            string(credentialsId: 'REDIS_PASSWORD', variable: 'REDIS_PASSWORD'),
-                            string(credentialsId: 'REDIS_QUEUE_MAYA', variable: 'REDIS_QUEUE_MAYA'),
-                            string(credentialsId: 'PUBLIC_API_BASE_URL', variable: 'PUBLIC_API_BASE_URL'),
-                            string(credentialsId: 'PUBLIC_TYMB_URL', variable: 'PUBLIC_TYMB_URL'),
-                            string(credentialsId: 'AI_USAGE_INGEST_TOKEN', variable: 'AI_USAGE_INGEST_TOKEN'),
-                            string(credentialsId: 'MONGODB_URI', variable: 'MONGODB_URI'),
-                            string(credentialsId: 'KEYCLOAK_AUTH_SERVER_URL', variable: 'KEYCLOAK_AUTH_SERVER_URL'),
-                            string(credentialsId: 'PUBLIC_REALM', variable: 'PUBLIC_REALM'),
-                            string(credentialsId: 'SHIOAJI_API_KEY', variable: 'SHIOAJI_API_KEY'),
-                            string(credentialsId: 'SHIOAJI_SECRET_KEY', variable: 'SHIOAJI_SECRET_KEY')
-                        ]) {
-                            sh '''
-                                # 創建配置目錄
-                                mkdir -p config
-                                
-                                cat > config/env.properties <<EOL
-                                # OpenAI Configuration
-                                OPENAI_API_KEY=${OPENAI_API_KEY}
-                                OPENAI_ORGANIZATION=${OPENAI_ORGANIZATION}
-                                OPENAI_API_BASE=https://api.openai.com/v1
-                                
-                                # Main Database Configuration (articles table)
-                                DB_HOST=${DB_HOST}
-                                DB_PORT=${DB_PORT}
-                                DB_DATABASE=${DB_DATABASE}
-                                DB_USERNAME=${DB_USERNAME}
-                                DB_PASSWORD=${DB_PASSWORD}
-                                DB_SSLMODE=require
-                                
-                                # People Database Configuration (people/weapon tables)
-                                PEOPLE_DB_HOST=${PEOPLE_DB_HOST}
-                                PEOPLE_DB_PORT=${PEOPLE_DB_PORT}
-                                PEOPLE_DB_DATABASE=${PEOPLE_DB_DATABASE}
-                                PEOPLE_DB_USERNAME=${PEOPLE_DB_USERNAME}
-                                PEOPLE_DB_PASSWORD=${PEOPLE_DB_PASSWORD}
-                                PEOPLE_DB_SSLMODE=require
-                                
-                                # Redis Configuration
-                                REDIS_HOST=${REDIS_HOST}
-                                REDIS_CUSTOM_PORT=${REDIS_CUSTOM_PORT}
-                                REDIS_PASSWORD=${REDIS_PASSWORD}
-                                REDIS_QUEUE_MAYA=${REDIS_QUEUE_MAYA}
-                                
-                                # API Configuration
-                                PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
-                                PUBLIC_TYMB_URL=${PUBLIC_TYMB_URL}
-                                AI_USAGE_INGEST_TOKEN=${AI_USAGE_INGEST_TOKEN}
-                                KEYCLOAK_AUTH_SERVER_URL=${KEYCLOAK_AUTH_SERVER_URL}
-                                PUBLIC_REALM=${PUBLIC_REALM}
-                                SHIOAJI_API_KEY=${SHIOAJI_API_KEY}
-                                SHIOAJI_SECRET_KEY=${SHIOAJI_SECRET_KEY}
-                                SHIOAJI_SIMULATION=false
-                                SHIOAJI_PORTFOLIO_ENABLED=true
-                                SHIOAJI_QUOTE_CACHE_SECONDS=60
-                                SHIOAJI_PORTFOLIO_CACHE_SECONDS=3600
-                                
-                                # Voyeur Configuration (MONGODB_URI includes auth credentials)
-                                MONGODB_URI=${MONGODB_URI}
-                                MONGODB_DB=voyeur
-                                MONGODB_COLLECTION=metrics
-                                REDIS_QUEUE_VOYEUR=voyeur_queue
-                                WEBSOCKET_HOST=tymultiverse.cc
-                                WEBSOCKET_PORT=443
-                                WEBSOCKET_PATH=/tymb/metrics
-                                
-                                # Feature Flags
-                                ENABLE_PEOPLE_WEAPONS_SYNC=true
-                                ENABLE_AUTO_SYNC_ON_STARTUP=true
-                                ENABLE_PEOPLE_WEAPONS_PERIODIC_SYNC=true
-                                ENABLE_PERIODIC_SYNC=true
-                                EOL
-                            '''
-                        }
                     }
                 }
             }
@@ -327,6 +239,22 @@ pipeline {
                               --dry-run=client -o yaml | kubectl apply -f -
                         '''
                     }
+                    }
+                }
+            }
+        }
+
+        stage('Configure OpenAI Key') {
+            // The image never carries a credential (tests/security/test_image_has_no_secrets.py); the pod reads this secret.
+            steps {
+                container('kubectl') {
+                    withCredentials([string(credentialsId: 'OPENAI_API_KEY', variable: 'OPENAI_API_KEY')]) {
+                        sh '''
+                            set +x
+                            set -e
+                            printf 'OPENAI_API_KEY=%s\\n' "$OPENAI_API_KEY" | kubectl create secret generic openai-credentials \
+                              --from-env-file=/dev/stdin -n default --dry-run=client -o yaml | kubectl apply -f -
+                        '''
                     }
                 }
             }
@@ -513,26 +441,20 @@ TELEGRAM_CHAT_ID=%s
             steps {
                 container('kubectl') {
                     withCredentials([
-                        string(credentialsId: 'OPENAI_API_KEY', variable: 'OPENAI_API_KEY'),
                         string(credentialsId: 'OPENAI_ORGANIZATION', variable: 'OPENAI_ORGANIZATION'),
                         string(credentialsId: 'DB_HOST', variable: 'DB_HOST'),
                         string(credentialsId: 'DB_PORT', variable: 'DB_PORT'),
                         string(credentialsId: 'DB_DATABASE', variable: 'DB_DATABASE'),
                         string(credentialsId: 'DB_USERNAME', variable: 'DB_USERNAME'),
-                        string(credentialsId: 'DB_PASSWORD', variable: 'DB_PASSWORD'),
                         string(credentialsId: 'PEOPLE_DB_HOST', variable: 'PEOPLE_DB_HOST'),
                         string(credentialsId: 'PEOPLE_DB_PORT', variable: 'PEOPLE_DB_PORT'),
                         string(credentialsId: 'PEOPLE_DB_DATABASE', variable: 'PEOPLE_DB_DATABASE'),
                         string(credentialsId: 'PEOPLE_DB_USERNAME', variable: 'PEOPLE_DB_USERNAME'),
-                        string(credentialsId: 'PEOPLE_DB_PASSWORD', variable: 'PEOPLE_DB_PASSWORD'),
                         string(credentialsId: 'REDIS_HOST', variable: 'REDIS_HOST'),
                         string(credentialsId: 'REDIS_CUSTOM_PORT', variable: 'REDIS_CUSTOM_PORT'),
-                        string(credentialsId: 'REDIS_PASSWORD', variable: 'REDIS_PASSWORD'),
                         string(credentialsId: 'REDIS_QUEUE_MAYA', variable: 'REDIS_QUEUE_MAYA'),
                         string(credentialsId: 'PUBLIC_API_BASE_URL', variable: 'PUBLIC_API_BASE_URL'),
                         string(credentialsId: 'PUBLIC_TYMB_URL', variable: 'PUBLIC_TYMB_URL'),
-                        string(credentialsId: 'AI_USAGE_INGEST_TOKEN', variable: 'AI_USAGE_INGEST_TOKEN'),
-                        string(credentialsId: 'MONGODB_URI', variable: 'MONGODB_URI'),
                         string(credentialsId: 'KEYCLOAK_AUTH_SERVER_URL', variable: 'KEYCLOAK_AUTH_SERVER_URL'),
                         string(credentialsId: 'PUBLIC_REALM', variable: 'PUBLIC_REALM'),
                         string(credentialsId: 'SHIOAJI_API_KEY', variable: 'SHIOAJI_API_KEY'),
