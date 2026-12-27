@@ -76,7 +76,7 @@ def presenter_style(day: date):
 
 
 def presenter_for_voice(voice: str | None):
-    return next((presenter for presenter in PRESENTERS.values() if voice and presenter.get('voice') == voice), PRESENTERS['chin'])
+    return next((presenter for presenter in PRESENTERS.values() if voice and voice in (presenter.get('voice'), *presenter.get('formerVoices', []))), PRESENTERS['chin'])
 
 
 def public_presenter_settings():

@@ -309,3 +309,10 @@ def test_each_clip_plays_forward_then_backward_like_the_learn_page(tmp_path):
     assert turn > start + 60
     assert after_end > turn - 30            # right after the end it is still bright: no jump back to the dark first frame
     assert back < turn - 40                 # and then it darkens smoothly as the clip runs backward
+
+
+def test_maya_is_known_by_the_new_voice_and_the_former_one():
+    from maya_sawa.services.market_presenters import presenter_for_voice
+    for voice in ("zh-CN-XiaomoNeural", "zh-CN-XiaoxiaoNeural"):  # changed 2026-12-27; episodes already recorded are kept
+        assert yd.presenter_for_voice(voice) == "maya" == presenter_for_voice(voice)["id"]
+        assert yd.clip_name(voice, 0) == yd.clip_name("zh-CN-XiaomoNeural", 0)

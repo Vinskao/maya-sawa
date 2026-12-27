@@ -264,7 +264,7 @@ flowchart TD
 
 | 研究員 | 領域 | 中文聲音 |
 |---|---|---|
-| Maya | 由上而下：大盤、期貨、槓桿、情緒、部位與風險（交易員與基金經理人） | `zh-CN-XiaoxiaoNeural` |
+| Maya | 由上而下：大盤、期貨、槓桿、情緒、部位與風險（交易員與基金經理人） | `zh-CN-XiaomoNeural`，嚴肅、低一成、慢 8%（2026-12-27 使用者試聽後選定） |
 | 陳子晴 | 總經：利率、通膨、就業、央行、流動性、信用、匯率 | `zh-CN-Xiaoqi:DragonHDFlashLatestNeural` |
 | Uiobbeci | 產業與公司：資本支出、供應鏈、營收、毛利、存貨、法說 | `zh-CN-XiaoyiNeural` |
 
@@ -294,4 +294,6 @@ flowchart TD
 - 先寫測試：`tests/test_daily_maya_cast.py`（分派、人數、每個字都要唸到、真的用 ffmpeg 檢查第幾秒換人）。
 - 清稿 `prepare_spoken_transcript` 會合併段落，所以一定先分段再清稿。
 - 改分派用詞後，拿 `/market/daily-maya` 最近十幾篇真稿看每段分給誰，再決定要不要留。
-- 換聲音只改 json 的 `voice`；前端 `presenterSchedule.ts` 的聲音對照要同一次改。
+- 換聲音：改 json 的 `voice`，舊的移到 `formerVoices`（舊集數才認得是誰），固定的語氣、音高、語速寫在 `delivery`；前端 `presenterSchedule.ts` 的 `MAYA_VOICES` 同一次改。
+- 有 `delivery` 的人不受大盤漲跌語氣影響：Maya 冷靜嚴肅，大漲大跌都一樣。
+- 先錄 3 秒試聽給使用者選，選定才換；台灣口音只有 `zh-TW-HsiaoChenNeural`、`zh-TW-HsiaoYuNeural` 和曉臻新版，都沒有「嚴肅」這類語氣。

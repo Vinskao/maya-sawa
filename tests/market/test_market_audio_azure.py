@@ -133,3 +133,28 @@ def test_pinned_pronunciation_goes_into_chinese_ssml_only(monkeypatch):
     AzureSpeechRestProvider().synthesize('營收成長')
     AzureSpeechRestProvider().synthesize('成長', voice='ja-JP-NanamiNeural')
     assert 'ph="zhang 3"' in bodies[0] and 'phoneme' not in bodies[1]
+
+
+@pytest.mark.parametrize('style', [None, 'cheerful', 'angry'])
+def test_maya_always_sounds_cold_and_low(monkeypatch, style):
+    """2026-12-27: chosen by the user from recorded samples (F). A good or bad day on the market does not change it."""
+    from maya_sawa.services.market_presenters import PRESENTERS
+    monkeypatch.setenv('MARKET_AUDIO_AZURE_ENABLED', 'true')
+    monkeypatch.setenv('AZURE_SPEECH_KEY', 'fake-key')
+    monkeypatch.setenv('MARKET_AUDIO_SPEECH_REGION', 'eastus')
+    captured = []
+
+    def fake_urlopen(request, timeout):
+        captured.append(request.data.decode())
+        class Response:
+            headers = {'Content-Type': 'audio/mpeg'}
+            def read(self): return b'mp3-data'
+            def __enter__(self): return self
+            def __exit__(self, *args): return None
+        return Response()
+
+    monkeypatch.setattr('maya_sawa.services.azure_speech_rest.urllib.request.urlopen', fake_urlopen)
+    voice = PRESENTERS['maya']['voice']
+    assert AzureSpeechRestProvider().synthesize('A & B', voice=voice, style=style)[2] == voice == 'zh-CN-XiaomoNeural'
+    assert ('<voice name="zh-CN-XiaomoNeural"><mstts:express-as style="serious"><prosody pitch="-10%" rate="-8%">A &amp; B</prosody>'
+            '</mstts:express-as></voice>') in captured[0]

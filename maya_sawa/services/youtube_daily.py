@@ -70,8 +70,8 @@ def clip_order(sequence_index: int) -> int:
 
 
 DUO_VOICES = ("duo:maya+uiobbeci", "test:duo", "duo:uiobbeci:maya-pending")
-MAYA_VOICE = PRESENTERS["maya"]["voice"]  # her Chinese voice since 2026-12-24
-MAYA_TEST_VOICES = ("maya", "test:maya")  # Maya has no Chinese voice now; kept for her numbered clips
+MAYA_VOICES = (PRESENTERS["maya"]["voice"], *PRESENTERS["maya"].get("formerVoices", []))  # Chinese; older episodes keep the voice they have
+MAYA_TEST_VOICES = ("maya", "test:maya")  # kept for the numbered clips
 UIOBBECI_VOICES = ("zh-CN-XiaoyiNeural", "zh-CN-Xiaoxiao2:DragonHDFlashLatestNeural", "test:uiobbeci")
 
 
@@ -81,7 +81,7 @@ def presenter_for_voice(voice: str) -> str:
         return "trio"
     if voice.startswith("cast:"):
         return "cast"  # two researchers, each reading her own field (since 2026-12-24)
-    if voice == MAYA_VOICE:
+    if voice in MAYA_VOICES:
         return "maya"
     if voice in DUO_VOICES:
         return "duo"
@@ -109,7 +109,7 @@ def clip_name(voice: str, sequence_index: int) -> str:
         return "reporterUiobbeci.mp4"
     if presenter == "chin":
         return "reporter陳子晴.mp4"  # reporter{name}, as uploaded with push-people
-    if voice == MAYA_VOICE:
+    if voice in MAYA_VOICES:
         clips = clip_set(["maya"])["maya"]
         return clips[sequence_index % len(clips)]
     number = clip_order(sequence_index) + 1

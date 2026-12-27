@@ -15,6 +15,8 @@ from .market_presenters import PRESENTERS
 VOICE = PRESENTERS['chin']['voice']
 STYLES = {'angry', 'cheerful'}  # Azure speaking styles used for the narration tone (services/voice_tone.py)
 STYLE_DEGREE = '1.5'
+# How a researcher always sounds, whatever the market did (config/market-presenters.json, `delivery`): Maya is cold and low.
+DELIVERY = {presenter['voice']: presenter['delivery'] for presenter in PRESENTERS.values() if presenter.get('delivery')}
 SUPPORTED_REGIONS = {'eastus', 'westeurope', 'southeastasia', 'chinanorth3'}
 OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3'
 
@@ -105,13 +107,20 @@ class AzureSpeechRestProvider:
         chunks = split_speech_text(text, self.chunk_limit)
         locale = 'ja-JP' if voice.startswith('ja-JP-') else 'zh-CN'
         speak = (lambda chunk: escape(chunk, quote=False)) if locale == 'ja-JP' else (lambda chunk: pin_pronunciation(escape(chunk, quote=False)))
+        own = DELIVERY.get(voice)
         audio_parts = []
         for chunk in chunks:
             if self.last_request_at is not None and self.min_request_interval > 0:
                 wait = self.min_request_interval - (self.monotonic() - self.last_request_at)
                 if wait > 0:
                     self.sleep(wait)
-            if style:  # the style tag needs the mstts namespace; the plain SSML below stays exactly as it was
+            if own:
+                ssml = (
+                    f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="{locale}">'
+                    f'<voice name="{escape(voice, quote=True)}"><mstts:express-as style="{own["style"]}">'
+                    f'<prosody pitch="{own["pitch"]}" rate="{own["rate"]}">{speak(chunk)}</prosody></mstts:express-as></voice></speak>'
+                )
+            elif style:  # the style tag needs the mstts namespace; the plain SSML below stays exactly as it was
                 ssml = (
                     f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="{locale}">'
                     f'<voice name="{escape(voice, quote=True)}"><mstts:express-as style="{style}" styledegree="{STYLE_DEGREE}">'
