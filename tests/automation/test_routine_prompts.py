@@ -384,3 +384,13 @@ def test_each_market_analysis_is_one_routine_that_never_hands_its_day_to_a_twin(
     outlook = us.split("## 1.5 ")[1].split("\n## ")[0]
     assert "未滿 3 天" in outlook
     assert "claim-proposals" not in us
+
+
+def test_the_daily_reading_checks_every_assistants_field():
+    # 2026-12-28: the four assistants were in the analysis routines but not in the daily reading
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    guide = (root / DAILY_GUIDE).read_text(encoding="utf-8")
+    for one in json.loads((root / "config/market-presenters.json").read_text(encoding="utf-8"))["assistants"]:
+        assert f"{one['name']} 查" in guide

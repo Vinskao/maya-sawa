@@ -51,7 +51,7 @@ flowchart LR
   A -->|不是| W[工作回答 get_work_answer<br/>七人的職務與文章]
 ```
 
-- 開發方法：改人或範圍時，同時改 JSON、三份排程指示的「研究助理」一行，以及前端 `src/storages/researchers.json` 的 `assistants`。頭像是 `public/assets/researcher-<id>.webp`，只裁頭部。
+- 開發方法：改人或範圍時，同時改 JSON、三份排程指示的「研究助理」一行、每日精讀規則 `routines/guides/daily-reading.md` 第 4 節，以及前端 `src/storages/researchers.json` 的 `assistants`。頭像是 `public/assets/researcher-<id>.webp`，只裁頭部。
 
 ## 經驗與技能發展
 
