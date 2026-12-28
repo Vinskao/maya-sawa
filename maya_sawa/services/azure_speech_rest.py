@@ -119,7 +119,8 @@ class AzureSpeechRestProvider:
                 if wait > 0:
                     self.sleep(wait)
             if own:
-                said = f'<prosody pitch="{own["pitch"]}" rate="{own["rate"]}">{speak(chunk)}</prosody>'
+                volume = f' volume="{own["volume"]}"' if own.get('volume') else ''
+                said = f'<prosody pitch="{own["pitch"]}" rate="{own["rate"]}"{volume}>{speak(chunk)}</prosody>'
                 if own.get('style'):  # not every voice has styles
                     said = f'<mstts:express-as style="{own["style"]}">{said}</mstts:express-as>'
                 ssml = (
