@@ -131,8 +131,12 @@ def with_introductions(turns: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 def clip_set(ids) -> dict[str, list[str]]:
-    """The videos for this combination: all three in frame, Maya and Uiobbeci in frame, otherwise whoever is speaking."""
+    """The videos for this combination: all three in frame, Maya and Uiobbeci in frame, otherwise whoever is speaking.
+
+    With an assistant, the picture cuts between the studio (the three at their desks) and the assistant outside."""
     people = set(ids)
+    if people - set(RESEARCHERS):
+        return {**CAST_CLIPS['solo'], **CAST_CLIPS['trio']}
     if people == set(RESEARCHERS):
         return CAST_CLIPS['trio']
     if people == {'maya', 'uiobbeci'}:

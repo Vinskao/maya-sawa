@@ -159,7 +159,7 @@ def test_assistants_introduce_themselves_and_use_their_own_clips():
     assert with_introductions([('maya', '開場。'), ('shuan', '通膨。'), ('chin', '統整。')])[1] == ('shuan', '我是美股總經研究助理Shuan。通膨。')
     assert presenter_id(['maya', 'shuan', 'chin']) == 'cast' and presenter_id(['chin', 'maya', 'uiobbeci']) == 'trio'
     clips = clip_set(['maya', 'doire', 'uiobbeci'])
-    assert clips['doire'] == ['reporterDoire.mp4'] and clips['maya'] == ['reporterMaya.mp4', 'reporterMaya2.mp4', 'reporterMaya3.mp4']
+    assert clips['doire'] == ['reporterDoire.mp4'] and clips['maya'] == ['reporterTrioMaya.mp4']  # studio, cut to the assistant outside
     assert parse_timeline('cast:maya@0.0,yui@7.5') == [('maya', 0.0), ('yui', 7.5)]
 
 
