@@ -317,6 +317,8 @@ flowchart LR
 - 英文名一律換成中文字才送去唸（`azure_speech_rest.SPOKEN_NAMES`），文字稿不變。
 - 潤稿用的個性：助理只用設定檔的版本，不讀人物表（表裡是私人的角色描寫）。
 - 畫面（2026-12-28 使用者決定）：棚內三位用同框影片（`reporterTrio…`），輪到助理就切到棚外的單人影片，說完切回棚內；沒有助理的舊集數照原本的組合。
+- 取景（2026-12-28 影片到齊）：助理的影片是直式全身（480×832），訪客只看第 116–416 列，也就是頭到腰，仍不超過上半部。YouTube 是 `youtube_daily.OUTSIDE_VIEW`，Learn 是 `learn.css` 的 `[data-outside]`，兩邊數字要一起改。頭要落在這個範圍內，新影片先對過再上傳。
+- Shuan、Doire 各有兩支（檔名加 `2`），登記在 `castClips.solo` 與前端 `trioPlayback.ts` 的 `SOLO`。
 - 影片：`reporter{名字}.mp4` 上傳後自動改用。還沒有影片時，輪到助理就顯示只有頭部的圖（前端 `public/assets/reporter-<id>.webp`），Learn 頁和 YouTube 一樣。
 - 邀請函仍只列三位講者，助理的段落算在所屬研究員名下。
 - 開發方法：先改 `market-presenters.json`，再改 `routines/guides/daily-reading.md` 第 4 節；測試在 `tests/test_daily_maya_cast.py`。前端名單在 `trioPlayback.ts`、`dailyReading.ts`、`researchers.json`。

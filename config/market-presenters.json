@@ -129,9 +129,9 @@
       "chin": ["reporter陳子晴.mp4"],
       "uiobbeci": ["reporterUiobbeci.mp4"],
       "kagura": ["reporterKagura.mp4"],
-      "shuan": ["reporterShuan.mp4"],
+      "shuan": ["reporterShuan.mp4", "reporterShuan2.mp4"],
       "yui": ["reporterYui.mp4"],
-      "doire": ["reporterDoire.mp4"]
+      "doire": ["reporterDoire.mp4", "reporterDoire2.mp4"]
     }
   },
   "weeklyPresenterIds": [

@@ -132,6 +132,11 @@ def probe_seconds(path: str, run=subprocess.run) -> float:
 # is exactly that frame: the clip fitted into a 16:9 box, then only its top half kept. Nothing is added around it.
 PUBLIC_VIEW = ("scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x111111,"
                "crop=1920:540:0:0")
+# The assistants' clips are tall and show the whole person (2026-12-28), so the top half alone leaves a tiny face. This keeps the
+# part from the head to the waist, still nothing below the top half, as learn.css does for [data-outside]. A 16:9 picture comes
+# out exactly as in PUBLIC_VIEW.
+OUTSIDE_VIEW = ("scale=1920:1498:force_original_aspect_ratio=decrease,pad=1920:1498:(ow-iw)/2:(oh-ih)/2:color=0x111111,"
+                "crop=1920:540:0:209")
 
 
 # 2026-11-17: the node has one vCPU. A veryfast encode ran past 30 minutes, starved /healthz and got maya-sawa killed, so ffmpeg runs
@@ -169,18 +174,18 @@ def pingpong_command(clip: str, out: str) -> list[str]:
             "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-r", "30", out]
 
 
-def framed_pingpong_command(clip: str, out: str) -> list[str]:
+def framed_pingpong_command(clip: str, out: str, view: str = PUBLIC_VIEW) -> list[str]:
     """pingpong_command already in the final 32:9 frame, so clips of different sizes can be joined without another encode."""
     command = pingpong_command(clip, out)
     graph = command.index("-filter_complex") + 1
-    command[graph] = command[graph].replace("concat=n=2:v=1:a=0[v]", f"concat=n=2:v=1:a=0,{PUBLIC_VIEW},setsar=1[v]")
+    command[graph] = command[graph].replace("concat=n=2:v=1:a=0[v]", f"concat=n=2:v=1:a=0,{view},setsar=1[v]")
     return command[:-1] + ["-g", "30", "-video_track_timescale", "15360", command[-1]]
 
 
-def framed_still_command(image: str, out: str) -> list[str]:
+def framed_still_command(image: str, out: str, view: str = PUBLIC_VIEW) -> list[str]:
     """A few seconds of a picture in the same frame and format as framed_pingpong_command, so it joins with the clips."""
     low_priority = ["nice", "-n", "19"] if shutil.which("nice") else []
-    return low_priority + ["ffmpeg", "-y", "-loop", "1", "-t", "4", "-i", image, "-vf", f"{PUBLIC_VIEW},setsar=1", "-an", "-c:v", "libx264",
+    return low_priority + ["ffmpeg", "-y", "-loop", "1", "-t", "4", "-i", image, "-vf", f"{view},setsar=1", "-an", "-c:v", "libx264",
             "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-r", "30", "-g", "30", "-video_track_timescale", "15360", out]
 
 
@@ -213,7 +218,7 @@ def build_turns(folder: str, audio: Path, out: Path, total: float, voice: str, f
     names = clip_set([who for who, _ in turns])
     clips = {}
     for who in dict.fromkeys(who for who, _ in turns):
-        clips[who] = []
+        clips[who], outside = [], bool(PRESENTERS[who].get("reportsTo"))
         for name in names[who]:
             stem, make = f"{who}{len(clips[who])}", framed_pingpong_command
             source, played = Path(folder, stem + ".mp4"), Path(folder, stem + "-framed.mp4")
@@ -221,12 +226,12 @@ def build_turns(folder: str, audio: Path, out: Path, total: float, voice: str, f
                 data = fetch(name)
             except Exception:
                 logger.warning("Presenter clip unavailable: %s", name)
-                if not PRESENTERS[who].get("reportsTo"):
+                if not outside:
                     return False
                 # An assistant without a clip yet (2026-12-28) is a picture while speaking; the others keep theirs.
                 data, source, make = fetch(ASSISTANT_STILL.format(who)), Path(folder, stem + ".webp"), framed_still_command
             source.write_bytes(data)
-            result = run(make(str(source), str(played)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
+            result = run(make(str(source), str(played), OUTSIDE_VIEW if outside else PUBLIC_VIEW), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
             seconds = probe_seconds(str(played), run) if result.returncode == 0 and played.exists() else 0
             if seconds <= 0:
                 raise RuntimeError(f"presenter clip {name} could not be played backward")

@@ -159,7 +159,7 @@ def test_assistants_introduce_themselves_and_use_their_own_clips():
     assert with_introductions([('maya', '開場。'), ('shuan', '通膨。'), ('chin', '統整。')])[1] == ('shuan', '我是美股總經研究助理Shuan。通膨。')
     assert presenter_id(['maya', 'shuan', 'chin']) == 'cast' and presenter_id(['chin', 'maya', 'uiobbeci']) == 'trio'
     clips = clip_set(['maya', 'doire', 'uiobbeci'])
-    assert clips['doire'] == ['reporterDoire.mp4'] and clips['maya'] == ['reporterTrioMaya.mp4']  # studio, cut to the assistant outside
+    assert clips['doire'] == ['reporterDoire.mp4', 'reporterDoire2.mp4'] and clips['maya'] == ['reporterTrioMaya.mp4']  # studio, cut to the assistant outside
     assert parse_timeline('cast:maya@0.0,yui@7.5') == [('maya', 0.0), ('yui', 7.5)]
 
 
@@ -181,7 +181,7 @@ def test_an_assistant_without_a_clip_is_a_picture_and_the_others_keep_their_clip
 
     def fetch(name):
         asked.append(name)
-        if name == 'reporterDoire.mp4':
+        if name.startswith('reporterDoire'):
             raise RuntimeError('404')
         return still if name.endswith('.webp') else clip
     (tmp_path / 'out.mp4').write_bytes(youtube_daily.build_mp4(sound, 'cast:maya@0.0,doire@3.0,uiobbeci@6.0', fetch=fetch))
@@ -190,3 +190,16 @@ def test_an_assistant_without_a_clip_is_a_picture_and_the_others_keep_their_clip
                             '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True).stdout
     assert pixel[0] > 150 and pixel[1] < 90  # the red picture while Doire speaks
     assert abs(youtube_daily.probe_seconds(str(tmp_path / 'out.mp4')) - 9) < 0.5
+
+
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='ffmpeg not installed')
+def test_a_tall_clip_is_shown_from_the_head_to_the_waist_and_never_below_the_top_half(tmp_path):
+    """480 x 832 like the real ones: green above the head, red from head to waist, blue from the middle down."""
+    clip, out = str(tmp_path / 'tall.mp4'), str(tmp_path / 'out.mp4')
+    bands = 'color=c=red:size=480x832:rate=16:duration=1,drawbox=y=0:h=112:c=green:t=fill,drawbox=y=420:h=412:c=blue:t=fill'
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', bands, '-pix_fmt', 'yuv420p', clip], check=True)
+    subprocess.run(youtube_daily.framed_pingpong_command(clip, out, youtube_daily.OUTSIDE_VIEW), check=True, capture_output=True)
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', out, '-frames:v', '1', '-vf', 'crop=2:540:960:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                         capture_output=True, check=True).stdout
+    column = [raw[row * 6:row * 6 + 3] for row in range(540)]
+    assert len(column) == 540 and all(red > 200 and green < 60 and blue < 60 for red, green, blue in column[4:536])
