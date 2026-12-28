@@ -241,7 +241,8 @@ def test_futures_contract_value_does_not_force_stock_multiplier_for_index_future
 
     value = ShioajiMarketService._futures_contract_value(position, contract=contract)
 
-    assert value == 43_900
+    # NT$200 a point, not the 2,000 shares of a stock future (and not 1, as this test said until 2026-12-28).
+    assert value == 8_780_000
 
 
 def test_futures_contract_value_does_not_use_prefix_without_contract_metadata():
@@ -436,15 +437,17 @@ def test_portfolio_includes_futures_summary_and_positions():
     assert payload["futuresPositions"][0]["contractSizeShares"] == 100
     assert payload["futuresPositions"][0]["valuationFormula"] == "2 * 21950 * 100"
     assert payload["positions"][1]["productType"] == "futures"
-    assert payload["totalPositionExposure"] == 4_491_000
+    # The future is sold: its value keeps its size, the exposure and the leverage are net of it.
+    assert payload["futuresPositions"][0]["underlyingCode"] == "2330"
+    assert payload["totalPositionExposure"] == -4_289_000
     assert payload["stockMarketValue"] == 101_000
-    assert payload["futuresContractExposure"] == 4_390_000
+    assert payload["futuresContractExposure"] == -4_390_000
     assert payload["futuresEquity"] == 250_000
     assert payload["cashBalance"] == 280_000
     assert payload["stockCashBalance"] == 100_000
     assert payload["futuresAvailableCash"] == 180_000
     assert payload["totalAssetsEstimated"] == 451_000
-    assert payload["leverageRatio"] == 10.1796
+    assert payload["leverageRatio"] == round((-4_390_000 + 101_000 + 100_000) / 451_000, 4)
 
 
 def test_portfolio_uses_contract_tree_metadata_for_non_qff_mini_future():

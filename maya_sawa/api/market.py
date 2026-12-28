@@ -57,7 +57,7 @@ from ..services.relative_strength import closes_from_history, event_tracking, re
 from ..databases.market_signal_events_db import market_signal_events_db
 from ..services import market_macro as market_macro_module
 from ..services.market_macro import market_macro_service, MACRO_ENABLED
-from ..services import market_automation, market_watch, schedule_log, telegram_notify
+from ..services import market_automation, market_watch, portfolio_beta, schedule_log, telegram_notify
 from ..services.routine_cost import estimate_cost
 from ..services.token_reporter import report_token_usage_async
 
@@ -1559,6 +1559,11 @@ async def _portfolio_with_ibkr() -> dict:
             merged = merge_cash_into_portfolio(merged, cash[0] if cash else None)
     except Exception:
         logger.exception("Skipping hand-entered accounts")
+
+    try:
+        await asyncio.to_thread(portfolio_beta.attach, merged)
+    except Exception:
+        logger.exception("Portfolio beta unavailable")
 
     try:
         await asyncio.to_thread(market_dashboard_db.record_portfolio, merged,

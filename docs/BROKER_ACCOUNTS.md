@@ -28,6 +28,8 @@ flowchart LR
 - 嘉信 `merge_schwab_into_portfolio()`：最新一筆 × USD/TWD（取 IBKR 匯率，沒有就用幣安的），放進 `regions.overseas`。超過 30 天沒更新就不加，免得忘了更新的數字一直算在裡面。
 - 場外現金 `merge_cash_into_portfolio()`：不在任何券商的錢（銀行、現金），新台幣，自己一區 `regions.cash`。金額不會自己變，所以沒有期限，要改就在 Palais 再輸入一次。
 
+淨曝險、槓桿與「避險後 Beta」見 `docs/PORTFOLIO_BETA.md`。
+
 ## 每日總值與報酬率（`services/account_series.py`）
 
 ```mermaid

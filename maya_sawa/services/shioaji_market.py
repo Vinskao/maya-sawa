@@ -145,6 +145,11 @@ def _stock_search_rank(row: dict[str, str], term: str) -> tuple:
             not name.startswith(term), len(name), code)
 
 
+# NT$ per index point (TAIFEX contract rules): TAIEX, mini and micro TAIEX; electronics and its mini; finance and its mini.
+# The broker's contract data says nothing usable here (multiplier is 0).
+INDEX_POINT_VALUES = {"TXF": 200, "MXF": 50, "TMF": 10, "EXF": 4000, "ZEF": 500, "FXF": 1000, "ZFF": 250}
+
+
 class ShioajiMarketService:
     def __init__(self) -> None:
         self._api: Any = None
@@ -745,22 +750,28 @@ class ShioajiMarketService:
                 contract_name=contract_name,
             )
             )
-            futures_position_payloads.append(
-                ShioajiMarketService._position_payload(
-                    position,
-                    "futures",
-                    market_value=contract_value,
-                    allocation_value=contract_value,
-                    last_price=last_price,
-                    name=contract_name,
-                    contract_size_shares=contract_size_shares,
-                    valuation_formula=valuation_formula,
-                )
+            payload = ShioajiMarketService._position_payload(
+                position,
+                "futures",
+                market_value=contract_value,
+                allocation_value=contract_value,
+                last_price=last_price,
+                name=contract_name,
+                contract_size_shares=contract_size_shares,
+                valuation_formula=valuation_formula,
             )
+            if point_value := INDEX_POINT_VALUES.get(code[:3].upper()):
+                payload["pointValue"] = point_value
+            elif contract_size_shares and getattr(contract, "underlying_code", None):
+                payload["underlyingCode"] = str(contract.underlying_code)
+            futures_position_payloads.append(payload)
 
         positions = stock_position_payloads + futures_position_payloads
         stock_market_value = sum(item["allocationValue"] for item in stock_position_payloads)
-        futures_contract_exposure = sum(item["allocationValue"] for item in futures_position_payloads)
+        # Net: a short takes exposure away. Added up without the sign, a hedge looked like more leverage (2026-12-28).
+        futures_contract_exposure = sum(
+            -item["allocationValue"] if item["signedQuantity"] < 0 else item["allocationValue"] for item in futures_position_payloads
+        )
         total_position_exposure = stock_market_value + futures_contract_exposure
         total_pnl = sum(item["pnl"] for item in positions)
         futures_equity = float(getattr(futures_margin, "equity", 0) or 0)
@@ -938,6 +949,8 @@ class ShioajiMarketService:
                 contract_shares,
                 f"{quantity} * {last_price:g} * {contract_shares}",
             )
+        if point_value := INDEX_POINT_VALUES.get(code[:3].upper()):
+            return float(point_value * quantity * last_price), None, f"{quantity} * {last_price:g} * {point_value}"
         fallback_value = float(abs(getattr(position, "last_price", 0) or 0) * quantity)
         return fallback_value, None, f"{quantity} * {last_price:g}"
 

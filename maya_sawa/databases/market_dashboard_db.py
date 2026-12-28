@@ -77,7 +77,10 @@ def public_selection_from_portfolio(portfolio: dict[str, Any], fixed_futures_cod
         rows.append({"code": code, "name": name, "productType": kind, "weight": weight, "market": position.get("market") or "TW"})
     if not rows:
         return None
-    rows.sort(key=lambda row: (-row["weight"], row["code"], row["productType"]))
+    # An index future is a hedge or a market bet, not a company held, so it never takes one of the visitors' first places.
+    from ..services.shioaji_market import INDEX_POINT_VALUES
+    rows.sort(key=lambda row: (row["productType"] == "futures" and row["code"][:3] in INDEX_POINT_VALUES,
+                               -row["weight"], row["code"], row["productType"]))
     return [{k: row[k] for k in ("code", "name", "productType", "market")} for row in rows]
 
 

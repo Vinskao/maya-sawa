@@ -37,7 +37,7 @@ def test_selection_uses_stock_market_value_and_absolute_futures_exposure_without
         ],
     }
     result = public_selection_from_portfolio(portfolio)
-    assert [item["code"] for item in result] == ["TXFJ6", "2330", "2317", "2308", "2454", "2881", "9999"]
+    assert [item["code"] for item in result] == ["2330", "2317", "2308", "2454", "2881", "9999", "TXFJ6"]  # an index future comes last
     # Labels only (no quantity, value or direction); market says which exchange the code belongs to.
     assert all(set(item) == {"code", "name", "productType", "market"} for item in result)
     assert {item["market"] for item in result} == {"TW"}

@@ -33,7 +33,8 @@ SUFFIXES = {"US": [""], "JP": [".T"], "KR": [".KS", ".KQ"], "HK": [".HK"], "TW":
             "FX": ["TWD=X"]}   # FX:USD is one dollar in TWD, for members' own assets
 # code in the macro series -> (market, Yahoo symbol, FRED series with the same index)
 INDICES = {"US_NASDAQ": ("US", "^IXIC", "NASDAQCOM"), "US_SOX": ("US", "^SOX", "NASDAQSOX"),
-           "US_SP500": ("US", "^GSPC", "SP500"), "JP_NIKKEI": ("JP", "^N225", "NIKKEI225")}
+           "US_SP500": ("US", "^GSPC", "SP500"), "JP_NIKKEI": ("JP", "^N225", "NIKKEI225"),
+           "TAIEX": ("TW", "^TWII", None)}   # no FRED series; FinMind knows it as TAIEX (portfolio_beta.py)
 LIVE_SECONDS, RETRY_SECONDS = 9 * 60, 6 * 3600   # held stocks and indices in session; a failed report stock
 SETTLE = timedelta(minutes=20)                   # the final print arrives a little after the close
 PAUSE_SECONDS = 1.5                              # between requests, to stay polite to a free source
@@ -124,7 +125,7 @@ def fetch(market: str, code: str, get=_get, today: date | None = None) -> tuple[
         except Exception as exc:
             error = exc
     try:
-        if index and os.getenv("FRED_API_KEY"):
+        if index and index[2] and os.getenv("FRED_API_KEY"):
             rows = get("https://api.stlouisfed.org/fred/series/observations", {"series_id": index[2], "file_type": "json",
                        "observation_start": since, "api_key": os.environ["FRED_API_KEY"].strip()})
             return "FRED", parse_fred(rows.get("observations") or [])
@@ -236,6 +237,12 @@ def tracked() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
     held = {(str(item.get("market") or "TW").upper(), str(item["code"]).upper()) for item in market_dashboard_db.latest_auto().get("positions", [])
             if item.get("productType") == "stock" and str(item.get("market") or "TW").upper() in SUFFIXES.keys() - {"TW"}}
     reported = report_instruments(market_reports_db.report_codes())
+    try:
+        # Taiwan shares held, and the shares behind stock futures: portfolio_beta.py needs a year of each.
+        from .market_selection import current_selection, stock_code
+        reported |= {("TW", code) for item in current_selection()[1] if (code := stock_code(item))}
+    except Exception:
+        logger.exception("Held Taiwan stocks unavailable for price collection")
     try:
         from .peer_comparison import comparison_instruments
         reported |= comparison_instruments()

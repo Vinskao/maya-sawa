@@ -500,17 +500,21 @@ def merge_ibkr_into_portfolio(
         portfolio.get("totalPnl", 0) + twd["unrealizedPnl"], 2
     )
 
-    # Overseas leverage = gross exposure / net liquidation (currency-agnostic ratio).
+    # Longs minus shorts. IBKR's own gross value adds a short as if it were one more holding.
+    if any(float(item.get("quantity") or 0) < 0 for item in ibkr.get("positions") or []):
+        twd["netPositionValue"] = round(sum(float(item.get("marketValueTwd") or 0) for item in ibkr["positions"]), 2)
+    os_exposure = twd.get("netPositionValue", twd["grossPositionValue"])
+
     os_netliq_usd = ibkr["usd"]["netLiquidation"]
     os_leverage = (
-        round(ibkr["usd"]["grossPositionValue"] / os_netliq_usd, 4)
-        if os_netliq_usd
+        round(os_exposure / twd["netLiquidation"], 4)
+        if os_netliq_usd and twd["netLiquidation"]
         else None
     )
     tw_exposure = portfolio.get("totalPositionExposure", 0)
     total_assets = portfolio.get("totalAssetsEstimated")
     total_leverage = (
-        round((tw_exposure + twd["grossPositionValue"]) / total_assets, 4)
+        round((tw_exposure + os_exposure) / total_assets, 4)
         if total_assets
         else None
     )
