@@ -24,8 +24,21 @@ ANALYSIS_OWNERS_FROM = datetime.fromisoformat(_SETTINGS['analysisOwnersFrom'])
 ASSISTANTS = tuple(_SETTINGS['assistants'])
 
 
-def assistant_named(name: str | None) -> dict | None:
-    return next((one for one in ASSISTANTS if one['name'].lower() == (name or '').strip().lower()), None)
+def team_member(name: str | None) -> dict | None:
+    """One of the seven by name: Maya, the two researchers, the four assistants."""
+    wanted = (name or '').strip().lower()
+    return next((one for one in _team() if one['name'].lower() == wanted), None)
+
+
+def team_roster() -> str:
+    """What the chat may say about colleagues: name, job and field."""
+    boss = {one['id']: one['name'] for one in _team()}
+    return '\n'.join(f"- {one['name']}：{one['role']}" + (f"，協助{boss[one['reportsTo']]}" if one.get('reportsTo') else '')
+                     + f"。{one['covers']}" for one in _team())
+
+
+def _team() -> list[dict]:
+    return [PRESENTERS[who] for who in ('maya', 'chin', 'uiobbeci')] + list(ASSISTANTS)
 
 
 def _japanese_speaker(presenter):

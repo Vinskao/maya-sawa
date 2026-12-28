@@ -21,6 +21,8 @@ class Chain:
         Chain.calls += 1
         return {"answer": "ok", "sources": []}
 
+    get_work_answer = get_answer
+
 
 def make_client(monkeypatch, claims):
     Chain.calls = 0
