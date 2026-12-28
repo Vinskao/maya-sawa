@@ -1,4 +1,4 @@
-"""The three researchers: skills, work and experience. Reading is public; only the owner or the scheduled routine writes."""
+"""The research team of seven: skills, work and experience. Reading is public; only the owner or the scheduled routine writes."""
 import asyncio
 from datetime import datetime, timezone
 import logging
@@ -37,7 +37,7 @@ def make_router(experience, analyses, readings, editor, now=lambda: datetime.now
             raise HTTPException(404, "Unknown researcher")
         return researcher
 
-    @router.get("", **public_data("兩位研究員和一位基金經理人的技能、工作量與經驗", "AI 分析與研究"))
+    @router.get("", **public_data("研究團隊七人的技能、工作量與經驗", "AI 分析與研究"))
     async def researchers():
         if kept and (now() - kept["at"]).total_seconds() < KEEP_SECONDS:
             return kept["reply"]

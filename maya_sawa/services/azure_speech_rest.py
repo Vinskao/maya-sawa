@@ -55,14 +55,15 @@ ZHANG_WORDS = ("成長", "增長", "生長", "助長", "消長", "年長", "長�
                "技術長", "部長", "院長", "市長", "局長", "處長", "社長", "校長", "家長", "首長", "組長", "總長", "會長", "署長")
 _ZHANG = re.compile("|".join(sorted(ZHANG_WORDS, key=len, reverse=True)))
 _PINNED_ZHANG = '<phoneme alphabet="sapi" ph="zhang 3">長</phoneme>'
-# The Chinese voices swallow the second half of the English name: the 12/25 to 12/28 openings were heard as 「我是…研究員馬」.
-# Written as 瑪雅 both syllables are spoken. Only the speech request changes; the transcript keeps "Maya".
-_MAYA = re.compile(r'(?<![A-Za-z])Maya(?![A-Za-z])', re.I)
+# The Chinese voices swallow part of an English name: the 12/25 to 12/28 openings were heard as 「我是…研究員馬」, and Shuan as 說.
+# Written in Chinese every syllable is spoken. Only the speech request changes; the transcript keeps the names.
+SPOKEN_NAMES = {"maya": "瑪雅", "kagura": "卡古拉", "shuan": "舒安", "yui": "優依", "doire": "朵兒"}
+_NAMES = re.compile(rf'(?<![A-Za-z])(?:{"|".join(SPOKEN_NAMES)})(?![A-Za-z])', re.I)
 
 
 def pin_pronunciation(escaped: str) -> str:
-    """Already XML-escaped Chinese text as the voice should say it: 長 as zhang3 in the zhang words, Maya as 瑪雅."""
-    return _ZHANG.sub(lambda m: m.group(0).replace("長", _PINNED_ZHANG), _MAYA.sub("瑪雅", escaped))
+    """Already XML-escaped Chinese text as the voice should say it: 長 as zhang3 in the zhang words, English names in Chinese."""
+    return _ZHANG.sub(lambda m: m.group(0).replace("長", _PINNED_ZHANG), _NAMES.sub(lambda m: SPOKEN_NAMES[m.group(0).lower()], escaped))
 
 
 class AzureSpeechRestProvider:
@@ -118,10 +119,12 @@ class AzureSpeechRestProvider:
                 if wait > 0:
                     self.sleep(wait)
             if own:
+                said = f'<prosody pitch="{own["pitch"]}" rate="{own["rate"]}">{speak(chunk)}</prosody>'
+                if own.get('style'):  # not every voice has styles
+                    said = f'<mstts:express-as style="{own["style"]}">{said}</mstts:express-as>'
                 ssml = (
                     f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="{locale}">'
-                    f'<voice name="{escape(voice, quote=True)}"><mstts:express-as style="{own["style"]}">'
-                    f'<prosody pitch="{own["pitch"]}" rate="{own["rate"]}">{speak(chunk)}</prosody></mstts:express-as></voice></speak>'
+                    f'<voice name="{escape(voice, quote=True)}">{said}</voice></speak>'
                 )
             elif style:  # the style tag needs the mstts namespace; the plain SSML below stays exactly as it was
                 ssml = (

@@ -263,7 +263,10 @@ def _translate_daily_audio_to_japanese(proposal_id, spoken_text):
                                       PRESENTERS['maya'].get('speechStyleJa'))
 
 def _sheet_personality(speaker):
-    """Personality from the sheet-synced people table, else the configured summary."""
+    """Personality from the sheet-synced people table, else the configured summary. The assistants always use the configured one:
+    their sheet text is private character writing (2026-12-28)."""
+    if speaker.get('reportsTo'):
+        return speaker.get('personality')
     from sqlalchemy import text as sql
     try:
         with market_dashboard_db.engine.connect() as connection:

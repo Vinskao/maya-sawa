@@ -10,9 +10,9 @@ import re
 
 from .analysis_researcher import owner_of
 from .daily_maya_cast import cast_ids, cast_turns, owners_apply
-from .market_presenters import ANALYSIS_OWNERS_FROM, CONTENT_OWNERS_FROM, PRESENTERS
+from .market_presenters import ANALYSIS_OWNERS_FROM, CONTENT_OWNERS_FROM, PRESENTERS, SPEAKERS
 
-RESEARCHERS = ("maya", "chin", "uiobbeci")
+RESEARCHERS = SPEAKERS  # the assistants learn from the readings they speak in; analyses stay with their researcher
 PER_DAY = 3
 LIMITS = {("subject", "zh"): (1, 40), ("subject", "en"): (1, 60), ("title", "zh"): (6, 40), ("title", "en"): (6, 110), ("lesson", "zh"): (20, 200), ("lesson", "en"): (20, 480)}
 # Owner, 2026-12-25: a researcher is called by name, never by a pronoun. 其他 and 吉他 are other words.

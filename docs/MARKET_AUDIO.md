@@ -301,3 +301,21 @@ flowchart TD
 ## 開場把 Maya 唸成「馬」（2026-12-28）
 
 原因：中文聲音處理英文名不穩，「Maya」放在句尾時第二個音會被吞掉（12/25 到 12/28 四集都有，換聲音前後都一樣）。做法：`azure_speech_rest.pin_pronunciation` 送出前把 Maya 換成「瑪雅」，只影響語音，文字稿不變。開發方法：把成品用本機 faster-whisper 轉回文字，和 `spoken_text` 轉成拼音逐音比對，找出缺的音；再用同一個聲音合成前後兩版確認。比對結果只有名字每集都缺；數字與內容都有唸到。
+
+## 七個人都出聲（2026-12-28 決定，2026-12-29 那集開始）
+
+助理說明查到的研究，所屬研究員接著統整，Maya 開場和收尾。
+
+```mermaid
+flowchart LR
+  M1[Maya 開場] --> K[Kagura 台灣總經] & H[Shuan 美國總經] --> C[陳子晴 統整]
+  C --> Y[Yui 美國產業] & D[Doire 台灣產業] --> U[Uiobbeci 統整] --> M2[Maya 結語]
+```
+
+- 伺服器收稿時檢查（`daily_maya_cast.team_problem`）：每集至少一位助理，助理說完後面一定有所屬研究員的一段；當天沒有新內容的助理不必出場。
+- 聲音：Kagura 曉甄（中低音，比 Maya 高）、Shuan 曉睿（低而厚）、Yui 曉涵（高冷）、Doire 曉秋（冷漠空洞）。音高與語速在 `market-presenters.json` 的 `delivery`。七個聲音不可重複，因為語氣是依聲音查的。
+- 英文名一律換成中文字才送去唸（`azure_speech_rest.SPOKEN_NAMES`），文字稿不變。
+- 潤稿用的個性：助理只用設定檔的版本，不讀人物表（表裡是私人的角色描寫）。
+- 影片：`reporter{名字}.mp4` 上傳後自動改用。還沒有影片時，輪到助理就顯示只有頭部的圖（前端 `public/assets/reporter-<id>.webp`），Learn 頁和 YouTube 一樣。
+- 邀請函仍只列三位講者，助理的段落算在所屬研究員名下。
+- 開發方法：先改 `market-presenters.json`，再改 `routines/guides/daily-reading.md` 第 4 節；測試在 `tests/test_daily_maya_cast.py`。前端名單在 `trioPlayback.ts`、`dailyReading.ts`、`researchers.json`。

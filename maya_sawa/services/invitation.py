@@ -3,6 +3,7 @@
 Every episode is given by one to three researchers, each on the field that researcher knows, so it is presented like a
 seminar. Nothing here is written by a model: the subjects are the headings of the approved reading, the speakers are its own,
 and the times come from the finished recording. Only the speakers of that day are named, nobody else.
+An assistant's part counts for the researcher who sums it up: the cards hold three portraits, and Yui has no business photo yet.
 """
 import re
 from datetime import date, datetime
@@ -38,12 +39,17 @@ def _sections(reading: str | None) -> list[tuple[str, str]]:
             for heading, text in zip(parts[1::2], parts[2::2]) if not _SKIP.search(heading)]
 
 
+def _host(who: str) -> str:
+    return PRESENTERS[who].get("reportsTo") or who
+
+
 def _turns(row: dict) -> list[dict]:
     """The script as turns of one speaker each, with the subjects whose text that turn covers."""
     spoken = paragraphs(row["content"])
     speakers = row.get("speakers")
     if not speakers or check_speakers(row["content"], speakers):
         speakers = infer_speakers(spoken)
+    speakers = [_host(who) for who in speakers]
     turns, turn_of = [], []
     for who in speakers:
         if not turns or turns[-1]["speaker"] != who:
@@ -70,7 +76,10 @@ def build(row: dict, recording: dict | None) -> dict | None:
     if not owners_apply(date.fromisoformat(row["day"])):
         return None
     turns, title = _turns(row), (row.get("title") or "").strip()
-    marks = parse_timeline(recording["voice"]) if recording else []
+    marks = []
+    for who, at in parse_timeline(recording["voice"]) if recording else []:
+        if not marks or marks[-1][0] != _host(who):
+            marks.append((_host(who), at))
     if recording and len(turns) == 1:
         marks = [(turns[0]["speaker"], 0.0)]
     timed = [who for who, _ in marks] == [turn["speaker"] for turn in turns]

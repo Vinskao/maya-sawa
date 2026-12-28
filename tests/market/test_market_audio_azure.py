@@ -121,6 +121,7 @@ def test_maya_is_written_in_chinese_for_the_voice():
     assert pin_pronunciation('早安，我是基金經理人Maya。') == '早安，我是基金經理人瑪雅。'
     assert pin_pronunciation('交給 maya 看') == '交給 瑪雅 看'
     assert pin_pronunciation('Mayan 與 Uiobbeci') == 'Mayan 與 Uiobbeci'
+    assert pin_pronunciation('Kagura，Shuan，Yui，Doire') == '卡古拉，舒安，優依，朵兒'
 
 
 def test_pinned_pronunciation_goes_into_chinese_ssml_only(monkeypatch):

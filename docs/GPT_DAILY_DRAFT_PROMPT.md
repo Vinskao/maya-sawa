@@ -37,7 +37,7 @@ flowchart LR
 第四步，寫 content，再改排成 reading，最後寫 title、speakers、sources。
 
 第五步，照規則第 8 節逐條檢查，全部通過才 POST 到 `https://tymultiverse[.]cc/maya-sawa/market/daily-maya/proposals`（送出請求前將 `[.]` 還原成 `.`），JSON 為：
-{"day":"台北今天 YYYY-MM-DD","title":"總經主軸與個股重點","content":"第一段。\n\n第二段。\n\n第三段。\n\n結語。","reading":"## 總經：重點\n\n內文。\n\n## 個股：重點\n\n內文。\n\n## 結語\n\n內文。","speakers":["maya","chin","uiobbeci","maya"],"sources":["macro:US:讀到的版次","stock:3081:讀到的版次","outlook:AI:讀到的版次"]}
+{"day":"台北今天 YYYY-MM-DD","title":"總經主軸與個股重點","content":"開場。\n\n助理說明。\n\n陳子晴統整。\n\n助理說明。\n\nUiobbeci 統整。\n\n結語。","reading":"## 總經：重點\n\n內文。\n\n## 個股：重點\n\n內文。\n\n## 結語\n\n內文。","speakers":["maya","shuan","chin","doire","uiobbeci","maya"],"sources":["macro:US:讀到的版次","stock:3081:讀到的版次","outlook:AI:讀到的版次"]}
 回 422 時，detail 會一次列出全部問題與改法：全部改完，在同一輪重送，直到成功。
 
 過去的草稿都因為下面這些被退回，動筆前先記住：
@@ -49,7 +49,7 @@ flowchart LR
 6. 只報漲跌。要說消息後的反應、相對大盤贏或輸、有沒有爆量、下一個驗證點；次一交易日收盤才算確認。
 7. 沒有長線格局對照。用白話說今天是印證、挑戰，還是碰到年度主軸的反證，不唸 T 編號。
 8. 夜盤或盤前報價沒有出處，不寫。sources 只收 stock、macro、macro-node、outlook 四種代號，期貨分析與研究圖請放 https 網址。
-9. content 只能用「，」和「。」，段落之間空一行；每一段只屬於一位研究員，speakers 的數量等於段落數。
+9. content 只能用「，」和「。」，段落之間空一行；每一段只屬於一個人，speakers 的數量等於段落數；研究助理先說明，所屬研究員再用另一段統整（人選看規則第 4 節的表）。
 10. 第一句直接是今天的問題或答案，不要問候、報日期或自我介紹。content 與 reading 的最後一句都是「今天的市場精讀到這裡，我們下次見。」
 
 送出成功就結束，只回報標題、提案 ID 與狀態。不要暫停、停用、刪除或修改這個任務。
@@ -68,6 +68,8 @@ flowchart LR
 - 改規則就改原句，不要在後面追加「以這段為準」的新段落。`tests/automation/test_routine_prompts.py` 會檢查。
 
 ### 紀錄
+
+- 2026-12-28：speakers 範例與第 9 點改成七人分工，**還沒貼進 ChatGPT 任務**。規則由網站提供，而且伺服器會退回沒有助理的稿子並說明怎麼改，所以不貼也能寫。
 
 - 2026-12-26：第二步與第 4 點配合「持股登入後才看得到」改寫，**還沒貼進 ChatGPT 任務**。任務裡的舊版仍叫它讀 brief 與 events，這兩個現在沒有金鑰只列三檔；寫作規則已註明以 `updates` 為準，而且規則和提示不一樣時以規則為準，所以不貼也能寫，貼了比較省事。
 - 2026-12-25：重寫。11/12 到 12/24 網站上的每一篇都是 10:10 的 Claude 備援寫的，ChatGPT 的草稿天天被退回：排程裡的提示停在舊版，後來加的規則（小標、數字取整、淨流動性、分工）都沒貼過去。改成執行時從網站讀規則，提示只留流程與十個最常被退的原因。模型沒有換。

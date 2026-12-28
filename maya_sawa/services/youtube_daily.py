@@ -80,7 +80,7 @@ def presenter_for_voice(voice: str) -> str:
     if voice.startswith("trio:"):
         return "trio"
     if voice.startswith("cast:"):
-        return "cast"  # two researchers, each reading her own field (since 2026-12-24)
+        return "cast"  # several speakers, each on their own field (since 2026-12-24)
     if voice in MAYA_VOICES:
         return "maya"
     if voice in DUO_VOICES:
@@ -177,6 +177,13 @@ def framed_pingpong_command(clip: str, out: str) -> list[str]:
     return command[:-1] + ["-g", "30", "-video_track_timescale", "15360", command[-1]]
 
 
+def framed_still_command(image: str, out: str) -> list[str]:
+    """A few seconds of a picture in the same frame and format as framed_pingpong_command, so it joins with the clips."""
+    low_priority = ["nice", "-n", "19"] if shutil.which("nice") else []
+    return low_priority + ["ffmpeg", "-y", "-loop", "1", "-t", "4", "-i", image, "-vf", f"{PUBLIC_VIEW},setsar=1", "-an", "-c:v", "libx264",
+            "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-r", "30", "-g", "30", "-video_track_timescale", "15360", out]
+
+
 def join_command(audio: str, playlist: str, out: str) -> list[str]:
     low_priority = ["nice", "-n", "19"] if shutil.which("nice") else []
     return low_priority + ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", playlist, "-i", audio, "-map", "0:v:0", "-map", "1:a:0",
@@ -208,15 +215,18 @@ def build_turns(folder: str, audio: Path, out: Path, total: float, voice: str, f
     for who in dict.fromkeys(who for who, _ in turns):
         clips[who] = []
         for name in names[who]:
+            stem, make = f"{who}{len(clips[who])}", framed_pingpong_command
+            source, played = Path(folder, stem + ".mp4"), Path(folder, stem + "-framed.mp4")
             try:
                 data = fetch(name)
             except Exception:
                 logger.warning("Presenter clip unavailable: %s", name)
-                return False
-            stem = f"{who}{len(clips[who])}"
-            source, played = Path(folder, stem + ".mp4"), Path(folder, stem + "-framed.mp4")
+                if not PRESENTERS[who].get("reportsTo"):
+                    return False
+                # An assistant without a clip yet (2026-12-28) is a picture while speaking; the others keep theirs.
+                data, source, make = fetch(ASSISTANT_STILL.format(who)), Path(folder, stem + ".webp"), framed_still_command
             source.write_bytes(data)
-            result = run(framed_pingpong_command(str(source), str(played)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
+            result = run(make(str(source), str(played)), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
             seconds = probe_seconds(str(played), run) if result.returncode == 0 and played.exists() else 0
             if seconds <= 0:
                 raise RuntimeError(f"presenter clip {name} could not be played backward")
@@ -227,6 +237,10 @@ def build_turns(folder: str, audio: Path, out: Path, total: float, voice: str, f
     if result.returncode != 0 or not out.exists() or out.stat().st_size == 0:
         raise RuntimeError("ffmpeg could not build the episode video")
     return True
+
+
+# The frontend's public/assets/reporter-<id>.webp: the head only, never the full picture.
+ASSISTANT_STILL = "https://tymultiverse.cc/assets/reporter-{}.webp"
 
 
 def fetch_clip(name: str, http=None) -> bytes:

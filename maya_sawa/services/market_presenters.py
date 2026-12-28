@@ -20,8 +20,12 @@ CAST_CLIPS = _SETTINGS['castClips']
 # Whose field each kind of AI analysis is (analysis_researcher.py).
 ANALYSIS_OWNERS = _SETTINGS['analysisOwners']
 ANALYSIS_OWNERS_FROM = datetime.fromisoformat(_SETTINGS['analysisOwnersFrom'])
-# Two under each researcher, one per market (2026-12-28). They gather the facts; the researcher still signs the analysis.
+# Two under each researcher, one per market (2026-12-28). They explain what they looked up; the researcher draws the conclusion and signs.
 ASSISTANTS = tuple(_SETTINGS['assistants'])
+ASSISTANTS_SPEAK_FROM = date.fromisoformat(_SETTINGS['assistantsSpeakFrom'])
+PRESENTERS |= {one['id']: {**one, 'video_file': one['videoFile']} for one in ASSISTANTS}
+# Everybody who can speak in an episode: Maya, the two researchers, the four assistants.
+SPEAKERS = ('maya', 'chin', 'uiobbeci', *(one['id'] for one in ASSISTANTS))
 
 
 def team_member(name: str | None) -> dict | None:
@@ -38,7 +42,7 @@ def team_roster() -> str:
 
 
 def _team() -> list[dict]:
-    return [PRESENTERS[who] for who in ('maya', 'chin', 'uiobbeci')] + list(ASSISTANTS)
+    return [PRESENTERS[who] for who in SPEAKERS]
 
 
 def _japanese_speaker(presenter):
@@ -68,6 +72,8 @@ def japanese_spoken_name(presenter):
 
 def called(presenter):
     """How one presenter is introduced. Maya is a fund manager, not a researcher (2026-12-28)."""
+    if presenter.get('reportsTo'):
+        return f"{presenter['role']}{presenter['name']}"
     return f"{'基金經理人' if presenter.get('id') == 'maya' else '研究員'}{presenter['name']}"
 
 
@@ -86,7 +92,7 @@ def presenter_style(day: date):
         return {'day': day.isoformat(), 'presenterId': 'by-content',
                 'researchers': [{key: PRESENTERS[who][key] for key in
                                  ('id', 'name', 'role', 'covers', 'leavesToOthers', 'personality', 'speechStyle')}
-                                for who in ('maya', 'chin', 'uiobbeci')]}
+                                for who in SPEAKERS]}
     presenter = PRESENTERS[WEEKLY_PRESENTER_IDS[day.weekday()]]
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
     japanese = _day_japanese(presenter, speaker)
@@ -112,6 +118,7 @@ def public_presenter_settings():
                      'videoFile': PRESENTERS['uiobbeci']['videoFile'], 'voice': PRESENTERS['uiobbeci']['voice']},
         'duo': {key: PRESENTERS['duo'][key] for key in ('id', 'name', 'videoFile', 'speaker', 'mayaStatus')},
         'trio': {key: PRESENTERS['trio'][key] for key in ('id', 'name', 'imageFile', 'opener', 'rotation', 'seats', 'videos')},
+        **{one['id']: {key: one[key] for key in ('id', 'name', 'role', 'reportsTo', 'videoFile', 'voice')} for one in ASSISTANTS},
         'castClips': CAST_CLIPS,
         'weeklyPresenterIds': list(WEEKLY_PRESENTER_IDS),
     }

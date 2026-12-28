@@ -348,7 +348,7 @@ def test_taiwan_shifts_use_shared_chip_rules_before_saving_and_in_telegram():
 def test_writer_reviewer_and_gpt_draft_share_one_division_of_work():
     """2026-12-24: top-down is Maya's, macro is Chin's, industries are Uiobbeci's; each paragraph belongs to one of them."""
     for text in [*map(instructions, DAILY), chatgpt_prompt()]:
-        assert "每一段只屬於一位研究員" in text and "speakers" in text
+        assert "每一段只屬於一個人" in text and "speakers" in text
         assert "Maya 只念日文" not in text
 
 
@@ -393,4 +393,5 @@ def test_the_daily_reading_checks_every_assistants_field():
     root = Path(__file__).resolve().parents[2]
     guide = (root / DAILY_GUIDE).read_text(encoding="utf-8")
     for one in json.loads((root / "config/market-presenters.json").read_text(encoding="utf-8"))["assistants"]:
-        assert f"{one['name']} 查" in guide
+        assert f"| `{one['id']}` | {one['name']}，{one['role']} |" in guide
+    assert "後面一定要有所屬研究員統整的一段" in guide

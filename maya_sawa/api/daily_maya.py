@@ -1,7 +1,7 @@
 """Isolated, bounded GPT drafts and keyed reviewer actions."""
 import asyncio
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 
-from ..services.daily_maya_cast import cast_ids, cast_turns, check_speakers, owners_apply
+from ..services.daily_maya_cast import cast_ids, cast_turns, check_speakers, owners_apply, team_problem
 from ..services.daily_maya_editorial import holding_disclosures, number_recitals
 from ..services.daily_maya_glossary import explain_message, missing_explanations
 from ..services.daily_maya_reading import FAREWELL, InvalidReading, validate_reading
@@ -34,7 +34,7 @@ class Submission(BaseModel):
     # Same piece laid out for readers (paragraphs, `## ` headings, ordinary punctuation); never sent to speech.
     reading: str | None = Field(default=None, max_length=20000)
     sources: list[str] = Field(min_length=1, max_length=50)
-    # Researcher per content paragraph: maya (top-down), chin (macro), uiobbeci (industries). Optional.
+    # Speaker per content paragraph: maya, chin, uiobbeci, and from 2026-12-29 (then required) kagura, shuan, yui, doire.
     speakers: list[str] | None = Field(default=None, max_length=200)
 
     @field_validator('title')
@@ -155,6 +155,7 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
                             '其他標點或來源、版本、資料截點等製程用語，請改寫後重新提交')
         if body.speakers:
             problems.append(check_speakers(body.content, body.speakers))
+        problems.append(team_problem(date.fromisoformat(body.day), body.speakers))
         # Listeners must understand the terms: first mention of an indicator needs a plain sentence saying what it is (2026-11-16).
         unexplained = missing_explanations(body.content)
         if unexplained:

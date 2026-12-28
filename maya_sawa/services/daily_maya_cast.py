@@ -1,13 +1,14 @@
 """Who says what in the daily reading (2026-12-24): each paragraph is spoken by the researcher whose field it is.
 
-Maya: top-down (market, leverage, positions). Chin: macro. Uiobbeci: industries and companies. An episode therefore has
-one, two or three speakers depending on that day's content; nobody appears without something of her own to say.
-The writer names the owners (`speakers`, one id per paragraph). Without them the words of each paragraph decide.
+Maya: top-down (market, leverage, positions). Chin: macro. Uiobbeci: industries and companies. From ASSISTANTS_SPEAK_FROM the
+four assistants speak too: they explain what they looked up, and afterwards their researcher draws it together. How many of the
+seven appear depends on that day's content; nobody appears without something to say.
+The writer names the owners (`speakers`, one id per paragraph). Without them the words of each paragraph decide between the three.
 """
 from datetime import date
 import re
 
-from .market_presenters import CAST_CLIPS, CONTENT_OWNERS_FROM, PRESENTERS
+from .market_presenters import ASSISTANTS_SPEAK_FROM, CAST_CLIPS, CONTENT_OWNERS_FROM, PRESENTERS, SPEAKERS
 
 RESEARCHERS = ('maya', 'chin', 'uiobbeci')
 MIN_CHUNK_CHARS = 150
@@ -47,9 +48,25 @@ def check_speakers(script: str, speakers: list[str]) -> str | None:
     count = len(paragraphs(script))
     if len(speakers) != count:
         return f'speakers 要和 content 的段落一一對應：content 有 {count} 段，speakers 有 {len(speakers)} 個'
-    unknown = sorted(set(speakers) - set(RESEARCHERS))
+    unknown = sorted(set(speakers) - set(SPEAKERS))
     if unknown:
-        return f'speakers 只能是 {"、".join(RESEARCHERS)}，不能有 {"、".join(unknown)}'
+        return f'speakers 只能是 {"、".join(SPEAKERS)}，不能有 {"、".join(unknown)}'
+    return None
+
+
+def team_problem(day: date, speakers: list[str] | None) -> str | None:
+    """Why this order of speakers does not follow the division of work, or None: assistants explain, their researcher sums up after."""
+    if day < ASSISTANTS_SPEAK_FROM or (speakers and set(speakers) - set(SPEAKERS)):
+        return None
+    helpers = [who for who in speakers or [] if PRESENTERS[who].get('reportsTo')]
+    if not helpers:
+        return ('speakers 至少要有一位研究助理：kagura（台灣總經）、shuan（美國總經）、yui（美國產業）、doire（台灣產業）。'
+                '助理先說明查到的研究，再由 chin 或 uiobbeci 用另一段統整')
+    for who in dict.fromkeys(helpers):
+        boss = PRESENTERS[who]['reportsTo']
+        last = len(speakers) - 1 - speakers[::-1].index(who)
+        if boss not in speakers[last + 1:]:
+            return f'{who} 說明之後，要有一段由 {boss} 統整總結'
     return None
 
 
@@ -96,8 +113,8 @@ def cast_ids(turns: list[tuple[str, str]]) -> list[str]:
 
 
 def presenter_id(ids: list[str]) -> str:
-    """Stored with the recording: one researcher's id, `cast` for two, `trio` for three."""
-    return ids[0] if len(ids) == 1 else 'trio' if len(ids) == 3 else 'cast'
+    """Stored with the recording: one speaker's id, `trio` for exactly Maya and the two researchers, `cast` for any other group."""
+    return ids[0] if len(ids) == 1 else 'trio' if set(ids) == set(RESEARCHERS) else 'cast'
 
 
 def with_introductions(turns: list[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -116,7 +133,7 @@ def with_introductions(turns: list[tuple[str, str]]) -> list[tuple[str, str]]:
 def clip_set(ids) -> dict[str, list[str]]:
     """The videos for this combination: all three in frame, Maya and Uiobbeci in frame, otherwise whoever is speaking."""
     people = set(ids)
-    if len(people) == 3:
+    if people == set(RESEARCHERS):
         return CAST_CLIPS['trio']
     if people == {'maya', 'uiobbeci'}:
         return CAST_CLIPS['maya+uiobbeci']
@@ -132,7 +149,7 @@ def parse_timeline(voice: str) -> list[tuple[str, float]]:
     for mark in marks.split(','):
         who, _, start = mark.partition('@')
         try:
-            if who in RESEARCHERS:
+            if who in SPEAKERS:
                 out.append((who, float(start)))
         except ValueError:
             continue

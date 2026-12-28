@@ -65,7 +65,7 @@ def test_the_three_researchers_have_different_chinese_voices_and_a_field_each():
     assert all(person['leavesToOthers'] and person['speechStyle'] for person in people)
     assert public_presenter_settings()['maya']['voice'] == voices[0]
     style = presenter_style(date(2026, 12, 24))
-    assert [person['id'] for person in style['researchers']] == ['maya', 'chin', 'uiobbeci']
+    assert [person['id'] for person in style['researchers']] == ['maya', 'chin', 'uiobbeci', 'kagura', 'shuan', 'yui', 'doire']
 
 
 def test_maya_is_introduced_as_a_fund_manager_not_a_researcher():
@@ -84,4 +84,7 @@ def test_each_researcher_has_one_assistant_per_market():
     assert seats == {
         ('chin', 'taiwan'): ('Kagura', '台股總經研究助理'), ('chin', 'us'): ('Shuan', '美股總經研究助理'),
         ('uiobbeci', 'us'): ('Yui', '美股產業研究助理'), ('uiobbeci', 'taiwan'): ('Doire', '台股產業研究助理')}
-    assert all(one['covers'] and one['id'] not in PRESENTERS for one in ASSISTANTS)
+    assert all(one['covers'] and one['speechStyle'] and len(one['skills']) == 3 for one in ASSISTANTS)
+    assert all(one['videoFile'] == f"reporter{one['name']}.mp4" for one in ASSISTANTS)
+    everyone = [PRESENTERS[who]['voice'] for who in ('maya', 'chin', 'uiobbeci', 'kagura', 'shuan', 'yui', 'doire')]
+    assert len(set(everyone)) == 7  # the voice decides the delivery, so nobody may share one

@@ -136,3 +136,57 @@ def test_real_video_switches_to_the_speaker_at_the_right_second(tmp_path):
 
 def test_a_missing_clip_falls_back_to_the_picture_instead_of_the_wrong_person():
     assert youtube_daily.build_turns('.', None, None, 5, 'cast:chin@0.0,uiobbeci@3.0', fetch=lambda name: 1 / 0, run=None) is False
+
+
+# ---- 2026-12-28: the four assistants speak too ----
+
+def test_assistants_explain_and_their_researcher_sums_up_after_them():
+    from maya_sawa.services.daily_maya_cast import team_problem
+
+    day = date(2026, 12, 29)
+    assert team_problem(day, ['maya', 'shuan', 'chin', 'yui', 'doire', 'uiobbeci', 'maya']) is None
+    assert team_problem(day, ['maya', 'doire', 'uiobbeci', 'maya']) is None  # only who has something new
+    assert '至少要有一位研究助理' in team_problem(day, ['maya', 'chin', 'maya']) and team_problem(day, None)
+    assert '由 chin 統整' in team_problem(day, ['maya', 'chin', 'kagura', 'maya'])
+    assert '由 uiobbeci 統整' in team_problem(day, ['shuan', 'chin', 'yui', 'maya'])
+    assert team_problem(date(2026, 12, 28), ['maya', 'chin', 'maya']) is None
+    assert team_problem(day, ['nobody']) is None  # check_speakers already says so
+
+
+def test_assistants_introduce_themselves_and_use_their_own_clips():
+    from maya_sawa.services.daily_maya_cast import with_introductions
+
+    assert with_introductions([('maya', '開場。'), ('shuan', '通膨。'), ('chin', '統整。')])[1] == ('shuan', '我是美股總經研究助理Shuan。通膨。')
+    assert presenter_id(['maya', 'shuan', 'chin']) == 'cast' and presenter_id(['chin', 'maya', 'uiobbeci']) == 'trio'
+    clips = clip_set(['maya', 'doire', 'uiobbeci'])
+    assert clips['doire'] == ['reporterDoire.mp4'] and clips['maya'] == ['reporterMaya.mp4', 'reporterMaya2.mp4', 'reporterMaya3.mp4']
+    assert parse_timeline('cast:maya@0.0,yui@7.5') == [('maya', 0.0), ('yui', 7.5)]
+
+
+def test_the_sheet_personality_of_an_assistant_never_reaches_the_tone_prompt():
+    from maya_sawa.main import _sheet_personality
+
+    assert _sheet_personality(PRESENTERS['yui']) == PRESENTERS['yui']['personality']
+
+
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='ffmpeg not installed')
+def test_an_assistant_without_a_clip_is_a_picture_and_the_others_keep_their_clips(tmp_path):
+    def made(name, *args):
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', *args, str(tmp_path / name)], check=True)
+        return (tmp_path / name).read_bytes()
+    clip = made('c.mp4', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=30:duration=1', '-pix_fmt', 'yuv420p')
+    still = made('s.webp', '-f', 'lavfi', '-i', 'color=c=red:size=1280x720', '-frames:v', '1')
+    sound = made('a.mp3', '-f', 'lavfi', '-i', 'sine=duration=9')
+    asked = []
+
+    def fetch(name):
+        asked.append(name)
+        if name == 'reporterDoire.mp4':
+            raise RuntimeError('404')
+        return still if name.endswith('.webp') else clip
+    (tmp_path / 'out.mp4').write_bytes(youtube_daily.build_mp4(sound, 'cast:maya@0.0,doire@3.0,uiobbeci@6.0', fetch=fetch))
+    assert youtube_daily.ASSISTANT_STILL.format('doire') in asked and 'reporterTrio.png' not in asked
+    pixel = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', '4.5', '-i', str(tmp_path / 'out.mp4'), '-frames:v', '1', '-vf', 'scale=1:1',
+                            '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True).stdout
+    assert pixel[0] > 150 and pixel[1] < 90  # the red picture while Doire speaks
+    assert abs(youtube_daily.probe_seconds(str(tmp_path / 'out.mp4')) - 9) < 0.5
