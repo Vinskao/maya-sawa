@@ -18,7 +18,7 @@ def test_a_real_episode_names_only_the_researchers_who_speak_and_their_own_subje
     found = of()
     assert found["day"] == "2026-12-24" and found["title"] == "融資追繳升溫，聯亞與網通看庫存變現"
     assert [(s["id"], s["name"], s["role"]) for s in found["speakers"]] == [
-        ("maya", "Maya", "大局與部位研究員"), ("chin", "陳子晴", "總經研究員"), ("uiobbeci", "Uiobbeci", "產業研究員")]
+        ("maya", "Maya", "基金經理人"), ("chin", "陳子晴", "總經研究員"), ("uiobbeci", "Uiobbeci", "產業研究員")]
     # Process labels (新敘事｜, 總經：) are for the writer; a guest reads the subject. Of several subjects the title's own comes first.
     assert [s["topic"] for s in found["speakers"]] == ["台股融資緩衝快用完", "利率沒有再升，也還沒鬆", "聯亞：賣壓比大盤重，關鍵在存貨"]
     assert found["seconds"] == 401

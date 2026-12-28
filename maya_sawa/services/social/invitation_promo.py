@@ -35,7 +35,7 @@ def enabled() -> bool:
 def text_of(item) -> str:
     people, lines = item["speakers"], []
     opening = (f"今天的市場精讀分享會，{COUNT[len(people)]}位 AI 研究員輪流講：" if len(people) > 1
-               else f"今天的市場精讀分享會，由 AI 研究員{people[0]['name']}主講：")
+               else f"今天的市場精讀分享會，由 AI {'基金經理人' if people[0]['id'] == 'maya' else '研究員'}{people[0]['name']}主講：")
     ending = f"{length(item['seconds'])}，免費，不用報名，想從哪一段聽都可以："
     names = {person["id"]: person["name"] for person in people}
     room = MAX_TEXT - len(opening) - len(item["title"]) - len(ending) - 10

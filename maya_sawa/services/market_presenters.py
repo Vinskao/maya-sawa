@@ -47,13 +47,18 @@ def japanese_spoken_name(presenter):
     return presenter.get('nameJa') or presenter['name']
 
 
+def called(presenter):
+    """How one presenter is introduced. Maya is a fund manager, not a researcher (2026-12-28)."""
+    return f"{'基金經理人' if presenter.get('id') == 'maya' else '研究員'}{presenter['name']}"
+
+
 def presenter_greeting(presenter, language='zh'):
     """Opening line read before the script. Duo days are read by the speaker until Maya's part exists."""
     speaker = PRESENTERS[presenter['speaker']] if presenter.get('speaker') else presenter
     if language == 'ja':
         speaker = _japanese_speaker(presenter) or _japanese_speaker(speaker) or speaker
         return f"おはようございます。キャスターの{speaker['name']}です。"
-    return f"早安，我是研究員{speaker['name']}。"
+    return f"早安，我是{called(speaker)}。"
 
 
 def presenter_style(day: date):

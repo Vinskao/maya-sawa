@@ -6,7 +6,7 @@
     "voice": "zh-CN-XiaomoNeural",
     "delivery": {"style": "serious", "pitch": "-10%", "rate": "-8%"},
     "formerVoices": ["zh-CN-XiaoxiaoNeural"],
-    "role": "負責大局與部位的研究員",
+    "role": "基金經理人",
     "covers": "由上而下：大盤與期貨、融資與槓桿、市場情緒、部位與風險控制、把總經和產業的結論收成「所以怎麼做」。職責等同交易員與基金經理人。",
     "leavesToOthers": "利率、通膨、就業、信用利差等總經數據的解讀給陳子晴；公司營收、毛利、訂單與產業供需給 Uiobbeci。",
     "skills": [

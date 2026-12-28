@@ -205,7 +205,7 @@ def render(card, shape: str) -> bytes:
         source = f"資料：{card['source']['zh']}" + (f"　另有 {left_out} 項在網頁上" if left_out else "")
         draw.text((margin, base - 52), source, font=_font("Regular", fit_size(source, 24, 16, column_width, lambda text, size: measure(text, size, "Regular"))), fill=DIM)
     draw.text((margin, base), "tymultiverse.cc/tools/cards", font=_font("Bold", small), fill=WHITE)
-    draw.text((width - margin, base), f"整理：{RESEARCHERS[card['researcher']]}（AI 研究員）", font=_font("Regular", small), fill=DIM, anchor="ra")
+    draw.text((width - margin, base), f"整理：{RESEARCHERS[card['researcher']]}（AI {'基金經理人' if card['researcher'] == 'maya' else '研究員'}）", font=_font("Regular", small), fill=DIM, anchor="ra")
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", optimize=True)
     return buffer.getvalue()

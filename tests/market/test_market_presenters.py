@@ -66,3 +66,12 @@ def test_the_three_researchers_have_different_chinese_voices_and_a_field_each():
     assert public_presenter_settings()['maya']['voice'] == voices[0]
     style = presenter_style(date(2026, 12, 24))
     assert [person['id'] for person in style['researchers']] == ['maya', 'chin', 'uiobbeci']
+
+
+def test_maya_is_introduced_as_a_fund_manager_not_a_researcher():
+    from maya_sawa.services.invitation import ROLES
+    from maya_sawa.services.market_presenters import PRESENTERS, called
+
+    assert PRESENTERS['maya']['role'] == ROLES['maya'] == '基金經理人'
+    assert called(PRESENTERS['maya']) == '基金經理人Maya'
+    assert called(PRESENTERS['chin']) == '研究員陳子晴'

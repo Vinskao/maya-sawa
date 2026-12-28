@@ -264,7 +264,7 @@ flowchart TD
 
 | 研究員 | 領域 | 中文聲音 |
 |---|---|---|
-| Maya | 由上而下：大盤、期貨、槓桿、情緒、部位與風險（交易員與基金經理人） | `zh-CN-XiaomoNeural`，嚴肅、低一成、慢 8%（2026-12-27 使用者試聽後選定） |
+| Maya | 由上而下：大盤、期貨、槓桿、情緒、部位與風險（基金經理人） | `zh-CN-XiaomoNeural`，嚴肅、低一成、慢 8%（2026-12-27 使用者試聽後選定） |
 | 陳子晴 | 總經：利率、通膨、就業、央行、流動性、信用、匯率 | `zh-CN-Xiaoqi:DragonHDFlashLatestNeural` |
 | Uiobbeci | 產業與公司：資本支出、供應鏈、營收、毛利、存貨、法說 | `zh-CN-XiaoyiNeural` |
 

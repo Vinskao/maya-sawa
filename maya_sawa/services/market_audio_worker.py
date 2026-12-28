@@ -8,7 +8,7 @@ from ..databases.market_audio_db import AudioBudgetExceeded
 from .daily_maya_speech import InvalidSpokenTranscript, prepare_spoken_transcript
 from .daily_maya_cast import cast_ids, cast_turns, owners_apply, presenter_id, with_introductions
 from .daily_maya_trio import split_turns, timeline_voice, trio_opening
-from .market_presenters import PRESENTERS, presenter_for_day, presenter_greeting
+from .market_presenters import PRESENTERS, called, presenter_for_day, presenter_greeting
 
 logger = logging.getLogger(__name__)
 ESTIMATED_USD_PER_MILLION_CHARACTERS = 15.0
@@ -111,7 +111,7 @@ class MarketAudioWorker:
                     if speaker not in introduced:
                         # Each Chinese presenter says who they are on their first turn (after the tone pass).
                         hello = '早安，' if not introduced else ''
-                        text = f"{hello}我是研究員{PRESENTERS[speaker]['name']}。" + text.lstrip()
+                        text = f"{hello}我是{called(PRESENTERS[speaker])}。" + text.lstrip()
                         introduced.add(speaker)
                     trio_turns.append((speaker, text))
                 spoken_text = '\n\n'.join(text for _, text in trio_turns)

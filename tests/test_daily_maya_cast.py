@@ -78,7 +78,7 @@ def test_three_fields_make_a_three_voice_episode_with_introductions():
     calls, ready = record('\n\n'.join([START, TOP, MACRO, INDUSTRY, END]))
     voices = {key: PRESENTERS[key]['voice'] for key in ('maya', 'chin', 'uiobbeci')}
     assert [voice for voice, _ in calls] == [voices['maya'], voices['chin'], voices['uiobbeci'], voices['maya']]
-    assert calls[0][1].startswith('早安，我是負責大局與部位的研究員Maya。')
+    assert calls[0][1].startswith('早安，我是基金經理人Maya。')
     assert calls[1][1].startswith('我是總經研究員陳子晴。') and calls[2][1].startswith('我是產業研究員Uiobbeci。')
     assert not calls[3][1].startswith('我是')
     assert [(row['productType'], row['presenter']) for row in ready] == [('daily', 'trio')]

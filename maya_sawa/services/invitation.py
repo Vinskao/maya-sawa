@@ -12,7 +12,7 @@ from .daily_maya_cast import check_speakers, infer_speakers, owners_apply, parag
 from .market_presenters import PRESENTERS
 
 TAIPEI = ZoneInfo("Asia/Taipei")
-ROLES = {"maya": "大局與部位研究員", "chin": "總經研究員", "uiobbeci": "產業研究員"}
+ROLES = {"maya": "基金經理人", "chin": "總經研究員", "uiobbeci": "產業研究員"}
 FIELDS = {"maya": "大盤、槓桿與部位", "chin": "利率、通膨與流動性", "uiobbeci": "產業、營收與存貨"}
 NAME = "市場精讀分享會"
 NOTE = "講者是 TY Multiverse 的 AI 研究員。內容由公開資料整理，非投資建議。"
