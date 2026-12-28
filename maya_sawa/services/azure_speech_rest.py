@@ -55,11 +55,14 @@ ZHANG_WORDS = ("成長", "增長", "生長", "助長", "消長", "年長", "長�
                "技術長", "部長", "院長", "市長", "局長", "處長", "社長", "校長", "家長", "首長", "組長", "總長", "會長", "署長")
 _ZHANG = re.compile("|".join(sorted(ZHANG_WORDS, key=len, reverse=True)))
 _PINNED_ZHANG = '<phoneme alphabet="sapi" ph="zhang 3">長</phoneme>'
+# The Chinese voices swallow the second half of the English name: the 12/25 to 12/28 openings were heard as 「我是…研究員馬」.
+# Written as 瑪雅 both syllables are spoken. Only the speech request changes; the transcript keeps "Maya".
+_MAYA = re.compile(r'(?<![A-Za-z])Maya(?![A-Za-z])', re.I)
 
 
 def pin_pronunciation(escaped: str) -> str:
-    """Pin 長 to zhang3 inside the zhang words of already XML-escaped Chinese text."""
-    return _ZHANG.sub(lambda m: m.group(0).replace("長", _PINNED_ZHANG), escaped)
+    """Already XML-escaped Chinese text as the voice should say it: 長 as zhang3 in the zhang words, Maya as 瑪雅."""
+    return _ZHANG.sub(lambda m: m.group(0).replace("長", _PINNED_ZHANG), _MAYA.sub("瑪雅", escaped))
 
 
 class AzureSpeechRestProvider:

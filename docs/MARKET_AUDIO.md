@@ -297,3 +297,7 @@ flowchart TD
 - 換聲音：改 json 的 `voice`，舊的移到 `formerVoices`（舊集數才認得是誰），固定的語氣、音高、語速寫在 `delivery`；前端 `presenterSchedule.ts` 的 `MAYA_VOICES` 同一次改。
 - 有 `delivery` 的人不受大盤漲跌語氣影響：Maya 冷靜嚴肅，大漲大跌都一樣。
 - 先錄 3 秒試聽給使用者選，選定才換；台灣口音只有 `zh-TW-HsiaoChenNeural`、`zh-TW-HsiaoYuNeural` 和曉臻新版，都沒有「嚴肅」這類語氣。
+
+## 開場把 Maya 唸成「馬」（2026-12-28）
+
+原因：中文聲音處理英文名不穩，「Maya」放在句尾時第二個音會被吞掉（12/25 到 12/28 四集都有，換聲音前後都一樣）。做法：`azure_speech_rest.pin_pronunciation` 送出前把 Maya 換成「瑪雅」，只影響語音，文字稿不變。開發方法：把成品用本機 faster-whisper 轉回文字，和 `spoken_text` 轉成拼音逐音比對，找出缺的音；再用同一個聲音合成前後兩版確認。比對結果只有名字每集都缺；數字與內容都有唸到。

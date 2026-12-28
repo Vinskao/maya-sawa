@@ -115,6 +115,14 @@ def test_zhang_words_are_read_zhang_not_chang():
     assert pin_pronunciation('A &amp; B') == 'A &amp; B'
 
 
+def test_maya_is_written_in_chinese_for_the_voice():
+    # 2026-12-28: "Maya" at the end of a clause was heard as one syllable (馬).
+    from maya_sawa.services.azure_speech_rest import pin_pronunciation
+    assert pin_pronunciation('早安，我是基金經理人Maya。') == '早安，我是基金經理人瑪雅。'
+    assert pin_pronunciation('交給 maya 看') == '交給 瑪雅 看'
+    assert pin_pronunciation('Mayan 與 Uiobbeci') == 'Mayan 與 Uiobbeci'
+
+
 def test_pinned_pronunciation_goes_into_chinese_ssml_only(monkeypatch):
     monkeypatch.setenv('MARKET_AUDIO_AZURE_ENABLED', 'true')
     monkeypatch.setenv('AZURE_SPEECH_KEY', 'k')

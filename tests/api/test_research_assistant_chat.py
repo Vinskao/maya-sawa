@@ -41,3 +41,9 @@ def test_the_work_answer_knows_the_jobs_and_never_reads_a_profile(name):
 def test_somebody_outside_the_team_is_answered_by_maya_and_pictures_are_cut():
     answer, prompt = asked("Miku", reply="看 https://tymultiverse.cc/images/people/Yui.png 這張")
     assert "基金經理人 Maya。" in prompt and "images/people" not in answer
+
+
+def test_a_private_question_is_waved_off_like_a_person_would():
+    # 2026-12-28: answers sent people to the team page or said 「不談私生活」, which sounded stiff
+    _, prompt = asked("Doire", query="你有什麼興趣？")
+    assert "輕鬆帶過" in prompt and "不要編出具體的私人細節" in prompt and "不要叫人去看介紹頁" in prompt
