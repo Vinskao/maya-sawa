@@ -42,6 +42,16 @@ flowchart TD
 ```
 
 - 助理決定「先查哪些資料」，研究員下結論。分析仍掛研究員的名字，助理不出聲音、不記經驗。
+- 聊天視窗也選得到四位助理（2026-12-28）。一般使用者走 `QAChain.get_work_answer`：提示只有姓名、職稱、範圍與文章，不讀角色資料、不附圖片；管理員仍是原本的角色聊天。
+
+```mermaid
+flowchart LR
+  Q[POST /qa/query] --> A{問的是助理？}
+  A -->|不是| C[原本的角色聊天]
+  A -->|是，管理員| C
+  A -->|是，一般使用者| W[get_work_answer<br/>只有職務與文章]
+```
+
 - 開發方法：改人或範圍時，同時改 JSON、三份排程指示的「研究助理」一行，以及前端 `src/storages/researchers.json` 的 `assistants`。頭像是 `public/assets/researcher-<id>.webp`，只裁頭部。
 
 ## 經驗與技能發展

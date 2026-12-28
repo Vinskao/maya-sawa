@@ -24,6 +24,10 @@ ANALYSIS_OWNERS_FROM = datetime.fromisoformat(_SETTINGS['analysisOwnersFrom'])
 ASSISTANTS = tuple(_SETTINGS['assistants'])
 
 
+def assistant_named(name: str | None) -> dict | None:
+    return next((one for one in ASSISTANTS if one['name'].lower() == (name or '').strip().lower()), None)
+
+
 def _japanese_speaker(presenter):
     """Only Maya has a Japanese version: Chin's days and Duo days (her part, 2026-12-08) add one read by Maya. Uiobbeci days are Chinese only."""
     key = presenter.get('japaneseSpeaker')
