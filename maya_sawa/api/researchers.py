@@ -37,7 +37,7 @@ def make_router(experience, analyses, readings, editor, now=lambda: datetime.now
             raise HTTPException(404, "Unknown researcher")
         return researcher
 
-    @router.get("", **public_data("三位研究員的技能、工作量與經驗", "AI 分析與研究"))
+    @router.get("", **public_data("兩位研究員和一位基金經理人的技能、工作量與經驗", "AI 分析與研究"))
     async def researchers():
         if kept and (now() - kept["at"]).total_seconds() < KEEP_SECONDS:
             return kept["reply"]

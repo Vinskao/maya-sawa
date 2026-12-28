@@ -32,9 +32,16 @@ def enabled() -> bool:
     return os.getenv("INVITATION_PROMOTION_ENABLED", "false").lower() == "true"
 
 
+def _line_up(people) -> str:
+    """Who is on, by job: Maya is the fund manager, the others are researchers (2026-12-28)."""
+    manager = any(person["id"] == "maya" for person in people)
+    counted = f"{COUNT[len(people) - manager]}位 AI 研究員"
+    return f"{counted}和一位 AI 基金經理人" if manager else counted
+
+
 def text_of(item) -> str:
     people, lines = item["speakers"], []
-    opening = (f"今天的市場精讀分享會，{COUNT[len(people)]}位 AI 研究員輪流講：" if len(people) > 1
+    opening = (f"今天的市場精讀分享會，{_line_up(people)}輪流講：" if len(people) > 1
                else f"今天的市場精讀分享會，由 AI {'基金經理人' if people[0]['id'] == 'maya' else '研究員'}{people[0]['name']}主講：")
     ending = f"{length(item['seconds'])}，免費，不用報名，想從哪一段聽都可以："
     names = {person["id"]: person["name"] for person in people}
