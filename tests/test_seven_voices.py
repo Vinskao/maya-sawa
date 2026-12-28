@@ -33,7 +33,7 @@ def spoken(who: str) -> str:
 
 def test_the_three_assistants_sound_fierce_and_young():
     assert '<prosody pitch="+2%" rate="+10%" volume="+20%">' in spoken("kagura")
-    assert '<prosody pitch="-17%" rate="+12%" volume="+20%">' in spoken("shuan")
+    assert '<prosody pitch="-6%" rate="+12%" volume="+20%">' in spoken("shuan")
     assert '<mstts:express-as style="angry"><prosody pitch="+0%" rate="+0%">' in spoken("doire")
 
 
