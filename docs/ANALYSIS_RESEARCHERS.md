@@ -26,6 +26,24 @@ flowchart LR
 - 名字由伺服器依種類算出，不請模型填，所以不會寫錯人，也不用改資料表。
 - `analysisOwnersFrom` 之前的版本不掛名，因為不是照這個分工寫的。
 
+## 研究助理
+
+2026-12-28 使用者決定：總經與產業再依市場細分，兩位研究員下面各有兩位助理。正本是 `config/market-presenters.json` 的 `assistants`。
+
+```mermaid
+flowchart TD
+  M[Maya<br/>基金經理人]
+  C[陳子晴<br/>總經研究員] --> K[Kagura<br/>台股總經研究助理]
+  C --> S[Shuan<br/>美股總經研究助理]
+  U[Uiobbeci<br/>產業研究員] --> Y[Yui<br/>美股產業研究助理]
+  U --> D[Doire<br/>台股產業研究助理]
+  C -->|總經結論| M
+  U -->|產業結論| M
+```
+
+- 助理決定「先查哪些資料」，研究員下結論。分析仍掛研究員的名字，助理不出聲音、不記經驗。
+- 開發方法：改人或範圍時，同時改 JSON、三份排程指示的「研究助理」一行，以及前端 `src/storages/researchers.json` 的 `assistants`。頭像是 `public/assets/researcher-<id>.webp`，只裁頭部。
+
 ## 經驗與技能發展
 
 2026-12-25 使用者決定：三人的角色與技能不同，經驗也會不同，所以記進資料庫，並顯示在關於頁。

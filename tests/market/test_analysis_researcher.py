@@ -62,9 +62,9 @@ def test_a_peer_comparison_keeps_the_researcher():
 
 
 @pytest.mark.parametrize("name, owners", [
-    ("market-us-macro-sonnet.md", ("陳子晴", "Uiobbeci", "Maya")),
-    ("market-taiwan-sonnet.md", ("Uiobbeci", "Maya")),
-    ("peer-comparison.md", ("Uiobbeci",)),
+    ("market-us-macro-sonnet.md", ("陳子晴", "Uiobbeci", "Maya", "Kagura", "Shuan", "Yui")),
+    ("market-taiwan-sonnet.md", ("Uiobbeci", "Maya", "Doire")),
+    ("peer-comparison.md", ("Uiobbeci", "Yui", "Doire")),
 ])
 def test_the_routines_write_as_the_researcher_in_charge(name, owners):
     text = (ROOT / "routines" / name).read_text(encoding="utf-8")

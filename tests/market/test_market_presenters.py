@@ -75,3 +75,13 @@ def test_maya_is_introduced_as_a_fund_manager_not_a_researcher():
     assert PRESENTERS['maya']['role'] == ROLES['maya'] == '基金經理人'
     assert called(PRESENTERS['maya']) == '基金經理人Maya'
     assert called(PRESENTERS['chin']) == '研究員陳子晴'
+
+
+def test_each_researcher_has_one_assistant_per_market():
+    from maya_sawa.services.market_presenters import ASSISTANTS, PRESENTERS
+
+    seats = {(one['reportsTo'], one['market']): (one['name'], one['role']) for one in ASSISTANTS}
+    assert seats == {
+        ('chin', 'taiwan'): ('Kagura', '台股總經研究助理'), ('chin', 'us'): ('Shuan', '美股總經研究助理'),
+        ('uiobbeci', 'us'): ('Yui', '美股產業研究助理'), ('uiobbeci', 'taiwan'): ('Doire', '台股產業研究助理')}
+    assert all(one['covers'] and one['id'] not in PRESENTERS for one in ASSISTANTS)

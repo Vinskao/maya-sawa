@@ -107,6 +107,12 @@
     "crypto": "maya",
     "outlook": "maya"
   },
+  "assistants": [
+    {"id": "kagura", "name": "Kagura", "reportsTo": "chin", "market": "taiwan", "role": "台股總經研究助理", "covers": "台灣的出口與外銷訂單、景氣燈號、央行利率、台幣匯率，以及這些數字對台股的影響。"},
+    {"id": "shuan", "name": "Shuan", "reportsTo": "chin", "market": "us", "role": "美股總經研究助理", "covers": "聯準會利率、通膨、就業、美債殖利率與信用利差，以及這些數字對美股的影響。"},
+    {"id": "yui", "name": "Yui", "reportsTo": "uiobbeci", "market": "us", "role": "美股產業研究助理", "covers": "美國雲端與晶片公司的財報、資本支出、法說展望，以及同業比較。"},
+    {"id": "doire", "name": "Doire", "reportsTo": "uiobbeci", "market": "taiwan", "role": "台股產業研究助理", "covers": "台灣供應鏈公司的每月營收、毛利、存貨與法說，以及訂單來自哪些美國客戶。"}
+  ],
   "castClips": {
     "trio": {
       "maya": ["reporterTrioMaya.mp4"],

@@ -20,6 +20,8 @@ CAST_CLIPS = _SETTINGS['castClips']
 # Whose field each kind of AI analysis is (analysis_researcher.py).
 ANALYSIS_OWNERS = _SETTINGS['analysisOwners']
 ANALYSIS_OWNERS_FROM = datetime.fromisoformat(_SETTINGS['analysisOwnersFrom'])
+# Two under each researcher, one per market (2026-12-28). They gather the facts; the researcher still signs the analysis.
+ASSISTANTS = tuple(_SETTINGS['assistants'])
 
 
 def _japanese_speaker(presenter):
