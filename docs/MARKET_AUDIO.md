@@ -319,6 +319,7 @@ flowchart LR
 - 潤稿用的個性：助理只用設定檔的版本，不讀人物表（表裡是私人的角色描寫）。
 - 畫面（2026-12-28 使用者決定）：棚內三位用同框影片（`reporterTrio…`），輪到助理就切到棚外的單人影片，說完切回棚內；沒有助理的舊集數照原本的組合。
 - 取景（2026-12-28 影片到齊）：助理的影片是直式全身（480×832），訪客只看第 116–416 列，也就是頭到腰，仍不超過上半部。YouTube 是 `youtube_daily.OUTSIDE_VIEW`，Learn 是 `learn.css` 的 `[data-outside]`，兩邊數字要一起改。頭要落在這個範圍內，新影片先對過再上傳。
+- 不露腹部（使用者 2026-12-29）：YouTube 一律等於沒有完整權限的人看到的畫面。衣服露出腹部的人要拉近，範圍寫在 `market-presenters.json` 的 `publicRows`（Doire 120–324、Kagura 186–382；下緣要落在上衣中間，切在領口會看起來像沒穿），YouTube 由 `youtube_daily.clip_view` 換算，Learn 在 `learn.css` 的 `[data-speaker]`，兩邊數字相同。新影片每一格都要看過；加了 `publicRows` 的人出現的集數版本會變，最新三集自動重傳，舊影片由使用者在 Studio 刪。
 - Shuan、Doire 各有兩支（檔名加 `2`），登記在 `castClips.solo` 與前端 `trioPlayback.ts` 的 `SOLO`。
 - 影片：`reporter{名字}.mp4` 上傳後自動改用。還沒有影片時，輪到助理就顯示只有頭部的圖（前端 `public/assets/reporter-<id>.webp`），Learn 頁和 YouTube 一樣。
 - 邀請函仍只列三位講者，助理的段落算在所屬研究員名下。

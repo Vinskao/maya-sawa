@@ -229,3 +229,24 @@ def test_a_tall_clip_is_shown_from_the_head_to_the_waist_and_never_below_the_top
                          capture_output=True, check=True).stdout
     column = [raw[row * 6:row * 6 + 3] for row in range(540)]
     assert len(column) == 540 and all(red > 200 and green < 60 and blue < 60 for red, green, blue in column[4:536])
+
+
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='ffmpeg not installed')
+@pytest.mark.parametrize('who', ['kagura', 'doire'])
+def test_the_belly_is_never_in_the_public_video(who, tmp_path):
+    """Red only inside the rows the public may see, blue everywhere else: not one blue row comes out."""
+    top, bottom = youtube_daily.PRESENTERS[who]['publicRows']
+    clip, out = str(tmp_path / 'tall.mp4'), str(tmp_path / 'out.mp4')
+    bands = f'color=c=blue:size=480x832:rate=16:duration=1,drawbox=y={top - 2}:h={bottom - top + 4}:c=red:t=fill'
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', bands, '-pix_fmt', 'yuv420p', clip], check=True)
+    subprocess.run(youtube_daily.framed_pingpong_command(clip, out, youtube_daily.clip_view(who)), check=True, capture_output=True)
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', out, '-frames:v', '1', '-vf', 'crop=2:540:960:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                         capture_output=True, check=True).stdout
+    assert len(raw) == 540 * 6 and all(raw[row * 6] > 200 and raw[row * 6 + 2] < 60 for row in range(540))
+
+
+def test_only_episodes_with_somebody_shown_closer_are_uploaded_again():
+    version = youtube_daily.video_version
+    assert version('cast:maya@0,shuan@5,chin@9') == version('cast:maya@0,uiobbeci@5') == f'{youtube_daily.VIDEO_VERSION}-cast'
+    assert version('cast:maya@0,doire@5') == version('cast:maya@0,kagura@5') == f'{youtube_daily.VIDEO_VERSION}-cast-closer'
+    assert youtube_daily.clip_view('yui') == youtube_daily.OUTSIDE_VIEW and youtube_daily.clip_view('maya') == youtube_daily.PUBLIC_VIEW

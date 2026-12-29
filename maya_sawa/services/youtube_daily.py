@@ -96,7 +96,11 @@ def video_version(voice: str) -> str:
     """Recorded with each upload. Versions before 2026-11-16 treated every non-Duo voice as Maya, so Uiobbeci episodes carry their own
     tag and are uploaded again; Maya and Duo episodes were already right."""
     presenter = presenter_for_voice(voice)
-    return VIDEO_VERSION if presenter in ("maya", "duo", "chin") else f"{VIDEO_VERSION}-{presenter}"
+    if presenter in ("maya", "duo", "chin"):
+        return VIDEO_VERSION
+    # Only the episodes with somebody who is now shown closer are uploaded again (2026-12-29).
+    closer = any("publicRows" in PRESENTERS[who] for who, _ in parse_timeline(voice)) if presenter == "cast" else False
+    return f"{VIDEO_VERSION}-{presenter}{'-closer' if closer else ''}"
 
 
 def clip_name(voice: str, sequence_index: int) -> str:
@@ -137,6 +141,20 @@ PUBLIC_VIEW = ("scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:10
 # out exactly as in PUBLIC_VIEW.
 OUTSIDE_VIEW = ("scale=1920:1498:force_original_aspect_ratio=decrease,pad=1920:1498:(ow-iw)/2:(oh-ih)/2:color=0x111111,"
                 "crop=1920:540:0:209")
+CLIP_ROWS = 832
+
+
+def clip_view(who: str) -> str:
+    """The frame of one speaker's clip. YouTube is always what somebody without full permission sees, so an assistant whose clothes
+    leave the belly bare is shown closer (2026-12-29): only the rows in `publicRows`. learn.css has the same numbers."""
+    person = PRESENTERS[who]
+    if "publicRows" not in person:
+        return OUTSIDE_VIEW if person.get("reportsTo") else PUBLIC_VIEW
+    top, bottom = person["publicRows"]
+    scale = 540 / (bottom - top)
+    height = 2 * int(CLIP_ROWS * scale / 2)
+    return (f"scale=1920:{height}:force_original_aspect_ratio=decrease,pad=1920:{height}:(ow-iw)/2:(oh-ih)/2:color=0x111111,"
+            f"crop=1920:540:0:{int(top * scale)}")
 
 
 # 2026-11-17: the node has one vCPU. A veryfast encode ran past 30 minutes, starved /healthz and got maya-sawa killed, so ffmpeg runs
@@ -220,7 +238,7 @@ def build_turns(folder: str, audio: Path, out: Path, total: float, voice: str, f
     for who in dict.fromkeys(who for who, _ in turns):
         clips[who], outside = [], bool(PRESENTERS[who].get("reportsTo"))
         for name in names[who]:
-            stem, make = f"{who}{len(clips[who])}", framed_pingpong_command
+            stem, make, view = f"{who}{len(clips[who])}", framed_pingpong_command, clip_view(who)
             source, played = Path(folder, stem + ".mp4"), Path(folder, stem + "-framed.mp4")
             try:
                 data = fetch(name)
@@ -229,9 +247,10 @@ def build_turns(folder: str, audio: Path, out: Path, total: float, voice: str, f
                 if not outside:
                     return False
                 # An assistant without a clip yet (2026-12-28) is a picture while speaking; the others keep theirs.
+                view = OUTSIDE_VIEW  # drawn for that frame
                 data, source, make = fetch(ASSISTANT_STILL.format(who)), Path(folder, stem + ".webp"), framed_still_command
             source.write_bytes(data)
-            result = run(make(str(source), str(played), OUTSIDE_VIEW if outside else PUBLIC_VIEW), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
+            result = run(make(str(source), str(played), view), capture_output=True, timeout=ENCODE_TIMEOUT_SECONDS)
             seconds = probe_seconds(str(played), run) if result.returncode == 0 and played.exists() else 0
             if seconds <= 0:
                 raise RuntimeError(f"presenter clip {name} could not be played backward")
