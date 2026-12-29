@@ -70,6 +70,44 @@ def team_problem(day: date, speakers: list[str] | None) -> str | None:
     return None
 
 
+# Whose skill a paragraph uses (owner, 2026-12-29: "whoever's skill is used must come out and speak"). Only words that belong to one
+# assistant; checked against the fourteen episodes before that day.
+_FINANCE = '(?:財報|營收|資本支出|財測|法說|毛利|每股)'
+_SKILLS = {who: re.compile(words) for who, words in {
+    'kagura': '外銷訂單|(?:台灣|海關|我國)[^，。]{0,6}出口|出口(?:年增|金額|統計|值)|景氣(?:對策)?(?:燈號|信號)|台幣[^，。]{0,4}(?:匯率|升值|貶值|升破|貶破|走強|走弱)|'
+              '(?:台灣|我國)央行|央行理監事',
+    'shuan': '聯準會|非農|殖利率|(?:實質|十年期|三十年期|政策)利率|美國[^，。]{0,6}(?:通膨|就業|失業|物價)|消費者物價|個人消費支出|信用利差|高收益債|淨流動性|金融壓力指數',
+    'yui': f'雲端(?:業者|服務商|大廠|巨頭)|(?:微軟|亞馬遜|谷歌|臉書|甲骨文|輝達|超微|博通|美光|高通|英特爾)[^，。]{{0,10}}{_FINANCE}',
+    'doire': '營收|毛利率|存貨|庫存|每股盈餘|每股獲利|法說',
+}.items()}
+
+
+def skills_used(paragraph: str) -> dict[str, str]:
+    """{assistant: the clause that uses that assistant's skill}. The figures of an American company are Yui's alone."""
+    found = {}
+    for clause in re.split('[，。]', paragraph):
+        theirs = [who for who, words in _SKILLS.items() if words.search(clause)]
+        for who in theirs:
+            if who != 'doire' or 'yui' not in theirs:
+                found.setdefault(who, clause.strip())
+    return found
+
+
+def skill_problem(day: date, script: str, speakers: list[str] | None) -> str | None:
+    """Which assistant's skill the script uses without that assistant explaining it, or None. Others may mention it as well."""
+    if day < ASSISTANTS_SPEAK_FROM or not speakers or check_speakers(script, speakers):
+        return None
+    used, explained = {}, set()
+    for who, part in zip(speakers, paragraphs(script)):
+        for owner, clause in skills_used(part).items():
+            used.setdefault(owner, clause)
+            if owner == who:
+                explained.add(owner)
+    missing = [f"「{clause[:40]}」用到 {who}（{PRESENTERS[who]['role']}）的技能，要有一段由 {who} 說明，放在 {PRESENTERS[who]['reportsTo']} 統整之前；"
+               '這件事今天沒有新內容就整句拿掉' for who, clause in used.items() if who not in explained]
+    return '用到誰的技能，那個人就要出來講：' + '。'.join(missing) if missing else None
+
+
 def _owner(paragraph: str) -> str | None:
     scores = {who: len(pattern.findall(paragraph)) for who, pattern in _PATTERNS.items()}
     best = max(scores.values())

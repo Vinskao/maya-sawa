@@ -17,7 +17,7 @@ TAP = "fb"
 ANSWER_LABELS = {"useful": "有幫助", "okay": "普通", "unclear": "不太懂"}
 REASON_LABELS = {"long": "太長", "hard": "太難", "known": "都知道了", "wrong": "內容有誤", "sound": "聲音不清楚"}
 NAVY, INK, MUTED, ACCENT, PAPER = "#091234", "#2C385C", "#626E8E", "#2452D2", "#F4F8FF"
-MAX_ROWS = 6
+MAX_ROWS = 8
 
 
 def enabled() -> bool:

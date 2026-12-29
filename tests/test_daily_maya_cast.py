@@ -153,6 +153,32 @@ def test_assistants_explain_and_their_researcher_sums_up_after_them():
     assert team_problem(day, ['nobody']) is None  # check_speakers already says so
 
 
+def test_whose_skill_is_used_has_to_speak():
+    """2026-12-29: the first episode with assistants gave the cloud companies' spending to Chin, so Yui, whose skill it is, was missing."""
+    from maya_sawa.services.daily_maya_cast import skill_problem
+
+    day = date(2026, 12, 29)
+    rates, cloud = '十年期實質利率沒有變。', '利率沒有下來。雲端業者的資本支出最新一季仍是兩千多億美元，沒有下修。'
+    revenue, both = '中磊十一月營收比去年多五成。', '這兩家營收有支撐。'
+    parts = ['追繳戶少了，壓力解除了嗎。', rates, cloud, revenue, both, '大盤壓力緩和。']
+    said = skill_problem(day, '\n\n'.join(parts), ['maya', 'shuan', 'chin', 'doire', 'uiobbeci', 'maya'])
+    assert '雲端業者的資本支出' in said and '由 yui 說明' in said and 'shuan' not in said and 'doire' not in said and 'kagura' not in said
+    parts.insert(3, '微軟這一季的資本支出又增加。')
+    assert skill_problem(day, '\n\n'.join(parts), ['maya', 'shuan', 'chin', 'yui', 'doire', 'uiobbeci', 'maya']) is None  # not all seven: nothing about Taiwan's exports
+    assert skill_problem(day, '\n\n'.join(['外銷訂單年增兩成。', *parts]), ['maya', 'maya', 'shuan', 'chin', 'yui', 'doire', 'uiobbeci', 'maya']).count('由 kagura 說明') == 1
+    assert skill_problem(date(2026, 12, 28), rates, ['chin']) is None and skill_problem(day, rates, ['chin', 'maya']) is None  # the count is reported elsewhere
+
+
+@pytest.mark.parametrize('text, who', [
+    ('海關出口金額創新高。', ['kagura']), ('景氣燈號轉為黃紅燈。', ['kagura']), ('台幣匯率升破三十。', ['kagura']), ('聯準會按兵不動。', ['shuan']),
+    ('美國十一月通膨降溫。', ['shuan']), ('輝達財報優於預期，毛利率持平。', ['yui', 'doire']), ('博通營收年增三成。', ['yui']), ('聯亞存貨增加。', ['doire']),
+    ('大盤量縮，維持率下滑。', []), ('賣壓出口在季線。', []), ('外資連買八天。', [])])
+def test_the_words_that_belong_to_one_assistant(text, who):
+    from maya_sawa.services.daily_maya_cast import skills_used
+
+    assert sorted(skills_used(text)) == sorted(who)
+
+
 def test_assistants_introduce_themselves_and_use_their_own_clips():
     from maya_sawa.services.daily_maya_cast import with_introductions
 

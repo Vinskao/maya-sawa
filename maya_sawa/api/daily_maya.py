@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
 
-from ..services.daily_maya_cast import cast_ids, cast_turns, check_speakers, owners_apply, team_problem
+from ..services.daily_maya_cast import cast_ids, cast_turns, check_speakers, owners_apply, skill_problem, team_problem
 from ..services.daily_maya_editorial import holding_disclosures, number_recitals
 from ..services.daily_maya_glossary import explain_message, missing_explanations
 from ..services.daily_maya_reading import FAREWELL, InvalidReading, validate_reading
@@ -156,6 +156,7 @@ def make_router(db, analyses, authorized, clock=lambda: datetime.now(timezone.ut
         if body.speakers:
             problems.append(check_speakers(body.content, body.speakers))
         problems.append(team_problem(date.fromisoformat(body.day), body.speakers))
+        problems.append(skill_problem(date.fromisoformat(body.day), body.content, body.speakers))
         # Listeners must understand the terms: first mention of an indicator needs a plain sentence saying what it is (2026-11-16).
         unexplained = missing_explanations(body.content)
         if unexplained:

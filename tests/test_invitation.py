@@ -32,6 +32,17 @@ def test_the_programme_follows_the_recording():
     assert programme[2]["also"] == ["半導體", "網通", "大銀微系統與力旺", "中華資安", "達發", "電源"] and programme[0]["also"] == []
 
 
+def test_assistants_who_speak_are_on_it_under_their_own_name():
+    """2026-12-29, the first episode with assistants: the invitation showed the three seniors only."""
+    row = EPISODES["2026-12-24"]
+    speakers = ["maya"] * 3 + ["shuan", "chin"] + ["doire"] * 4 + ["uiobbeci"] * 3 + ["maya"]
+    found = invitation.build({**row, "speakers": speakers}, {**row["recording"], "voice": "cast:maya@0.0,shuan@60.0,chin@90.0,doire@124.0,uiobbeci@300.0,maya@376.0"})
+    assert [(one["name"], one["role"]) for one in found["speakers"]] == [
+        ("Maya", "基金經理人"), ("Shuan", "美股總經研究助理"), ("陳子晴", "總經研究員"), ("Doire", "台股產業研究助理"), ("Uiobbeci", "產業研究員")]
+    assert [(part["at"], part["speaker"]) for part in found["programme"]] == [(0, "maya"), (60, "shuan"), (90, "chin"), (124, "doire"), (300, "uiobbeci"), (376, "maya")]
+    assert set(invitation.FIELDS) == set(invitation.ROLES) and len(invitation.ROLES) == 7
+
+
 def test_an_opening_without_its_own_heading_is_still_on_the_programme():
     """2026-12-25: the first heading went to the second speaker, so the programme began at 0:34 and Maya's opening was missing."""
     assert [(part["at"], part["speaker"], part["topic"]) for part in of("2026-12-25")["programme"]] == [

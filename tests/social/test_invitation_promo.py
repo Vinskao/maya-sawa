@@ -11,6 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
 from maya_sawa.services import invitation
+from maya_sawa.services.market_presenters import SPEAKERS
 from maya_sawa.services.social import invitation_promo as promo, service_promo
 from maya_sawa.services.social.outbox import SocialOutbox
 from maya_sawa.services.social.post_text import LIMITS, build_post
@@ -116,6 +117,34 @@ def test_every_size_draws_one_two_or_three_speakers(kind, size, speakers):
     assert image.convert("RGB").getpixel((3, 3)) == promo.BG
 
 
+SEVEN = ["maya", "maya", "kagura", "shuan", "chin", "chin", "yui", "yui", "doire", "doire", "uiobbeci", "uiobbeci", "maya"]
+
+
+@pytest.mark.parametrize("speakers", [["maya"] * 5 + ["shuan"] * 2 + ["chin"] * 3 + ["maya"] * 3, ["maya"] * 3 + ["shuan"] * 2 + ["chin"] * 2 + ["doire"] * 3 + ["uiobbeci"] * 3, SEVEN])
+@pytest.mark.parametrize("kind", ["post", "preview", "line"])
+def test_every_speaker_up_to_seven_has_a_face_on_every_size(kind, speakers, monkeypatch):
+    drawn, real = [], promo._Page.photo
+
+    def photo(page, who, at, width):
+        drawn.append((who, *at, width))
+        real(page, who, at, width)
+    monkeypatch.setattr(promo._Page, "photo", photo)
+    promo._drawn.cache_clear()
+    picture(kind, speakers=speakers, recording={**ROW["recording"], "voice": "none"})
+    width, height = promo.SIZES[kind]
+    assert sorted(one[0] for one in drawn) == sorted(set(speakers))
+    assert all(x >= 0 and y >= 0 and x + wide <= width and y + wide * 1.25 <= height and wide >= 100 for _, x, y, wide in drawn)
+    for index, (_, x, y, wide) in enumerate(drawn):                      # no face covers another one
+        assert all(x + wide <= x2 or x2 + wide2 <= x or y + wide * 1.25 <= y2 or y2 + wide2 * 1.25 <= y for _, x2, y2, wide2 in drawn[index + 1:])
+
+
+def test_the_line_up_is_said_by_job():
+    say = lambda *ids: promo._line_up([{"id": who} for who in ids])
+    assert say(*dict.fromkeys(SEVEN)) == "兩位 AI 研究員、四位研究助理和一位 AI 基金經理人"
+    assert say("maya", "shuan", "chin") == "一位 AI 研究員、一位研究助理和一位 AI 基金經理人"
+    assert say("maya", "chin") == "一位 AI 研究員和一位 AI 基金經理人" and say("chin", "uiobbeci") == "兩位 AI 研究員"
+
+
 def test_a_title_breaks_at_its_comma_not_inside_a_word():
     measure = lambda text, size: len(text) * size
     assert promo.title_lines("融資追繳升溫，聯亞與網通看庫存變現", 72, 40, 936, 210, measure)[1] == ["融資追繳升溫，", "聯亞與網通看庫存變現"]
@@ -126,7 +155,7 @@ def test_a_title_breaks_at_its_comma_not_inside_a_word():
 
 
 def test_each_researcher_has_a_portrait_in_business_wear():
-    for who in ("maya", "chin", "uiobbeci"):
+    for who in SPEAKERS:
         assert Image.open(promo.PORTRAITS / f"{who}.jpg").size == (640, 800)
 
 

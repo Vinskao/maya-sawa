@@ -16,13 +16,14 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from ..invitation import CLOSING, FIELDS, NAME, NOTE, TAIPEI, clock, day_name, length
+from ..market_presenters import PRESENTERS
 from .card import _font, fit_lines, fit_size
 
 SERIES = "invite"
 HOURS = range(10, 18)   # the reading is approved a little after 10:00; in the evening "today" is nearly over
 MAX_TEXT = 300          # with the address and the note it stays under Threads' 500
 LAB = "TY 市場研究室"
-COUNT = {1: "一", 2: "兩", 3: "三"}
+COUNT = {1: "一", 2: "兩", 3: "三", 4: "四"}
 PORTRAITS = Path(__file__).resolve().parent / "speakers"
 SIZES = {"post": (1080, 1350), "preview": (1200, 630), "line": (1024, 676)}
 BG, NAVY, INK, MUTED, RULE, ACCENT = (244, 248, 255), (9, 18, 52), (44, 56, 92), (98, 110, 142), (212, 221, 240), (36, 82, 210)
@@ -33,10 +34,16 @@ def enabled() -> bool:
 
 
 def _line_up(people) -> str:
-    """Who is on, by job: Maya is the fund manager, the others are researchers (2026-12-28)."""
-    manager = any(person["id"] == "maya" for person in people)
-    counted = f"{COUNT[len(people) - manager]}位 AI 研究員"
-    return f"{counted}和一位 AI 基金經理人" if manager else counted
+    """Who is on, by job: the fund manager, the researchers and their assistants."""
+    seniors, assistants = _by_rank(people)
+    manager = any(person["id"] == "maya" for person in seniors)
+    groups = [f"{COUNT[count]}位{job}" for count, job in ((len(seniors) - manager, " AI 研究員"), (len(assistants), "研究助理"), (int(manager), " AI 基金經理人")) if count]
+    return "和".join(filter(None, ["、".join(groups[:-1]), groups[-1]]))
+
+
+def _by_rank(people) -> tuple[list, list]:
+    assistants = [person for person in people if PRESENTERS[person["id"]].get("reportsTo")]
+    return [person for person in people if person not in assistants], assistants
 
 
 def text_of(item) -> str:
@@ -134,6 +141,29 @@ class _Page:
         if lab:
             self.put((at[0], y + name * 1.28 + role * 1.4), LAB, lab, width=width)
 
+    def crowd(self, people, box, gap, name, role, rows=2, centred=False):
+        """More than three people: the seniors above their assistants (or all in one row), as large as the box allows. Returns its bottom.
+        One type size for all names, and an assistant's long job on two lines: 台股總經／研究助理."""
+        left, top, width, height = box
+        lines = [line for line in _by_rank(people) if line] if rows == 2 else [people]
+        jobs = {person["id"]: person["role"].partition("研究助理") for person in people}
+        words = [name * 1.6 + role * (2.7 if any(jobs[person["id"]][1] for person in line) else 1.45) for line in lines]
+        most = max(map(len, lines))
+        wide = min((width - gap * (most - 1)) / most, (height - gap * (len(lines) - 1) - sum(words)) / len(lines) / 1.25)
+        name = min(fit_size(person["name"], name, 16, wide, self.measure("Bold")) for person in people)
+        role = min(fit_size(jobs[person["id"]][0], role, 14, wide, self.measure("Regular")) for person in people)
+        y = top
+        for tall, line in zip(words, lines):
+            start = left + (width - wide * len(line) - gap * (len(line) - 1)) / 2 if centred else left
+            for index, person in enumerate(line):
+                x, below = start + index * (wide + gap), y + wide * 1.25 + name * .25
+                self.photo(person["id"], (x, y), wide)
+                self.put((x, below), person["name"], name, "Bold", NAVY)
+                for row, text in enumerate(filter(None, jobs[person["id"]][:2])):
+                    self.put((x, below + name * 1.3 + row * role * 1.25), text, role)
+            y += wide * 1.25 + tall + gap
+        return y - gap
+
     def heading(self, at, size):
         """Name of the series, and that this is an invitation."""
         self.put(at, NAME, size, "Bold", NAVY)
@@ -192,7 +222,10 @@ def _post(page, item):
     count = len(people)
     need = sum(_row_height(row, 34, True) for row in item["programme"])
     wide = min((column - gap * (count - 1)) / count, 420, max(236, (floor - need - 24 - words - top) / 1.25))
-    if count == 1:
+    begin = None
+    if count > 3:
+        begin = page.crowd(people, (margin, top, column, max(300, floor - need * .8 - 24 - top)), 20 if count < 6 else 14, 36, 26, rows=1) + 20
+    elif count == 1:
         person, side = people[0], margin + wide + 44
         page.photo(person["id"], (margin, top), wide)
         middle = top + wide * 1.25 - 236
@@ -203,7 +236,7 @@ def _post(page, item):
     else:
         for index, person in enumerate(people):
             page.person(person, (margin + index * (column + gap) / count, top), wide, 46, 31, 28)
-    begin = top + wide * 1.25 + words + 14
+    begin = begin or top + wide * 1.25 + words + 14
     _programme(page, item, (margin, begin, column, floor - begin))
     page.put((margin, page.height - 116), NOTE, 25, fill=MUTED, width=column)
     page.put((margin, page.height - 74), "tymultiverse.cc/tools/reading", 32, "Bold", NAVY)
@@ -213,14 +246,17 @@ def _post(page, item):
 def _preview(page, item):
     margin, people = 56, item["speakers"]
     count, gap = len(people), 22
-    wide = {1: 330, 2: 262, 3: 178}[count]
-    left = page.width - margin - wide * count - gap * (count - 1)
+    wide = {1: 330, 2: 262, 3: 178}.get(count, 0)
+    left = page.width - margin - wide * count - gap * (count - 1) if wide else 556
     column = left - margin - 44
     page.heading((margin, 54), 30)
     page.put((margin, 98), day_name(item["day"]), 25)
     page.block((margin, 160), item["title"], (column, 290), 62, 36)
     page.put((margin, page.height - 124), "，".join(filter(None, ["線上免費收聽", length(item["seconds"])])), 26, width=column)
     page.put((margin, page.height - 80), "tymultiverse.cc/tools/reading", 27, "Bold", NAVY, column)
+    if count > 3:
+        page.crowd(people, (left, 46, page.width - margin - left, page.height - 76), gap, 28, 21)
+        return
     name, role = {1: (46, 30), 2: (40, 27), 3: (34, 23)}[count]
     top = (page.height - wide * 1.25 - name * 1.6 - role * 1.4) / 2
     for index, person in enumerate(people):
@@ -240,6 +276,10 @@ def _line(page, item):
         page.put((side, 330), person["name"], 74, "Bold", NAVY, room - 60)
         page.put((side, 430), person["role"], 42, width=room - 60)
         page.put((side, 492), FIELDS[person["id"]], 36, fill=MUTED, width=room - 60)
+        return
+    if len(people) > 3:
+        one = len(people) <= 5
+        page.crowd(people, (margin, 170 if one else 114, page.width - 2 * margin, page.height - 126), 22, *((38, 28) if one else (32, 23)), rows=1 if one else 2, centred=True)
         return
     left = (page.width - wide * len(people) - gap * (len(people) - 1)) / 2
     for index, person in enumerate(people):

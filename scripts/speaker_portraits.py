@@ -1,6 +1,6 @@
 """Portraits of the researchers for the invitations (docs/INVITATIONS.md): business wear, head to chest, the same head size in each.
 
-usage: python scripts/speaker_portraits.py <folder with the character pictures> [folder for the website's .webp copies]
+usage: python scripts/speaker_portraits.py <folder with the character pictures> [folder for the website's .webp copies] [only these ids, by comma]
 Writes maya_sawa/services/social/speakers/<id>.jpg. A new picture needs its line in PEOPLE; look at the result before committing.
 """
 import random
@@ -12,8 +12,11 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parents[1] / "maya_sawa" / "services" / "social" / "speakers"
 # file, centre of the head, top of the hair, chin (pixels of the source)
-PEOPLE = {"maya": ("MayaBusiness.png", 1743, 1429, 1995), "chin": ("reporter陳子晴.png", 534, 292, 490), "uiobbeci": ("UiobbeciBusiness.png", 1754, 2229, 2805)}
-BACK = {"maya": ((98, 108, 122), (52, 59, 71)), "chin": ((244, 226, 196), (205, 172, 128)), "uiobbeci": ((158, 170, 194), (98, 110, 138))}
+PEOPLE = {"maya": ("MayaBusiness.png", 1743, 1429, 1995), "chin": ("reporter陳子晴.png", 534, 292, 490), "uiobbeci": ("UiobbeciBusiness.png", 1754, 2229, 2805),
+          "kagura": ("KaguraBusiness.png", 1747, 1731, 2281), "shuan": ("ShuanBusiness.png", 1833, 2133, 2647),
+          "yui": ("YuiBusiness.png", 1640, 2160, 2650), "doire": ("DoireBusiness.png", 1734, 1165, 1777)}
+BACK = {"maya": ((98, 108, 122), (52, 59, 71)), "chin": ((244, 226, 196), (205, 172, 128)), "uiobbeci": ((158, 170, 194), (98, 110, 138)),
+        "kagura": ((206, 214, 226), (140, 152, 172)), "shuan": ((232, 220, 204), (176, 156, 134)), "yui": ((214, 226, 224), (146, 166, 166)), "doire": ((216, 206, 226), (150, 138, 168))}
 W, H = 640, 800
 HEAD, TOP = .685, .08     # height of the head and the room above it, as parts of the picture
 
@@ -73,7 +76,7 @@ def portrait(name, source):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    for who in PEOPLE:
+    for who in (sys.argv[3].split(",") if len(sys.argv) > 3 else PEOPLE):
         picture = portrait(who, Path(sys.argv[1]))
         picture.save(OUT / f"{who}.jpg", quality=90, optimize=True)
         if len(sys.argv) > 2:

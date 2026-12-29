@@ -1,20 +1,21 @@
 """The invitation to one daily reading (2026-12-25, docs/INVITATIONS.md): who speaks today, about what, from which minute.
 
-Every episode is given by one to three researchers, each on the field that researcher knows, so it is presented like a
+Every episode is given by up to seven people, each on the field that researcher knows, so it is presented like a
 seminar. Nothing here is written by a model: the subjects are the headings of the approved reading, the speakers are its own,
 and the times come from the finished recording. Only the speakers of that day are named, nobody else.
-An assistant's part counts for the researcher who sums it up: the cards hold three portraits, and Yui has no business photo yet.
+Since 2026-12-29 the four assistants are on it like everybody else who speaks (owner: "I only saw the three seniors").
 """
 import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from .daily_maya_cast import check_speakers, infer_speakers, owners_apply, paragraphs, parse_timeline
-from .market_presenters import PRESENTERS
+from .market_presenters import PRESENTERS, SPEAKERS
 
 TAIPEI = ZoneInfo("Asia/Taipei")
-ROLES = {"maya": "基金經理人", "chin": "總經研究員", "uiobbeci": "產業研究員"}
-FIELDS = {"maya": "大盤、槓桿與部位", "chin": "利率、通膨與流動性", "uiobbeci": "產業、營收與存貨"}
+ROLES = {who: PRESENTERS[who]["role"] for who in SPEAKERS}
+FIELDS = {"maya": "大盤、槓桿與部位", "chin": "利率、通膨與流動性", "uiobbeci": "產業、營收與存貨",
+          "kagura": "台灣出口、景氣與台幣", "shuan": "美國利率、通膨與就業", "yui": "美國雲端與晶片公司", "doire": "台灣公司的營收與存貨"}
 NAME = "市場精讀分享會"
 NOTE = "講者是 TY Multiverse 的 AI 研究團隊。內容由公開資料整理，非投資建議。"
 OPENING, CLOSING = "開場", "結語"
@@ -39,17 +40,12 @@ def _sections(reading: str | None) -> list[tuple[str, str]]:
             for heading, text in zip(parts[1::2], parts[2::2]) if not _SKIP.search(heading)]
 
 
-def _host(who: str) -> str:
-    return PRESENTERS[who].get("reportsTo") or who
-
-
 def _turns(row: dict) -> list[dict]:
     """The script as turns of one speaker each, with the subjects whose text that turn covers."""
     spoken = paragraphs(row["content"])
     speakers = row.get("speakers")
     if not speakers or check_speakers(row["content"], speakers):
         speakers = infer_speakers(spoken)
-    speakers = [_host(who) for who in speakers]
     turns, turn_of = [], []
     for who in speakers:
         if not turns or turns[-1]["speaker"] != who:
@@ -78,8 +74,8 @@ def build(row: dict, recording: dict | None) -> dict | None:
     turns, title = _turns(row), (row.get("title") or "").strip()
     marks = []
     for who, at in parse_timeline(recording["voice"]) if recording else []:
-        if not marks or marks[-1][0] != _host(who):
-            marks.append((_host(who), at))
+        if not marks or marks[-1][0] != who:
+            marks.append((who, at))
     if recording and len(turns) == 1:
         marks = [(turns[0]["speaker"], 0.0)]
     timed = [who for who, _ in marks] == [turn["speaker"] for turn in turns]
