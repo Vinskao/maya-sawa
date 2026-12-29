@@ -562,7 +562,9 @@ async def query_document(request: QueryRequest, http_request: Request):
         HTTPException: 當查詢失敗時拋出 HTTP 異常
     """
     claims = enforce_qa_rate_limit(http_request)
-    refusal = check_daily_quota(claims)
+    # Page questions are cut to length by PageAnalyzer. A long question is refused before it uses up one of the day's.
+    too_long = claims and not (request.analysis_type or "").startswith("page_") and len(request.text) > Config.QA_MAX_QUESTION_CHARS
+    refusal = {"reason": "too_long", "limit": Config.QA_MAX_QUESTION_CHARS} if too_long else check_daily_quota(claims)
     if refusal:
         return {
             "success": True,

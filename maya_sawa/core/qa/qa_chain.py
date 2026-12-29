@@ -1,11 +1,12 @@
 import logging
 import re
+from functools import lru_cache
 from typing import Dict, List, Optional
 from ..processing.langchain_shim import Document, PromptTemplate, ChatOpenAI
 from maya_sawa.people import NameDetector, ProfileManager, PersonalityPromptBuilder, PeopleWeaponManager, NameAdapter
 from ..config import chat_settings
 from ..config.config_manager import config_manager
-from ...services import gemini_models
+from ...services import gemini_budget, gemini_models
 from maya_sawa.people.relationship_context import build_context, request_context, with_context
 
 logger = logging.getLogger(__name__)
@@ -46,9 +47,18 @@ def qa_llm_kwargs(llm_config: dict) -> dict:
     return kwargs
 
 
+@lru_cache(maxsize=1)
+def _gemini_http_client():
+    """One shared client whose every request first takes its cost from the site's daily Gemini budget."""
+    from openai import DefaultHttpxClient
+    return DefaultHttpxClient(event_hooks={"request": [gemini_budget.reserve_chat_request]})
+
+
 def qa_llm(llm_config: dict):
     """The chat model; with Gemini, the spare Lite model answers if the pinned one fails."""
     kwargs = qa_llm_kwargs(llm_config)
+    if "base_url" in kwargs:
+        kwargs["http_client"] = _gemini_http_client()
     llm = ChatOpenAI(**kwargs)
     if "base_url" in kwargs and kwargs["model"] != gemini_models.SPARE and hasattr(llm, "with_fallbacks"):
         llm = llm.with_fallbacks([ChatOpenAI(**{**kwargs, "model": gemini_models.SPARE})])

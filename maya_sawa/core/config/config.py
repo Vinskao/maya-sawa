@@ -229,6 +229,10 @@ class Config:
     # Maya QA chat daily allowance (paid Gemini key): guests blocked, see core/services/qa_daily_quota.py
     QA_DAILY_LIMIT_STANDARD = int(os.getenv("QA_DAILY_LIMIT_STANDARD", "3"))
     QA_DAILY_LIMIT_PRIVILEGED = int(os.getenv("QA_DAILY_LIMIT_PRIVILEGED", "30"))
+    QA_MAX_QUESTION_CHARS = int(os.getenv("QA_MAX_QUESTION_CHARS", "2000"))
+    # Everything Gemini may cost per Taipei day, whoever asks, and the part members may use (services/gemini_budget.py)
+    GEMINI_DAILY_BUDGET_USD = float(os.getenv("GEMINI_DAILY_BUDGET_USD", "1"))
+    GEMINI_MEMBER_SHARE = float(os.getenv("GEMINI_MEMBER_SHARE", "0.5"))
     QA_PRIVILEGED_ROLES = os.getenv("QA_PRIVILEGED_ROLES", "manage-users,checker")
     QA_UNLIMITED_USERNAMES = os.getenv("QA_UNLIMITED_USERNAMES", "chiaki")
     # Sign-in -> character the AI treats the user as, "login:Name,login2:Name2" (people/relationship_context.py)

@@ -13,7 +13,9 @@ flowchart TD
   Q[POST /qa/query] --> R[每分鐘限流 enforce_qa_rate_limit]
   R --> T{有效 Keycloak token?}
   T -- 否 --> G[回「需要先登入」，不呼叫模型]
-  T -- 是 --> U{preferred_username 在 QA_UNLIMITED_USERNAMES?}
+  T -- 是 --> B{全站今日額度還有?}
+  B -- 否 --> Z[回「全站額度用完」，不呼叫模型]
+  B -- 是 --> U{preferred_username 在 QA_UNLIMITED_USERNAMES?}
   U -- chiaki --> A[呼叫 Gemini]
   U -- 否 --> P{有特殊角色?}
   P -- 否 --> S[每日 3 次 QA_DAILY_LIMIT_STANDARD]
@@ -24,8 +26,10 @@ flowchart TD
   C -- 否 --> A
 ```
 - 計數 key：`qa_daily:{sub}:{YYYY-MM-DD 台北}`，存 Redis（2 天過期），Redis 掛掉退回程序記憶體。
-- 被擋時回 HTTP 200 + `quota: {reason: login_required|daily_limit, limit}` 與中英文柔性文案，前端不用改就能顯示；不存對話。
+- 被擋時回 HTTP 200 + `quota: {reason: login_required|daily_limit|site_limit|too_long, limit}` 與中英文柔性文案，前端不用改就能顯示；不存對話。
 - 每次嘗試都計數（含模型後來失敗的），避免重試刷額度。
+
+- 個人題數之外還有全站每日總上限（2026-12-30），連不限題數的帳號也算在內：[GEMINI_BUDGET.md](GEMINI_BUDGET.md)。用完時 `reason` 是 `site_limit`；單題超過 2,000 字是 `too_long`，兩者都不扣個人題數。
 
 ## 使用者身分與角色關係（2026-12-11）
 - `QA_USER_CHARACTERS`（`登入:角色`，逗號分隔）：`tianyikao@gmail.com:Wavo`。這個帳號登入時，每個 AI 角色都把使用者當成 Wavo 本人，帶入 Wavo 的資料與彼此關係。帳號也列在 `QA_UNLIMITED_USERNAMES`，和 chiaki 一樣不限次數。

@@ -14,7 +14,7 @@ import os
 import httpx
 
 from ..services.ai_visibility import AUTO_PLATFORMS, pending_by_platform, KEYWORDS, PLATFORMS, gemini_result, summarize, validate_results, weekly_keywords
-from ..services import gemini_models
+from ..services import gemini_budget, gemini_models
 from .market import _verify_agent_key
 
 logger = logging.getLogger(__name__)
@@ -152,6 +152,7 @@ def _social_view() -> dict | None:
 def ask_gemini(keyword: str, key: str) -> dict:
     """Ask Gemini the keyword verbatim, as a user would, with Google Search grounding on (free tier)."""
     for model in dict.fromkeys([GEMINI_MODEL, gemini_models.SPARE]):
+        gemini_budget.reserve(model, len(keyword), search=True)
         response = httpx.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
             headers={"x-goog-api-key": key, "Content-Type": "application/json"},

@@ -12,6 +12,7 @@ from typing import Dict, Any, Optional, List
 
 from .base import BaseAIProvider, AIResponse
 from ...core.config.config import Config
+from .. import gemini_budget
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,7 @@ class GeminiProvider(BaseAIProvider):
             full_prompt += f"User: {prompt}"
             
             # Generate response
+            gemini_budget.reserve(self.model_id, len(full_prompt))
             response = model.generate_content(full_prompt)
             
             content = response.text

@@ -4,6 +4,7 @@
 - logged-in accounts without special roles: QA_DAILY_LIMIT_STANDARD (3) a day
 - accounts with other roles (e.g. manage-users): QA_DAILY_LIMIT_PRIVILEGED a day
 - usernames in QA_UNLIMITED_USERNAMES (chiaki): unlimited
+The whole site also has one daily Gemini budget (services/gemini_budget.py); nobody's question starts once it is used up.
 The day rolls over at midnight Asia/Taipei. Counts live in Redis, in memory if Redis is down.
 """
 
@@ -16,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 from ..config import chat_settings
 from ..config.config import Config
+from ...services import gemini_budget
 from ..database.connection_pool import get_pool_manager
 
 logger = logging.getLogger(__name__)
@@ -25,8 +27,7 @@ _TZ = ZoneInfo("Asia/Taipei")
 
 def refusal_answer(reason: str, language: str, limit: int) -> str:
     suffix = "_EN" if (language or "").lower() == "english" else ""
-    key = "LOGIN_REQUIRED" if reason == "login_required" else "DAILY_LIMIT"
-    return chat_settings.message(key + suffix).format(limit=limit)
+    return chat_settings.message(reason.upper() + suffix).format(limit=limit)
 
 
 def _is_unlimited(claims: dict) -> bool:
@@ -60,7 +61,10 @@ def check_daily_quota(claims: Optional[dict]) -> Optional[dict]:
     """Return None when the question may go ahead, else {"reason", "limit"}. Counts the attempt."""
     if not claims:
         return {"reason": "login_required", "limit": 0}
-    if _is_unlimited(claims):
+    unlimited = _is_unlimited(claims)
+    if not gemini_budget.is_open(member=not (unlimited or claims.get("_is_manage_users"))):
+        return {"reason": "site_limit", "limit": 0}
+    if unlimited:
         return None
     limit = _limit_for(claims)
     subject = claims.get("sub") or claims.get("preferred_username") or "unknown"

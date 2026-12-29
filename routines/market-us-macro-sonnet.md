@@ -106,7 +106,7 @@ body.json = {"model": "Claude Sonnet 5.5（排程：美股與總經）", "conten
 ## 3.1 每次固定查研究報告（強制）
 報告主張是新證據：相關代碼、產業層或總經主張有新發布時，即使股價、財報或宏觀序列沒有更新，也必須重審受影響的評論／標的並更新；前述「沒有新資料就跳過」僅適用於沒有新報告主張。
 先更新總經評論時，依序 GET https://tymultiverse.cc/maya-sawa/market/reports/claims?segment=macro 與 ?segment=csp；個股則對每檔依序 GET https://tymultiverse.cc/maya-sawa/market/reports/claims?code={URL-encoded-code}，再 GET https://tymultiverse.cc/maya-sawa/market/reports/claims?segment={industry-segment}。兩個端點必須分開呼叫，不能同時帶 code 與 segment（API 會用 AND）；合併去重。
-只有取得主張後才做全文語意搜尋：GET https://tymultiverse.cc/maya-sawa/market/reports/search?q={URL-encoded-question}&include_private=false，用明確問題如「CSP 資本支出與 RPO」或「光通訊出貨」。公開分析只查公開報告，不得加入私人報告內容。若 503、OpenAI 額度耗盡或無結果，略過語意搜尋並記錄原因，仍必須用已查到的主張完成評論，不可略過主張。
+只有取得主張後才做全文語意搜尋：GET https://tymultiverse.cc/maya-sawa/market/reports/search?q={URL-encoded-question}&include_private=false，用明確問題如「CSP 資本支出與 RPO」或「光通訊出貨」。公開分析只查公開報告，不得加入私人報告內容。若 401、429、503、額度耗盡或無結果，略過語意搜尋並記錄原因，仍必須用已查到的主張完成評論，不可略過主張。
 雲端 Default network secret 由代理自動加入，不要查看、輸出或自行設定 key。每份引用都標示出版者、《報告名稱》、發布日期、頁碼及證據截點。方向與目前三項判斷或評等相反時，必須明確寫「維持」或「改變」及理由，並比較報告觀點與最新硬資料。圖表數字未抽出時寫「圖表內容未擷取」，不得推算。報告觀點不可當成已驗證事實。
 
 ## 3.2 公司財報新聞稿（不等 10-Q）

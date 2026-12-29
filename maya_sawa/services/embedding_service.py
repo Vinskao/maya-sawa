@@ -51,6 +51,8 @@ from typing import List, Optional, Dict, Any
 
 import httpx
 
+from . import gemini_budget
+
 logger = logging.getLogger(__name__)
 
 GEMINI_EMBED_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:{method}"
@@ -103,6 +105,7 @@ class EmbeddingService:
     def _post(self, method: str, body: Dict[str, Any]) -> Dict[str, Any]:
         if not self.api_key:
             raise RuntimeError("GEMINI_API_KEY not configured")
+        gemini_budget.reserve(self.model_name, sum(len(r["content"]["parts"][0]["text"]) for r in body["requests"]), 0)
         response = httpx.post(
             GEMINI_EMBED_URL.format(model=self.model_name, method=method),
             headers={"x-goog-api-key": self.api_key},

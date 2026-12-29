@@ -10,13 +10,16 @@ import asyncio
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 import httpx
 
 from ..core.public_api import public_data
 from ..core.auth.keycloak import require_manage_users_request, require_member_request
+from ..core.services.ai_rate_limiter import enforce_ai_rate_limit
+from ..core.services.qa_daily_quota import check_daily_quota, refusal_answer
+from ..services import gemini_budget
 from ..core.config.config import Config
 from ..databases.market_reports_db import market_reports_db
 from ..databases.market_report_claims_inbox_db import (
@@ -45,6 +48,7 @@ market_report_claims_inbox_db = ClaimInboxDatabase(
 )
 
 MEMBER_DAILY_UPLOADS = 5  # reports a member may upload per Taipei day; the owner has no limit
+MEMBER_INDEX_CHARS = 400_000  # characters of one member report that are embedded (paid); the rest is stored and found by keyword only
 TAIPEI = ZoneInfo("Asia/Taipei")
 
 
@@ -185,6 +189,16 @@ async def upload_report(
     return {"report": report_for_viewer(report, uploaded_by), "duplicate": False}
 
 
+def _first_chunks(chunks: list[dict], characters: int) -> list[dict]:
+    kept, used = [], 0
+    for chunk in chunks:
+        used += len(chunk["text"])
+        if used > characters:
+            break
+        kept.append(chunk)
+    return kept
+
+
 async def process_queued_report(report_id: str) -> None:
     """Extract and index a persisted PDF after the upload response has been sent."""
     try:
@@ -210,20 +224,24 @@ async def process_queued_report(report_id: str) -> None:
             logger.warning("Report %s quarantined: %s", report_id, review.reason)
             return
         await asyncio.to_thread(market_reports_db.update_upload_extracted, report_id, pages)
+        # A member's upload stays out of the claim extraction queue (and so out of the public analyses) until the owner approves it.
+        held = report.get("visibility") == "owner"
         chunks = chunk_pages(pages)
+        if held:
+            open_today = await asyncio.to_thread(gemini_budget.is_open, member=True)
+            chunks = _first_chunks(chunks, MEMBER_INDEX_CHARS) if open_today else []
         try:
-            vectors = await asyncio.to_thread(
-                get_embedding_service().embed_documents, [item["text"] for item in chunks]
-            )
-            await asyncio.to_thread(market_reports_db.add_chunks, report_id, chunks, vectors)
+            if chunks:
+                vectors = await asyncio.to_thread(
+                    get_embedding_service().embed_documents, [item["text"] for item in chunks]
+                )
+                await asyncio.to_thread(market_reports_db.add_chunks, report_id, chunks, vectors)
         except Exception as exc:
             logger.warning(
                 "Semantic indexing unavailable for report %s: %s",
                 report_id,
                 type(exc).__name__,
             )
-        # A member's upload stays out of the claim extraction queue (and so out of the public analyses) until the owner approves it.
-        held = report.get("visibility") == "owner"
         await asyncio.to_thread(market_reports_db.set_upload_status, report_id, "awaiting_review" if held else "claims_pending")
     except Exception as exc:
         logger.exception("Background processing failed for market report %s", report_id)
@@ -324,6 +342,7 @@ async def list_report_claims(
 
 @router.get("/search")
 async def search_reports(
+    request: Request,
     q: str,
     code: str | None = None,
     segment: str | None = None,
@@ -339,6 +358,10 @@ async def search_reports(
         _verify_agent(x_market_agent_key)
     elif include_private:
         _verify_agent(None)
+    else:  # the search text is embedded by Gemini, so a reader signs in and it counts as one of the day's questions
+        refusal = check_daily_quota(enforce_ai_rate_limit(request, allow_anonymous=False))
+        if refusal:
+            raise HTTPException(status_code=429, detail=refusal_answer(refusal["reason"], "chinese", refusal["limit"]))
     try:
         vector = await asyncio.to_thread(get_embedding_service().embed_query, q.strip())
         return {

@@ -159,6 +159,8 @@ spec:
           value: "1"
         - name: AI_RATE_LIMIT_ANONYMOUS_PER_MINUTE
           value: "1"
+        - name: GEMINI_DAILY_BUDGET_USD  # all Gemini use per Taipei day, estimated; nothing is sent past it (docs/GEMINI_BUDGET.md)
+          value: "1"
         - name: QA_UNLIMITED_USERNAMES  # Keycloak preferred_username is the sign-in email, not 'chiaki'; comma separated, matched case-insensitively
           value: "chiaki,sackerchiaki@gmail.com,tianyikao@gmail.com"
         - name: QA_USER_CHARACTERS  # sign-in -> character the AI chat treats the user as (people/relationship_context.py)

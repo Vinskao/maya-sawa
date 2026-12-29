@@ -94,7 +94,7 @@ body.json = {"model": "Claude Sonnet 5.5（排程：台股收盤後）", "conten
 報告主張是新證據。某檔出現相關新主張時，即使股價、營收或籌碼沒有更新，也必須重審並更新該檔分析；因此前述「沒有新資料就跳過」僅適用於沒有新報告主張的標的。每個代碼依下列順序查詢：
 A. GET https://tymultiverse.cc/maya-sawa/market/reports/claims?code={URL-encoded-code}，先找明確點名此代碼的主張。
 B. 再 GET https://tymultiverse.cc/maya-sawa/market/reports/claims?segment={industry-segment}，查同一產業層的主張。A、B 必須分開呼叫，不能同時帶 code 和 segment（API 會用 AND）。合併去重後納入分析；代碼缺少產業資料時，依最新公司業務資料判定 segment，不能猜。台指期等總體標的另查 segment=csp 與 segment=macro。
-C. 主張查完後，才可用具體問題做全文語意搜尋，例如 GET https://tymultiverse.cc/maya-sawa/market/reports/search?q={URL-encoded-question}&include_private=false（例：CoWoS 產能）。公開分析只查公開報告，不得加入私人報告內容。這一步需要 OpenAI embedding；若 503、額度耗盡或無結果，記下「全文語意搜尋略過」與原因，但仍用 A、B 的主張完成分析，絕不因向量搜尋失敗而忽略主張。
+C. 主張查完後，才可用具體問題做全文語意搜尋，例如 GET https://tymultiverse.cc/maya-sawa/market/reports/search?q={URL-encoded-question}&include_private=false（例：CoWoS 產能）。公開分析只查公開報告，不得加入私人報告內容。這一步需要 OpenAI embedding；若 401、429、503、額度耗盡或無結果，記下「全文語意搜尋略過」與原因，但仍用 A、B 的主張完成分析，絕不因向量搜尋失敗而忽略主張。
 如需 agent key，雲端 Default network secret 會由代理自動加入；不要查看、輸出或手動設定 key。
 每個受影響標的新增「報告觀點」段落，逐項引用出版者、《報告名稱》、發布日期、頁碼與證據資料截點。若 claim 的 publisher 或 published_at 為空，GET https://tymultiverse.cc/maya-sawa/market/reports/{report_id} 核對封面文字，僅採用封面明確標示的出版者與日期；封面也未標示時才寫「未標示」，不可猜。若報告方向與目前結論相反，必須寫明「維持」或「改變」及理由，並比較報告觀點與目前硬資料；不能略過。文字層未擷取的圖表數字要標示「圖表內容未擷取」，不得推算。報告主張是研究觀點，不可當成已驗證事實。
 

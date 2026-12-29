@@ -18,7 +18,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from . import gemini_models
+from . import gemini_budget, gemini_models
 from .gemini_text import split_prompt, unsupported_numbers, with_data, write_checked
 from .macro_releases import parse_feed
 from .schedule_log import beat
@@ -527,12 +527,15 @@ def gemini_summary(prompt: str, key: str, client=None, search: bool = False, *,
         # An overloaded (503), retired (404) or slow model moves on to the next; a quota error (429) is shared by all, so stop.
         for model in dict.fromkeys([GEMINI_MODEL, *GEMINI_FALLBACK_MODELS]):
             try:
+                gemini_budget.reserve(model, len(prompt), search=search)
                 response = client.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                     headers={"x-goog-api-key": key, "Content-Type": "application/json"},
                     json={"contents": [{"parts": [{"text": content}]}], "generationConfig": {"temperature": 0.2},
                           **({"systemInstruction": {"parts": [{"text": rules}]}} if rules else {}),
                           **({"tools": [{"google_search": {}}]} if search else {})})
+            except gemini_budget.BudgetReached:
+                return None
             except Exception as exc:
                 logger.warning("Gemini digest %s failed: %s", model, type(exc).__name__)
                 continue

@@ -14,6 +14,7 @@ import os
 import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+from . import gemini_budget
 from .schedule_log import beat
 
 logger = logging.getLogger(__name__)
@@ -174,11 +175,14 @@ def _read_deck(client, data: str, prompt: str, key: str) -> tuple[str, str] | No
     from .news_digest import GEMINI_FALLBACK_MODELS, GEMINI_MODEL, plain_text
     for model in dict.fromkeys([GEMINI_MODEL, *GEMINI_FALLBACK_MODELS]):
         try:
+            gemini_budget.reserve(model, gemini_budget.PDF_TOKENS + len(prompt))
             response = client.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                 headers={"x-goog-api-key": key, "Content-Type": "application/json"},
                 json={"contents": [{"parts": [{"inline_data": {"mime_type": "application/pdf", "data": data}}, {"text": prompt}]}],
                       "generationConfig": {"temperature": 0.1}})
+        except gemini_budget.BudgetReached:
+            return None
         except Exception as exc:
             logger.warning("Deck summary %s failed: %s", model, type(exc).__name__)
             continue

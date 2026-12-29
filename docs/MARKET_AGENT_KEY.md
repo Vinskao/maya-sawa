@@ -13,7 +13,8 @@ reconciliation run. The routine has no Keycloak login, so it writes with a dedic
   `GET /market/dashboard/macro/nodes`, see the frontend `docs/MACRO_LOGIC_CHAINS.md`), and the
   report-library routine endpoints `GET /market/reports/pending`, `PUT /market/reports/{id}/claims`, and
   `GET /market/reports/search` (public reports by default; private reports only with `include_private=true`). The
-  semantic search endpoint requires this key for `include_private=true`. Published analyses must use public reports only.
+  semantic search endpoint requires this key for `include_private=true`; since 2026-12-30 it needs this key or a sign-in for
+  public reports too, because each search uses Gemini (docs/GEMINI_BUDGET.md). Published analyses must use public reports only.
   Since 2026-10-26 it can also call `PUT /market/dashboard/targets/{code}?market=TW|JP|US|KR|HK` to add broker target
   prices found in news (`actions[]` of firm, date, target, rating?, previousTarget?, thesis? (the broker's reasoning,
   at most 300 characters, since 2026-10-27), reportId? (a library report it came from), sourceUrl; every row needs the
