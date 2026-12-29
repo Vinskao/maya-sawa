@@ -738,6 +738,12 @@ async def _startup_event():
         except Exception as e:
             logger.error(f"Failed to start broker target price collection: {e}")
 
+        try:  # long-run value and value for money of the tracked companies (docs/COMPANY_RANKING.md)
+            from .services.company_ranking_data import company_ranking
+            await company_ranking.start()
+        except Exception as e:
+            logger.error(f"Failed to start the company ranking: {e}")
+
         try:
             from .services.telegram_posts import telegram_post_collector
             await telegram_post_collector.start()
@@ -878,6 +884,11 @@ async def _shutdown_event():
             await price_target_collector.close()
         except Exception as e:
             logger.error(f"Error stopping broker target price collection: {e}")
+        try:
+            from .services.company_ranking_data import company_ranking
+            await company_ranking.close()
+        except Exception as e:
+            logger.error(f"Error stopping the company ranking: {e}")
         try:
             from .services.telegram_posts import telegram_post_collector
             await telegram_post_collector.close()

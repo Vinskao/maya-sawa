@@ -832,6 +832,21 @@ async def list_market_industries(code: str | None = None):
     return {"groups": groups}
 
 
+@router.get("/dashboard/ranking", **public_data("追蹤清單的長線價值與現在 CP 值排行（跨產業）", "AI 分析與研究"))
+async def get_company_ranking(request: Request):
+    """Every company on the tracking lists with two scores of 0-100 (docs/COMPANY_RANKING.md). Holdings that are on no list only for a signed-in account."""
+    from ..services.company_ranking_data import company_ranking
+    from ..services.holdings_visibility import sees_all_holdings
+    try:
+        found = await asyncio.to_thread(company_ranking.read, await sees_all_holdings(request))
+    except Exception as exc:
+        logger.exception("Company ranking unavailable")
+        raise HTTPException(status_code=503, detail="Company ranking unavailable") from exc
+    if not found:
+        raise HTTPException(status_code=503, detail="The first ranking is still being made")
+    return found
+
+
 @router.get("/dashboard/peers", **public_data("同業比較：各產業分組與更新狀態", "AI 分析與研究"))
 async def list_peer_comparisons():
     """Groups with a comparison table; due groups (new, a week old, or changed members) come first."""

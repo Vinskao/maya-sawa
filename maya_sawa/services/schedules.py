@@ -137,6 +137,7 @@ SCHEDULES: tuple[Schedule, ...] = (
     Schedule("news-tw", "server", ("台股盤前重點", "Taiwan morning digest"), At(("08:00",), WEEKDAYS), "Gemini"),
     Schedule("news-us", "server", ("美股盤前重點", "U.S. morning digest"), At(("08:00",), zone=NEW_YORK), "Gemini"),
     Schedule("price-targets", "server", ("目標價", "Price targets"), At(("08:30",))),
+    Schedule("company-ranking", "server", ("價值與 CP 值排行", "Value ranking"), At(("08:50",))),
     Schedule("conferences", "server", ("法說會", "Investor conferences"), At(("07:05", "19:05"))),
     Schedule("institutions", "server", ("三大法人", "Institutional totals"), At(("17:45",))),
     Schedule("price-history", "server", ("個股日線", "Daily stock prices"), At(("18:20", "21:00"))),

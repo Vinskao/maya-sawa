@@ -166,12 +166,12 @@ class YahooTargets:
         response.raise_for_status()
         self.crumb = response.text.strip()
 
-    def fetch(self, symbol: str) -> dict:
+    def fetch(self, symbol: str, modules: str = "upgradeDowngradeHistory,financialData,earningsTrend") -> dict:
         for attempt in range(2):
             if not self.crumb:
                 self._refresh()
             response = self.client.get(f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{symbol}",
-                                       params={"modules": "upgradeDowngradeHistory,financialData,earningsTrend", "crumb": self.crumb})
+                                       params={"modules": modules, "crumb": self.crumb})
             if response.status_code == 401 and attempt == 0:
                 self.crumb = None
                 continue

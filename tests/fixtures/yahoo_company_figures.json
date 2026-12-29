@@ -1,0 +1,735 @@
+{
+"2330": {
+"quoteSummary": {
+"result": [
+{
+"financialData": {
+"currentPrice": {
+"raw": 2140.0
+},
+"returnOnAssets": {
+"raw": 0.20581
+},
+"revenueGrowth": {
+"raw": 0.509
+},
+"freeCashflow": {
+"raw": 1042594725888
+},
+"totalRevenue": {
+"raw": 4944817553408
+},
+"totalCash": {
+"raw": 4016968302592
+},
+"totalDebt": {
+"raw": 1069741834240
+},
+"financialCurrency": "TWD"
+},
+"summaryDetail": {
+"marketCap": {
+"raw": 55495264043008
+},
+"currency": "TWD"
+},
+"assetProfile": {
+"sector": "Technology"
+},
+"price": {
+"shortName": "TAIWAN SEMICONDUCTOR MANUFACTUR",
+"longName": "Taiwan Semiconductor Manufacturing Company Limited"
+},
+"earningsTrend": {
+"trend": [
+{
+"period": "0y",
+"earningsEstimate": {
+"avg": {
+"raw": 110.70286
+},
+"numberOfAnalysts": {
+"raw": 35
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.4675
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 107.85
+},
+"epsTrendCurrency": "TWD"
+}
+},
+{
+"period": "+1y",
+"earningsEstimate": {
+"avg": {
+"raw": 149.95908
+},
+"numberOfAnalysts": {
+"raw": 36
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.3812
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 142.96153
+},
+"epsTrendCurrency": "TWD"
+}
+}
+]
+}
+}
+]
+}
+},
+"000660-KR": {
+"quoteSummary": {
+"result": [
+{
+"financialData": {
+"currentPrice": {
+"raw": 1171000.0
+},
+"returnOnAssets": {
+"raw": 0.46428
+},
+"revenueGrowth": {
+"raw": 3.279
+},
+"totalRevenue": {
+"raw": 269337164251136
+},
+"totalCash": {
+"raw": 114464946913280
+},
+"totalDebt": {
+"raw": 18127760916480
+},
+"financialCurrency": "KRW"
+},
+"summaryDetail": {
+"marketCap": {
+"raw": 825757928521728
+},
+"currency": "KRW"
+},
+"assetProfile": {
+"sector": "Technology"
+},
+"price": {
+"shortName": "SK hynix",
+"longName": "SK hynix Inc."
+},
+"earningsTrend": {
+"trend": [
+{
+"period": "0y",
+"earningsEstimate": {
+"avg": {
+"raw": 360669.8
+},
+"numberOfAnalysts": {
+"raw": 38
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 2.764
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 351751.12
+},
+"epsTrendCurrency": "KRW"
+}
+},
+{
+"period": "+1y",
+"earningsEstimate": {
+"avg": {
+"raw": 532591.1
+},
+"numberOfAnalysts": {
+"raw": 38
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.5777
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 469405.72
+},
+"epsTrendCurrency": "KRW"
+}
+}
+]
+}
+}
+]
+}
+},
+"F-US": {
+"quoteSummary": {
+"result": [
+{
+"financialData": {
+"currentPrice": {
+"raw": 12.55
+},
+"returnOnAssets": {
+"raw": 0.00366
+},
+"revenueGrowth": {
+"raw": -0.02
+},
+"freeCashflow": {
+"raw": -6194625024
+},
+"totalRevenue": {
+"raw": 186965000192
+},
+"totalCash": {
+"raw": 25088000000
+},
+"totalDebt": {
+"raw": 165432999936
+},
+"financialCurrency": "USD"
+},
+"summaryDetail": {
+"marketCap": {
+"raw": 50114879488
+},
+"currency": "USD"
+},
+"assetProfile": {
+"sector": "Consumer Cyclical"
+},
+"price": {
+"shortName": "Ford Motor Company",
+"longName": "Ford Motor Company"
+},
+"earningsTrend": {
+"trend": [
+{
+"period": "0y",
+"earningsEstimate": {
+"avg": {
+"raw": 1.88217
+},
+"numberOfAnalysts": {
+"raw": 20
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.017
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 1.86718
+},
+"epsTrendCurrency": "USD"
+}
+},
+{
+"period": "+1y",
+"earningsEstimate": {
+"avg": {
+"raw": 1.85071
+},
+"numberOfAnalysts": {
+"raw": 21
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.0214
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 1.9541
+},
+"epsTrendCurrency": "USD"
+}
+}
+]
+}
+}
+]
+}
+},
+"3529": {
+"quoteSummary": {
+"result": [
+{
+"financialData": {
+"currentPrice": {
+"raw": 3970.0
+},
+"returnOnAssets": {
+"raw": 0.37283
+},
+"revenueGrowth": {
+"raw": 0.271
+},
+"freeCashflow": {
+"raw": 1730371072
+},
+"totalRevenue": {
+"raw": 4449171968
+},
+"totalCash": {
+"raw": 3683351040
+},
+"totalDebt": {
+"raw": 11041000
+},
+"financialCurrency": "TWD"
+},
+"summaryDetail": {
+"marketCap": {
+"raw": 296507375616
+},
+"currency": "TWD"
+},
+"assetProfile": {
+"sector": "Technology"
+},
+"price": {
+"shortName": "EMEMORY TECHNOLOGY INC.",
+"longName": "eMemory Technology Inc."
+},
+"earningsTrend": {
+"trend": [
+{
+"period": "0y",
+"earningsEstimate": {
+"avg": {
+"raw": 33.67637
+},
+"numberOfAnalysts": {
+"raw": 7
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.2083
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 34.53992
+},
+"epsTrendCurrency": "TWD"
+}
+},
+{
+"period": "+1y",
+"earningsEstimate": {
+"avg": {
+"raw": 45.41534
+},
+"numberOfAnalysts": {
+"raw": 9
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.2742
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 46.16158
+},
+"epsTrendCurrency": "TWD"
+}
+}
+]
+}
+}
+]
+}
+},
+"BEKE-US": {
+"quoteSummary": {
+"result": [
+{
+"financialData": {
+"currentPrice": {
+"raw": 18.83
+},
+"returnOnAssets": {
+"raw": 0.0359
+},
+"revenueGrowth": {
+"raw": -0.089
+},
+"freeCashflow": {
+"raw": 6300586496
+},
+"totalRevenue": {
+"raw": 86610116608
+},
+"totalCash": {
+"raw": 55087296512
+},
+"totalDebt": {
+"raw": 12979342336
+},
+"financialCurrency": "CNY"
+},
+"summaryDetail": {
+"marketCap": {
+"raw": 20616964096
+},
+"currency": "USD"
+},
+"assetProfile": {
+"sector": "Real Estate"
+},
+"price": {
+"shortName": "KE Holdings Inc",
+"longName": "KE Holdings Inc."
+},
+"earningsTrend": {
+"trend": [
+{
+"period": "0y",
+"earningsEstimate": {
+"avg": {
+"raw": 8.18103
+},
+"numberOfAnalysts": {
+"raw": 15
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": -0.105500005
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 7.57034
+},
+"epsTrendCurrency": "CNY"
+}
+},
+{
+"period": "+1y",
+"earningsEstimate": {
+"avg": {
+"raw": 9.0019
+},
+"numberOfAnalysts": {
+"raw": 16
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.0162
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 8.42182
+},
+"epsTrendCurrency": "CNY"
+}
+}
+]
+}
+}
+]
+}
+},
+"CRWV-US": {
+"quoteSummary": {
+"result": [
+{
+"financialData": {
+"currentPrice": {
+"raw": 57.79
+},
+"returnOnAssets": {
+"raw": -0.00046999997
+},
+"revenueGrowth": {
+"raw": 1.682
+},
+"freeCashflow": {
+"raw": -19649423360
+},
+"totalRevenue": {
+"raw": 9886000128
+},
+"totalCash": {
+"raw": 4228000000
+},
+"totalDebt": {
+"raw": 66220998656
+},
+"financialCurrency": "USD"
+},
+"summaryDetail": {
+"marketCap": {
+"raw": 32543035392
+},
+"currency": "USD"
+},
+"assetProfile": {
+"sector": "Technology"
+},
+"price": {
+"shortName": "CoreWeave, Inc.",
+"longName": "CoreWeave, Inc."
+},
+"earningsTrend": {
+"trend": [
+{
+"period": "0y",
+"earningsEstimate": {
+"avg": {
+"raw": -4.65272
+},
+"numberOfAnalysts": {
+"raw": 25
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 1.5553999
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": -5.16077
+},
+"epsTrendCurrency": "USD"
+}
+},
+{
+"period": "+1y",
+"earningsEstimate": {
+"avg": {
+"raw": -3.26991
+},
+"numberOfAnalysts": {
+"raw": 26
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 1.0726
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": -4.22498
+},
+"epsTrendCurrency": "USD"
+}
+}
+]
+}
+}
+]
+}
+},
+"ANT-US": {
+"quoteSummary": {
+"result": [
+{
+"financialData": {
+"currentPrice": {
+"raw": 154.16
+},
+"revenueGrowth": {
+"raw": 11.269
+},
+"totalRevenue": {
+"raw": 35282001920
+},
+"totalCash": {
+"raw": 131844997120
+},
+"totalDebt": {
+"raw": 134985998336
+},
+"financialCurrency": "USD"
+},
+"summaryDetail": {
+"marketCap": {
+"raw": 2060601655296
+},
+"currency": "USD"
+},
+"assetProfile": {
+"sector": "Technology"
+},
+"price": {
+"shortName": "Anthropic, PBC",
+"longName": "Anthropic, PBC"
+},
+"earningsTrend": {
+"trend": [
+{
+"period": "0y",
+"earningsEstimate": {
+"avg": {
+"raw": 0.42956
+},
+"numberOfAnalysts": {
+"raw": 24
+}
+},
+"revenueEstimate": {
+"growth": {}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 0.0
+},
+"epsTrendCurrency": "USD"
+}
+},
+{
+"period": "+1y",
+"earningsEstimate": {
+"avg": {
+"raw": -0.41695
+},
+"numberOfAnalysts": {
+"raw": 37
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 1.4838
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 0.0
+},
+"epsTrendCurrency": "USD"
+}
+}
+]
+}
+}
+]
+}
+},
+"2408": {
+"quoteSummary": {
+"result": [
+{
+"financialData": {
+"currentPrice": {
+"raw": 288.0
+},
+"returnOnAssets": {
+"raw": 0.36793
+},
+"revenueGrowth": {
+"raw": 6.117
+},
+"freeCashflow": {
+"raw": 137141190656
+},
+"totalRevenue": {
+"raw": 295378583552
+},
+"totalCash": {
+"raw": 289927659520
+},
+"totalDebt": {
+"raw": 22574123008
+},
+"financialCurrency": "TWD"
+},
+"summaryDetail": {
+"marketCap": {
+"raw": 993659322368
+},
+"currency": "TWD"
+},
+"assetProfile": {
+"sector": "Technology"
+},
+"price": {
+"shortName": "NANYA TECHNOLOGY CORPORATION",
+"longName": "Nanya Technology Corporation"
+},
+"earningsTrend": {
+"trend": [
+{
+"period": "0y",
+"earningsEstimate": {
+"avg": {
+"raw": 75.38757
+},
+"numberOfAnalysts": {
+"raw": 10
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 5.1303997
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 69.46359
+},
+"epsTrendCurrency": "TWD"
+}
+},
+{
+"period": "+1y",
+"earningsEstimate": {
+"avg": {
+"raw": 123.16809
+},
+"numberOfAnalysts": {
+"raw": 11
+}
+},
+"revenueEstimate": {
+"growth": {
+"raw": 0.5951
+}
+},
+"epsTrend": {
+"90daysAgo": {
+"raw": 102.048
+},
+"epsTrendCurrency": "TWD"
+}
+}
+]
+}
+}
+]
+}
+}
+}
