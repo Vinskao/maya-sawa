@@ -10,6 +10,7 @@ import io
 import re
 import zipfile
 from bisect import bisect_right
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from xml.etree import ElementTree as ET
 
@@ -21,12 +22,14 @@ THRESHOLD = 3.0
 BANDS = ((None, 0.0), (0.0, 2.0), (2.0, 3.0), (3.0, 5.0), (5.0, None))
 SUM_TOLERANCE = 0.005
 MIN_ITEMS = 120
+MIN_PRICED = 0.95                # share of the items that need a price index
 FOOD = "food and beverages purchased for off-premises consumption"
 ENERGY = ("gasoline and other energy goods", "electricity", "natural gas")
 TOTAL = "personal consumption expenditures"
 # A line with a "Less:" line under it is a net figure, so the net line itself is the item. Net foreign travel is the exception:
 # its net is a small difference of two large amounts, so the trips abroad are items and the visitors' spending is left out.
 OPEN_NET = "net foreign travel"
+EXTRA_TOTALS = ("additional aggregates", "addend")    # the heading after the basket; a line without numbers is only a line without a price index
 # The groups on the page: the lines right under these headings, and the services nonprofits give away.
 GROUP_PARENTS = ("durable goods", "nondurable goods", "household consumption expenditures")
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -64,14 +67,14 @@ class Line:
 
 def plain(label: str) -> str:
     """A label without footnote marks (\\1\\), the line numbers in brackets and capitals."""
-    text = re.sub(r"\\\d+\\|\\\d+/", "", label)
-    text = re.sub(r"\s*\((?:NPISHs?|for services|PCE|\d[\d\s,.a-z-]*)\)", "", text, flags=re.I)
+    text = re.sub(r"\\\d+\\|\\\d+/|(?<=[a-z])\d$", "", label.strip())
+    text = re.sub(r"\s*\((?:NPISHs?|for services|PCE|(?:parts? of )?\d[\d\s,.a-z-]*)\)", "", text, flags=re.I)
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
 def title(label: str) -> str:
-    text = re.sub(r"\\\d+\\|\\\d+/", "", label)
-    return re.sub(r"\s+", " ", re.sub(r"\s*\(\d[\d\s,.a-z-]*\)", "", text)).strip()
+    text = re.sub(r"\\\d+\\|\\\d+/|(?<=[a-z])\d$", "", label.strip())
+    return re.sub(r"\s+", " ", re.sub(r"\s*\((?:parts? of )?\d[\d\s,.a-z-]*\)", "", text)).strip()
 
 
 def _column(reference: str) -> int:
@@ -169,7 +172,7 @@ def tree(lines: list[Line]) -> tuple[Line, dict[str, Line]]:
         raise ValueError("bea_total_missing")
     at = lines.index(total) + 1
     above, extras = [], {}
-    while at < len(lines) and lines[at].values:      # the heading "Additional aggregates:" has no numbers
+    while at < len(lines) and not lines[at].name.startswith(EXTRA_TOTALS):
         line = lines[at]
         while above and above[-1].indent >= line.indent:
             above.pop()
@@ -183,13 +186,15 @@ def tree(lines: list[Line]) -> tuple[Line, dict[str, Line]]:
     return total, extras
 
 
-def basket(total: Line) -> tuple[list[Line], list[Line]]:
-    """The items, and the lines that are subtracted in the total but are nobody's purchase."""
+def basket(total: Line, priced: Collection[tuple[str, ...]]) -> tuple[list[Line], list[Line]]:
+    """The items, and the lines that are subtracted in the total but are nobody's purchase.
+
+    Where BEA gives a price for a line but for none of its parts (rented homes: the home and the landlord's appliances), the line is the item."""
     items, subtracted = [], []
 
     def walk(line: Line) -> None:
-        net = any(child.less for child in line.children)
-        if not line.children or (net and line.name != OPEN_NET):
+        net = any(child.less for child in line.children) and line.name != OPEN_NET
+        if not line.children or net or (line.path in priced and not any(child.path in priced for child in line.children)):
             items.append(line)
             return
         for child in line.children:
@@ -209,19 +214,21 @@ def measure(price_lines: list[Line], spending_lines: list[Line]) -> dict:
     prices: dict[tuple[str, ...], Line] = {}
 
     def index(line: Line) -> None:
-        prices[line.path] = line
+        if line.values:
+            prices[line.path] = line
         for child in line.children:
             index(child)
     index(price_total)
-    items, subtracted = basket(total)
+    items, subtracted = basket(total, prices)
     last = max(total.values)
     added = sum(item.values.get(last, 0) for item in items) - sum(line.values.get(last, 0) for line in subtracted)
     gap = added / total.values[last] - 1
     if abs(gap) > SUM_TOLERANCE:
         raise ValueError(f"bea_items_do_not_add_up_{gap:+.3f}_of_{len(items)}")
     rows = [(item, prices[item.path]) for item in items if item.path in prices]
-    if len(rows) < max(MIN_ITEMS, 0.95 * len(items)):
-        raise ValueError(f"bea_prices_match_{len(rows)}_of_{len(items)}")
+    if len(rows) < max(MIN_ITEMS, MIN_PRICED * len(items)):
+        missing = next(item.name for item in items if item.path not in prices)
+        raise ValueError(f"bea_prices_match_{len(rows)}_of_{len(items)}_{missing[:30]}")
 
     def year(line: Line | None, month: str) -> float | None:
         now, then = (line.values.get(month), line.values.get(shift(month, -12))) if line else (None, None)

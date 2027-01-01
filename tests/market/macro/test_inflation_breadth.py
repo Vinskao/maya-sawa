@@ -37,7 +37,7 @@ EXTRAS = [("    PCE excluding food and energy\\2\\", 710, 3.4), ("    PCE goods 
 # trips abroad 4.0, insurance 5.0, nonprofits 3.0 -> 8 of 11 at 3% or more.
 
 
-def workbook(two_row_header=False, change=lambda label, percent, month: percent, rows=None, sheets=("U20404-M", "U20405-M")):
+def workbook(two_row_header=False, change=lambda label, percent, month: percent, rows=None, sheets=("U20404-M", "U20405-M"), unpriced=()):
     shared: list[str] = []
 
     def text(value):
@@ -66,7 +66,7 @@ def workbook(two_row_header=False, change=lambda label, percent, month: percent,
                 level, levels = 100.0, {}
                 for i, month in enumerate(MONTHS):
                     levels[month] = level if i < 12 else levels[MONTHS[i - 12]] * (1 + change(label, percent, month) / 100)
-                cells += [(4 + i, f'<c r="{{}}"><v>{levels[month] if prices else spending}</v></c>') for i, month in enumerate(MONTHS)]
+                cells += [(4 + i, text("---") if prices and label in unpriced else f'<c r="{{}}"><v>{levels[month] if prices else spending}</v></c>') for i, month in enumerate(MONTHS)]
             grid.append(cells)
         body = "".join(f'<row r="{r}">' + "".join(cell.format(f"{name(col)}{r}") for col, cell in cells) + "</row>" for r, cells in enumerate(grid, 1))
         return f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{body}</sheetData></worksheet>'
@@ -99,6 +99,36 @@ def test_counts_the_finest_items_by_number_and_by_spending():
     assert "Net household insurance" in names and "Household insurance premiums" not in names
     assert "Foreign travel by U.S. residents" in names and not any(name.startswith("Less") for name in names)
     assert not any("PCE" in name for name in names)               # the extra totals are not items
+
+
+def test_lines_without_a_price_index_are_left_out_or_counted_one_level_up(monkeypatch):
+    # Read from table 2.4.4U on 2027-01-01: four lines have no price index ("---"). The first version stopped at the first of them.
+    monkeypatch.setattr(breadth, "MIN_PRICED", 0.9)
+    rows = [row for row in BASKET if "Motor" not in row[0] and "motor" not in row[0]]
+    at = next(i for i, row in enumerate(rows) if "Housing (20)" in row[0])
+    rows[at + 1:at + 1] = [("                Stationary homes", 250, 3.2), ("                Landlord durables", 10, 3.2)]
+    rows.insert(3, ("        Motor vehicles and parts (4)", 100, 1.0))
+    gone = ("                Stationary homes", "                Landlord durables", "        Net foreign travel", "        Recreational goods and vehicles")
+    found = breadth.from_workbook(workbook(rows=rows, unpriced=gone))
+    names = {item["name"] for item in found["items"]}
+    assert "Housing" in names and not names & {"Stationary homes", "Landlord durables", "Recreational goods and vehicles"}
+    assert {"Cereals", "Foreign travel by U.S. residents", "Net household insurance"} <= names
+    assert (found["checks"]["lines"], found["checks"]["priced"], found["checks"]["itemsAgainstTotal"]) == (10, 9, 0)
+
+
+@pytest.mark.parametrize("label", ["PCE excluding food and energy\\2\\", "  PCE excluding food and energy2", "PCE excluding food and energy"])
+def test_reads_a_label_with_any_kind_of_footnote_mark(label):
+    assert breadth.plain(label) == "pce excluding food and energy"
+
+
+@pytest.mark.parametrize(("label", "shown"), [("Household appliances (part of 33)", "Household appliances"), ("Furniture and furnishings (parts of 31 and 32)", "Furniture and furnishings"), ("Video equipment (75, 76, and part of 93)", "Video equipment"), ("Women's and girls' clothing (10)", "Women's and girls' clothing")])
+def test_leaves_the_line_references_out_of_the_name(label, shown):
+    assert breadth.title(label) == shown
+
+
+def test_says_which_line_has_no_price_when_too_many_are_missing():
+    with pytest.raises(ValueError, match="bea_prices_match_10_of_11_recreational goods"):
+        breadth.from_workbook(workbook(unpriced=("        Recreational goods and vehicles",)))
 
 
 def test_core_leaves_out_food_and_energy_and_matches_the_published_total():
