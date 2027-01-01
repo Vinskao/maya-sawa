@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 from ..databases.market_macro_db import MacroFetchRun, MacroSeries, market_macro_db
 from .chinese_amounts import with_chinese_amounts
 from .schedule_log import beat
+from . import inflation_breadth
 
 logger = logging.getLogger(__name__)
 UTC = timezone.utc
@@ -305,6 +306,10 @@ FINRA_MARGIN_SERIES = {
 }
 FINRA_MARGIN_URL = "https://www.finra.org/sites/default/files/2021-03/margin-statistics.xlsx"
 FINRA_MARGIN_PAGE = "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics"
+# 2027-01-01: how widely U.S. consumer prices are rising (docs/INFLATION_BREADTH.md). One public workbook, new once a month.
+BREADTH_SERIES = inflation_breadth.SERIES
+BREADTH_CODE = "US_PCE_BREADTH_DETAIL"     # the whole reading, one row of maya_sawa_macro_cached_series
+BREADTH_RECHECK_SECONDS = 11 * 3600
 PMI_SERIES = {
     "TW_PMI": ("Taiwan manufacturing PMI", "index points", "monthly"),
     "TW_PMI_ELECTRONICS": ("Taiwan manufacturing PMI, electronics and optical industry", "index points", "monthly"),
@@ -366,7 +371,7 @@ DTS_TGA_ACCOUNT = "Treasury General Account (TGA) Closing Balance"
 FREE_CACHE_CODES = (set(CBC_SERIES) | set(TAIWAN_SERIES) | set(TPEX_SERIES) | set(YAHOO_SERIES) | set(DGBAS_SERIES)
     | set(DGBAS_COMMODITY_SERIES) | set(UMICH_SERIES) | set(PMI_SERIES) | (set(FRED_SERIES) - FRED_PERSISTED)
     | set(WORLD_MONEY_SERIES) | set(DERIVED_SERIES) | set(ASIA_CPI_SERIES) | set(TWSE_MARGIN_SERIES) | set(TWSE_TURNOVER_SERIES)
-    | set(TX_ROLL_SERIES) | set(POLICY_RATE_SERIES) | set(TREASURY_DTS_SERIES) | set(CBC_BORROWING_SERIES) | set(TIER_SERIES) | set(TW_VIX_SERIES) | set(VIX_FUTURES_SERIES) | set(POPULATION_SERIES) | set(TWSE_MARGIN_CALL_SERIES) | set(TWSE_MARKET_PE_SERIES) | set(CSP_SERIES) | set(FINANCING_SERIES) | set(TAIEX_BIAS_SERIES) | set(YAHOO_BIAS_SERIES) | set(FINRA_MARGIN_SERIES))
+    | set(TX_ROLL_SERIES) | set(POLICY_RATE_SERIES) | set(TREASURY_DTS_SERIES) | set(CBC_BORROWING_SERIES) | set(TIER_SERIES) | set(TW_VIX_SERIES) | set(VIX_FUTURES_SERIES) | set(POPULATION_SERIES) | set(TWSE_MARGIN_CALL_SERIES) | set(TWSE_MARKET_PE_SERIES) | set(CSP_SERIES) | set(FINANCING_SERIES) | set(TAIEX_BIAS_SERIES) | set(YAHOO_BIAS_SERIES) | set(FINRA_MARGIN_SERIES) | set(BREADTH_SERIES))
 
 
 def parse_tier_forecast(html: str) -> tuple[list[dict], str | None]:
@@ -898,6 +903,20 @@ def _request(url: str, body: dict | None = None, extra_headers: dict | None = No
         raise RuntimeError(type(exc).__name__) from None
 
 
+def _download_if_newer(url: str, last_modified: str | None) -> tuple[int, bytes, str | None]:
+    """A large public file, only when it changed: (304, b"", ...) means the copy we worked from is still the newest."""
+    request = urllib.request.Request(url, headers={**BROWSER_AGENT, **({"If-Modified-Since": last_modified} if last_modified else {})})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            return response.status, response.read(), response.headers.get("Last-Modified")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 304:
+            return 304, b"", last_modified
+        raise RuntimeError(f"upstream_http_{exc.code}") from None
+    except Exception as exc:
+        raise RuntimeError(type(exc).__name__) from None
+
+
 def _request_free_cached(cache_key: str, url: str, ttl_seconds: int = FREE_HTTP_TTL_SECONDS,
                          extra_headers: dict | None = None) -> tuple[int, bytes]:
     """Cache public-source HTTP responses per Python process to avoid repeat calls."""
@@ -1079,7 +1098,7 @@ class MarketMacroService:
                 ("UMichInflation", self._fetch_umich_inflation_expectations),
                 ("PMI", self._fetch_pmi_series),
                 ("TIER", self._fetch_tier_forecast), ("TAIFEXVix", self._fetch_tw_vix), ("CboeVixFutures", self._fetch_vix_futures),
-                ("WorldMoney", self._fetch_world_money), ("BISCPI", self._fetch_asia_cpi), ("Population", self._fetch_population), ("FINRAMargin", self._fetch_finra_margin), ("TWSEMarginCalls", self._fetch_twse_margin_calls), ("TWSEMarketPE", self._fetch_twse_market_pe),
+                ("WorldMoney", self._fetch_world_money), ("BISCPI", self._fetch_asia_cpi), ("Population", self._fetch_population), ("FINRAMargin", self._fetch_finra_margin), ("BEAPrices", self._fetch_inflation_breadth), ("TWSEMarginCalls", self._fetch_twse_margin_calls), ("TWSEMarketPE", self._fetch_twse_market_pe),
                 ("TreasuryDTS", self._fetch_treasury_dts)):
                 try: output["sources"][source_name] = fetch()
                 except Exception as exc:
@@ -2111,6 +2130,26 @@ class MarketMacroService:
                 raise RuntimeError("umich_inflation_csv_empty")
             saved = self._cache_free_series(observations, UMICH_SERIES, "University of Michigan Surveys of Consumers",
                 "https://www.sca.isr.umich.edu/tables.html", fresh_for_seconds=12 * 3600)
+            market_macro_db.finish_source_call(run_id, "success", saved, http_status=status)
+            return saved
+        except Exception as exc:
+            market_macro_db.finish_source_call(run_id, "error", detail=str(exc))
+            raise
+
+    def _fetch_inflation_breadth(self) -> int:
+        """BEA's detail workbook (one a month), turned into the share of items rising at least 3% a year."""
+        stored = market_macro_db.load_cached_payload(BREADTH_CODE)
+        if stored and (datetime.now(UTC) - datetime.fromisoformat(stored["fetchedAt"])).total_seconds() < BREADTH_RECHECK_SECONDS:
+            return 0
+        run_id = market_macro_db.reserve_source_call("BEAPrices", daily_limit=6, minute_limit=2)
+        if run_id is None: raise RuntimeError("bea_daily_budget_exhausted")
+        try:
+            status, raw, modified = _download_if_newer(inflation_breadth.WORKBOOK_URL, (stored or {}).get("lastModified"))
+            found = stored if status == 304 and stored else inflation_breadth.from_workbook(raw)
+            # Written again even when nothing changed: the restart copy and the series in memory expire after 30 days.
+            market_macro_db.save_cached_series([{**found, "code": BREADTH_CODE, "fetchedAt": datetime.now(UTC).isoformat(), "lastModified": modified}])
+            saved = self._cache_free_series(inflation_breadth.series_rows(found), BREADTH_SERIES, "U.S. Bureau of Economic Analysis",
+                inflation_breadth.SOURCE_PAGE, fresh_for_seconds=48 * 3600)
             market_macro_db.finish_source_call(run_id, "success", saved, http_status=status)
             return saved
         except Exception as exc:

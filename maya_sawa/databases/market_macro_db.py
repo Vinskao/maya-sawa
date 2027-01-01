@@ -240,6 +240,14 @@ class MarketMacroDatabase:
             return [json.loads(row.payload) for row in rows
                     if (row.fetched_at if row.fetched_at.tzinfo else row.fetched_at.replace(tzinfo=timezone.utc)) >= cutoff]
 
+    def load_cached_payload(self, code: str) -> dict | None:
+        """One stored payload by its code, whatever its age (the inflation breadth reading is a month old by nature)."""
+        if not self.sessions:
+            return None
+        with self.sessions() as session:
+            row = session.get(MacroCachedSeries, code)
+            return json.loads(row.payload) if row else None
+
     def cleanup_fetch_runs(self, retention_days: int = 90) -> int:
         """Expire diagnostic run rows only; never delete observations or calendar history."""
         if not self.sessions:

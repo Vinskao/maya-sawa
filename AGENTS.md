@@ -2,6 +2,8 @@
 
 Gemini 全站每日總上限（每個呼叫 Gemini 的地方都要先扣預算）：[docs/GEMINI_BUDGET.md](docs/GEMINI_BUDGET.md)。
 
+美國通膨擴散指標（PCE 細項有多少年漲 3% 以上，每月更新）：[算法與更新](docs/INFLATION_BREADTH.md)。
+
 LinkedIn 職缺收信、核准及投遞：[流程與開發方法](docs/LINKEDIN_JOBS.md)。
 
 美股滾動追蹤清單（強勢股、財報前後自動入列、盤中即時 Telegram）：[規則與測試](docs/US_WATCH.md)。

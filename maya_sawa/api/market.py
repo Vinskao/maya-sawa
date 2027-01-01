@@ -1280,6 +1280,19 @@ async def get_market_macro_dashboard(historyMonths: int = 24):
         raise HTTPException(status_code=503, detail="Macroeconomic data is temporarily unavailable") from exc
 
 
+@router.get("/dashboard/inflation-breadth", **public_data("美國通膨擴散：PCE 有多少項目年漲 3% 以上", "總體經濟"))
+async def get_inflation_breadth():
+    """Share of U.S. consumer items rising at least 3% a year, by number and by spending, with every item (docs/INFLATION_BREADTH.md)."""
+    try:
+        found = await asyncio.to_thread(market_macro_module.market_macro_db.load_cached_payload, market_macro_module.BREADTH_CODE)
+    except Exception as exc:
+        logger.exception("Inflation breadth unavailable")
+        raise HTTPException(status_code=503, detail="Inflation breadth is temporarily unavailable") from exc
+    if not found:
+        raise HTTPException(status_code=503, detail="The first reading is still being made")
+    return {key: value for key, value in found.items() if key not in {"code", "lastModified"}}
+
+
 @router.get("/dashboard/volatility/live", **public_data("美國 VIX 與 VIX 期貨替代指標的即時值", "總體經濟"))
 async def get_volatility_live():
     """Latest U.S. VIX and the VIXY stand-in; each is null when its source is down. Cached 30 seconds. The Taiwan VIX is daily only."""
