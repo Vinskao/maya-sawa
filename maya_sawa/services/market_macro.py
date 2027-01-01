@@ -2139,6 +2139,8 @@ class MarketMacroService:
     def _fetch_inflation_breadth(self) -> int:
         """BEA's detail workbook (one a month), turned into the share of items rising at least 3% a year."""
         stored = market_macro_db.load_cached_payload(BREADTH_CODE)
+        if stored and stored.get("version") != inflation_breadth.VERSION:
+            stored = None     # counted the old way: read the file again now
         if stored and (datetime.now(UTC) - datetime.fromisoformat(stored["fetchedAt"])).total_seconds() < BREADTH_RECHECK_SECONDS:
             return 0
         run_id = market_macro_db.reserve_source_call("BEAPrices", daily_limit=6, minute_limit=2)

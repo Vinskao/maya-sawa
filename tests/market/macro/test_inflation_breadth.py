@@ -165,6 +165,14 @@ def test_shows_a_widening_as_a_higher_share():
     assert history[-1]["faster"] == round(100 / 11, 1)
 
 
+def test_keeps_enough_decimals_for_the_page_to_round_once():
+    """3.2451 kept as 3.25 would be shown as 3.3%, one tenth above what BEA publishes."""
+    close = workbook(change=lambda label, percent, month: 3.2451 if label.startswith("    PCE excluding") or "Cereals" in label else percent)
+    found = breadth.from_workbook(close)
+    assert found["history"][-1]["core"] == 3.2451
+    assert next(item for item in found["items"] if item["name"] == "Cereals")["change"] == 3.2451
+
+
 def test_reads_a_header_of_years_over_months_too():
     assert breadth.from_workbook(workbook(two_row_header=True))["history"] == breadth.from_workbook(workbook())["history"]
 
@@ -207,6 +215,15 @@ def test_downloads_once_a_month_and_keeps_the_reading_fresh(database, monkeypatc
     assert again["history"] == first["history"] and again["fetchedAt"] > first["fetchedAt"]
     assert set(market_macro.BREADTH_SERIES) <= market_macro.FREE_CACHE_CODES
     assert market_macro._macro_local_cache.get("series:US_PCE_BREADTH_3PCT")["history"][-1] == {"period": "2026-11", "value": "72.7"}
+
+
+def test_counts_again_at_once_when_the_way_of_counting_changed(database, monkeypatch):
+    asked = []
+    monkeypatch.setattr(market_macro, "_download_if_newer", lambda url, last_modified: asked.append(last_modified) or (200, workbook(), "Wed, 23 Dec 2026 13:30:00 GMT"))
+    database.save_cached_series([{"code": market_macro.BREADTH_CODE, "month": "2026-11", "version": 1, "lastModified": "Wed, 23 Dec 2026 13:30:00 GMT",
+                                  "fetchedAt": datetime.now(timezone.utc).isoformat()}])
+    assert market_macro.MarketMacroService()._fetch_inflation_breadth() > 0
+    assert asked == [None] and database.load_cached_payload(market_macro.BREADTH_CODE)["version"] == breadth.VERSION
 
 
 def test_a_broken_file_keeps_the_last_reading(database, monkeypatch):

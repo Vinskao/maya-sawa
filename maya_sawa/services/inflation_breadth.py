@@ -22,6 +22,7 @@ THRESHOLD = 3.0
 BANDS = ((None, 0.0), (0.0, 2.0), (2.0, 3.0), (3.0, 5.0), (5.0, None))
 SUM_TOLERANCE = 0.005
 MIN_ITEMS = 120
+VERSION = 2        # raise it when the way of counting changes, so a stored reading is made again instead of waiting for a new file
 MIN_PRICED = 0.95                # share of the items that need a price index
 FOOD = "food and beverages purchased for off-premises consumption"
 ENERGY = ("gasoline and other energy goods", "electricity", "natural gas")
@@ -255,7 +256,8 @@ def measure(price_lines: list[Line], spending_lines: list[Line]) -> dict:
                 out.append((item, change, weight, year(price, shift(month, -3))))
         return out
 
-    def rounded(value: float | None, digits: int = 2) -> float | None:
+    # Four decimals, because the page rounds again: 0.2451 kept as 0.25 would be shown as 0.3% where BEA says 0.2%.
+    def rounded(value: float | None, digits: int = 4) -> float | None:
         return None if value is None else round(value, digits)
 
     history, latest = [], []
@@ -305,7 +307,7 @@ def measure(price_lines: list[Line], spending_lines: list[Line]) -> dict:
     def inside(change: float, band: tuple) -> bool:
         return (band[0] is None or change >= band[0]) and (band[1] is None or change < band[1])
     return {
-        "month": month, "threshold": THRESHOLD, "history": history,
+        "version": VERSION, "month": month, "threshold": THRESHOLD, "history": history,
         "bands": [{"from": band[0], "to": band[1], "count": _share(sum(inside(row[1], band) for row in latest), len(latest)),
                    "weight": _share(sum(row[2] for row in latest if inside(row[1], band)), spent)} for band in BANDS],
         "groups": [{"name": one["name"], "change": one["change"], "before": one["before"], "items": one["items"], "fast": one["fast"],
